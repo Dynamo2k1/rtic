@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Engagement data must never be committed
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+evidence/
+rtic-data/
+*.har
+!fixtures/synthetic/**/*.har
+*.burp
+*.pcap
+*.pcapng
+*.rticx
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# Secrets / local
+.env
+.env.*
+*.key
+*.pem
