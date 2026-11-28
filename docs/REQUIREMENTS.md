@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Statuses: `not started`, `in progress`, `implemented`, `verified` (the referenced tests ran and passed),
-`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 220 passed).
+`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 261 passed).
 
 | ID | Requirement (spec §) | Location | Tests | Status |
 |---|---|---|---|---|
@@ -47,6 +47,16 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-INV-04 | Typed relationships, bounded traversal; no arbitrary query language (§7) | `relationship`, `inventory.relationships` | `test_relationships_bounded` | verified |
 | R-INV-05 | FTS over redacted text only; rebuildable; operator syntax neutralized (§10) | `search_index`, `inventory.search/rebuild_search_index` | `test_search_is_bounded_and_syntax_safe`, `test_reindex_rebuilds_same_rows` | verified |
 | R-INV-06 | Cursor pagination, deterministic order, result budgets (§10) | `inventory.list_operations` | `test_pagination_cursor` | verified |
-| R-OBL-* | Obligation engine and coverage (Phase 3) | | | not started |
+| R-OBL-01 | Versioned data-only control packs; immutable installed versions (§8, ADR-0009) | `methodology/packs.py`, `control_pack` | `tests/unit/test_packs.py`, `test_pack_versions_are_immutable_and_never_overwrite` | verified |
+| R-OBL-02 | Applicability with rationale (applicable / N/A / unknown), deterministic (§5.4) | `packs.evaluate`, `generate_plan` | `test_predicates`, `test_plan_generation_is_explained_and_idempotent` | verified |
+| R-OBL-03 | Five independent dimensions (§8) | migration 0003, `domain/obligations.py` | lifecycle tests | verified |
+| R-OBL-04 | Transactional transitions; N/A reason; blocked blocker; completion only via attempt (§8) | `application/obligations.py`, DB CHECKs | `test_lifecycle_rules`, `test_db_invariants_hold_without_the_service` | verified |
+| R-OBL-05 | Unique obligation identity (engagement, template version, subject, context); updates never overwrite (§8) | UNIQUE constraint | `test_plan_generation_is_explained_and_idempotent`, pack-version test | verified |
+| R-OBL-06 | Immutable attempts with outcome, conditions, limitations, evidence; history retained (§8) | `attempt`, `obligation_event` | lifecycle and invariant tests | verified |
+| R-OBL-07 | Plans only from approved, unexpired scope and allowed subjects (§9) | `generate_plan` | `test_plan_requires_authorizing_scope` | verified |
+| R-OBL-08 | Role/test contexts without secrets (§7) | `assessment_context` | `test_role_contexts_multiply_obligations`, `test_context_description_is_scrubbed` | verified |
+| R-OBL-09 | AI submissions remain proposals until a human accepts (§5.6, §10) | `submit_attempt_proposal`, `accept_attempt_proposal` | `test_agent_proposals_need_human_acceptance` | verified |
+| R-COV-01 | Execution completion and evidence-reviewed coverage with visible denominators; unknown, N/A, blocked, stale and inconclusive shown separately; zero denominator → not available; no overall score (§8) | `obligations.coverage` | `test_spec_coverage_example`, `test_zero_denominator_is_not_available` | verified |
+| R-FND-01 | Findings require supporting evidence and reviewer confirmation; drafts vs confirmed; contradicting evidence (§8, §12) | `create_finding`, `review_finding` | `test_finding_confirmation_requires_reviewed_evidence` | verified |
 | R-MCP-* | MCP server (Phase 4) | | | not started |
 | R-EXP-* | Export and restore (Phase 4b/5) | | | not started |

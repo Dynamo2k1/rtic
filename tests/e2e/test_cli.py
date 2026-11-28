@@ -244,3 +244,78 @@ def test_cli_import_flow(tmp_path: Path) -> None:
         check=False,
     )
     assert code == 4
+
+
+def test_cli_obligation_flow(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    har = str(Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "web-a.har")
+    rtic(home, "import", "file", a, har)
+    rtic(home, "pack", "install", "web-api")
+    rtic(home, "context", "create", a, "role:user")
+    plan = rtic(home, "plan", a)
+    assert plan["created"] == 64
+    cov = rtic(home, "coverage", a)
+    assert cov["execution_completion"]["numerator"] == 0
+    o = rtic(home, "obligation", "list", a, "--control", "WEBAPI-ERROR-HANDLING", "--limit", "1")
+    ob = o["items"][0]
+    ev = rtic(home, "inventory", "show", a, ob["subject_id"])["evidence"][0]
+    done = rtic(
+        home,
+        "obligation",
+        "attempt",
+        a,
+        ob["id"],
+        "no_issue_observed",
+        "--summary",
+        "error responses reviewed",
+        "--evidence",
+        ev,
+        "--expected-version",
+        str(ob["row_version"]),
+    )
+    assert done["execution"] == "completed"
+    rtic(
+        home,
+        "obligation",
+        "review",
+        a,
+        ob["id"],
+        "accepted",
+        "--expected-version",
+        str(done["row_version"]),
+    )
+    cov = rtic(home, "coverage", a)
+    assert cov["evidence_reviewed_coverage"]["numerator"] == 1
+    # An agent may propose but not record or review.
+    code, _ = rtic(
+        home,
+        "obligation",
+        "review",
+        a,
+        ob["id"],
+        "disputed",
+        "--note",
+        "x",
+        "--expected-version",
+        "99",
+        actor="agent:claude-code",
+        check=False,
+    )
+    assert code == 4
+    prop = rtic(
+        home,
+        "obligation",
+        "attempt",
+        a,
+        ob["id"],
+        "inconclusive",
+        "--summary",
+        "s",
+        "--expected-version",
+        "0",
+        "--propose",
+        actor="agent:claude-code",
+    )
+    assert prop["status"] == "proposed"

@@ -48,6 +48,22 @@ inventory_app = typer.Typer(
 )
 app.add_typer(import_app, name="import")
 app.add_typer(inventory_app, name="inventory")
+pack_app = typer.Typer(
+    help="Data-only control packs (versioned, immutable once installed).", no_args_is_help=True
+)
+context_app = typer.Typer(
+    help="Assessment contexts (role labels and assumptions; no secrets).", no_args_is_help=True
+)
+obligation_app = typer.Typer(
+    help="Assessment obligations: plan, lifecycle, attempts, review.", no_args_is_help=True
+)
+finding_app = typer.Typer(
+    help="Findings: drafts, evidence links, human review.", no_args_is_help=True
+)
+app.add_typer(pack_app, name="pack")
+app.add_typer(context_app, name="context")
+app.add_typer(obligation_app, name="obligation")
+app.add_typer(finding_app, name="finding")
 
 EXIT_CODES = {
     "validation_failed": 2,
@@ -903,6 +919,502 @@ def inventory_reindex(ctx: typer.Context, engagement: Annotated[str, typer.Argum
         ctx,
         lambda s: rebuild_search_index(s, engagement),
         lambda c: "reindexed: " + ", ".join(f"{k}={v}" for k, v in c.items()),
+    )
+
+
+# ----------------------------------------------------------------------------- packs / plan
+
+_Eng = Annotated[str, typer.Argument(help="Engagement id.")]
+_Obl = Annotated[str, typer.Argument(help="Obligation id.")]
+_Expected = Annotated[int, typer.Option("--expected-version", help="row_version you last saw.")]
+
+
+@pack_app.command("install")
+def pack_install(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(help="Built-in pack name (e.g. web-api) or a .json path.")],
+) -> None:
+    """Install a control pack (built-in name or a local JSON file)."""
+    from rtic.application.obligations import install_builtin, install_pack
+
+    def go(s: Any) -> Any:
+        p = Path(name)
+        if p.suffix == ".json" and p.is_file():
+            return install_pack(s, p.read_bytes())
+        return install_builtin(s, name)
+
+    _run(
+        ctx,
+        go,
+        lambda r: (
+            f"{'installed' if r['installed'] else 'already installed'}: {r['pack']} ({r['id']})"
+        ),
+    )
+
+
+@pack_app.command("list")
+def pack_list(ctx: typer.Context) -> None:
+    """List installed packs."""
+    from rtic.application.obligations import list_packs
+
+    _run(
+        ctx,
+        list_packs,
+        lambda items: out.table(
+            ["id", "pack", "version", "maturity", "controls", "sha256"],
+            [
+                [
+                    p["id"],
+                    p["pack_id"],
+                    p["version"],
+                    p["maturity"],
+                    p["controls"],
+                    p["content_sha256"][:16],
+                ]
+                for p in items
+            ],
+        ),
+    )
+
+
+@context_app.command("create")
+def context_create(
+    ctx: typer.Context,
+    engagement: _Eng,
+    label: Annotated[str, typer.Argument(help="e.g. role:anonymous, role:user, role:admin")],
+    environment: Annotated[str, typer.Option()] = "",
+    description: Annotated[str, typer.Option(help="Assumptions; never credentials.")] = "",
+) -> None:
+    """Create an assessment context."""
+    from rtic.application.obligations import CreateContext, create_context
+
+    _run(
+        ctx,
+        lambda s: create_context(
+            s,
+            engagement,
+            CreateContext(label=label, environment=environment, description=description),
+        ),
+        lambda r: f"context {r['label']} ({r['id']})",
+    )
+
+
+@context_app.command("list")
+def context_list(ctx: typer.Context, engagement: _Eng) -> None:
+    """List assessment contexts."""
+    from rtic.application.obligations import list_contexts
+
+    _run(
+        ctx,
+        lambda s: list_contexts(s, engagement),
+        lambda items: out.table(
+            ["id", "label", "environment", "description"],
+            [[c["id"], c["label"], c["environment"], c["description"]] for c in items],
+        ),
+    )
+
+
+@app.command()
+def plan(
+    ctx: typer.Context,
+    engagement: _Eng,
+    pack: Annotated[str, typer.Option(help="pack id, name or name@version")] = "web-api",
+    context: Annotated[list[str] | None, typer.Option(help="Context label (repeat).")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Generate a reviewable assessment plan for in-scope operations (never overwrites)."""
+    from rtic.application.obligations import generate_plan
+
+    def render(r: dict[str, Any]) -> str:
+        return out.kv(
+            [
+                ("mode", "DRY RUN" if r["dry_run"] else "committed"),
+                ("pack", f"{r['pack']} ({r['pack_maturity']})"),
+                ("scope", f"v{r['scope_version_no']}"),
+                ("contexts", ", ".join(r["contexts"])),
+                ("operations", r["operations_considered"]),
+                ("excluded", ", ".join(f"{k}={v}" for k, v in r["operations_excluded"].items())),
+                ("created", r["created"]),
+                ("already existing", r["already_existing"]),
+                ("applicability", ", ".join(f"{k}={v}" for k, v in r["by_applicability"].items())),
+            ]
+        )
+
+    _run(
+        ctx, lambda s: generate_plan(s, engagement, pack, contexts=context, dry_run=dry_run), render
+    )
+
+
+@app.command("coverage")
+def coverage_cmd(
+    ctx: typer.Context,
+    engagement: _Eng,
+    pack: Annotated[str | None, typer.Option()] = None,
+    context: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Coverage with explicit denominators, unknowns and exclusions. No overall score."""
+    from rtic.application.obligations import coverage
+
+    def render(c: dict[str, Any]) -> str:
+        ex, rv = c["execution_completion"], c["evidence_reviewed_coverage"]
+        lines = [
+            out.kv(
+                [
+                    ("snapshot", c["snapshot_at"]),
+                    (
+                        "scope",
+                        f"v{c['scope_version_no']}" if c["scope_version_no"] else "none approved",
+                    ),
+                    ("packs", ", ".join(c["packs"])),
+                    (
+                        "filters",
+                        ", ".join(f"{k}={v}" for k, v in c["filters"].items() if v) or "none",
+                    ),
+                    (
+                        "obligations",
+                        f"{c['identified_obligations']} identified, "
+                        f"{c['applicable']} applicable (denominator)",
+                    ),
+                    (
+                        "execution completion",
+                        f"{ex['display']}  ({ex['numerator']}/{ex['denominator']})",
+                    ),
+                    (
+                        "evidence-reviewed",
+                        f"{rv['display']}  ({rv['numerator']}/{rv['denominator']})",
+                    ),
+                    ("discovery completeness", c["discovery_completeness"]),
+                ]
+            ),
+            "counts:",
+        ]
+        lines += [f"  {k.replace('_', ' ')}: {v}" for k, v in c["counts"].items()]
+        lines.append("definitions:")
+        lines += [f"  {k}: {v}" for k, v in c["definitions"].items()]
+        return "\n".join(lines)
+
+    _run(ctx, lambda s: coverage(s, engagement, pack=pack, context=context), render)
+
+
+# ----------------------------------------------------------------------------- obligations
+
+
+def _render_obligations(page: dict[str, Any]) -> str:
+    body = out.table(
+        [
+            "id",
+            "control",
+            "context",
+            "method",
+            "path",
+            "applic.",
+            "execution",
+            "outcome",
+            "review",
+            "fresh",
+            "ev",
+            "rv",
+        ],
+        [
+            [
+                o["id"],
+                o["control_id"],
+                o["context"],
+                o["method"],
+                o["path"],
+                o["applicability"],
+                o["execution"],
+                o["outcome"],
+                o["review"],
+                o["freshness"],
+                o["evidence_count"],
+                o["row_version"],
+            ]
+            for o in page["items"]
+        ],
+    )
+    return body + (f"\nnext: --after {page['next_cursor']}" if page["next_cursor"] else "")
+
+
+@obligation_app.command("list")
+def obligation_list(
+    ctx: typer.Context,
+    engagement: _Eng,
+    applicability: Annotated[str | None, typer.Option()] = None,
+    execution: Annotated[str | None, typer.Option()] = None,
+    outcome: Annotated[str | None, typer.Option()] = None,
+    review: Annotated[str | None, typer.Option()] = None,
+    freshness: Annotated[str | None, typer.Option()] = None,
+    control: Annotated[str | None, typer.Option()] = None,
+    subject: Annotated[str | None, typer.Option(help="Operation id.")] = None,
+    after: Annotated[str | None, typer.Option()] = None,
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 50,
+) -> None:
+    """List obligations (the assessment matrix) with filters."""
+    from rtic.application.obligations import list_obligations
+
+    filters = {
+        k: v
+        for k, v in {
+            "applicability": applicability,
+            "execution": execution,
+            "outcome": outcome,
+            "review": review,
+        }.items()
+        if v
+    }
+    _run(
+        ctx,
+        lambda s: list_obligations(
+            s,
+            engagement,
+            filters=filters,
+            control_id=control,
+            subject_id=subject,
+            freshness=freshness,
+            after=after,
+            limit=limit,
+        ),
+        _render_obligations,
+    )
+
+
+@obligation_app.command("show")
+def obligation_show(ctx: typer.Context, engagement: _Eng, obligation: _Obl) -> None:
+    """Show an obligation with its attempts and full history."""
+    from rtic.application.obligations import get_obligation
+
+    _run(
+        ctx,
+        lambda s: get_obligation(s, engagement, obligation),
+        lambda r: out._safe_block(json.dumps(r, indent=2, ensure_ascii=False)),
+    )
+
+
+@obligation_app.command("applicability")
+def obligation_applicability(
+    ctx: typer.Context,
+    engagement: _Eng,
+    obligation: _Obl,
+    value: Annotated[str, typer.Argument(help="applicable | not_applicable | unknown")],
+    reason: Annotated[str, typer.Option()],
+    expected_version: _Expected,
+) -> None:
+    """Set applicability (a reason is always required)."""
+    from rtic.application.obligations import set_applicability
+
+    _run(
+        ctx,
+        lambda s: set_applicability(s, engagement, obligation, value, reason, expected_version),
+        lambda o: f"{o['id']}: applicability={o['applicability']} (row_version {o['row_version']})",
+    )
+
+
+@obligation_app.command("status")
+def obligation_status(
+    ctx: typer.Context,
+    engagement: _Eng,
+    obligation: _Obl,
+    value: Annotated[
+        str, typer.Argument(help="planned | in_progress | blocked | cancelled | not_assessed")
+    ],
+    expected_version: _Expected,
+    reason: Annotated[str, typer.Option()] = "",
+    blocker: Annotated[str, typer.Option()] = "",
+    next_review: Annotated[str | None, typer.Option(help="ISO date for blocked items")] = None,
+) -> None:
+    """Change execution state. Completion is recorded with 'obligation attempt'."""
+    from rtic.application.obligations import set_execution
+
+    _run(
+        ctx,
+        lambda s: set_execution(
+            s,
+            engagement,
+            obligation,
+            value,
+            expected_version,
+            reason=reason,
+            blocker=blocker,
+            next_review_at=next_review,
+        ),
+        lambda o: f"{o['id']}: execution={o['execution']} (row_version {o['row_version']})",
+    )
+
+
+@obligation_app.command("attempt")
+def obligation_attempt(
+    ctx: typer.Context,
+    engagement: _Eng,
+    obligation: _Obl,
+    outcome: Annotated[
+        str, typer.Argument(help="no_issue_observed | issue_observed | inconclusive")
+    ],
+    summary: Annotated[str, typer.Option()],
+    expected_version: _Expected,
+    conditions: Annotated[str, typer.Option()] = "",
+    limitations: Annotated[str, typer.Option()] = "",
+    evidence: Annotated[list[str] | None, typer.Option(help="Evidence id (repeat).")] = None,
+    retest: Annotated[bool, typer.Option("--retest")] = False,
+    propose: Annotated[bool, typer.Option("--propose", help="Record as a proposal only.")] = False,
+) -> None:
+    """Record performed work (attempts are immutable; a new attempt supersedes)."""
+    from rtic.application.obligations import (
+        AttemptInput,
+        record_attempt,
+        submit_attempt_proposal,
+    )
+
+    def go(s: Any) -> Any:
+        a = AttemptInput.model_validate(
+            {
+                "outcome": outcome,
+                "summary": summary,
+                "conditions": conditions,
+                "limitations": limitations,
+                "evidence_ids": evidence or [],
+                "retest": retest,
+            }
+        )
+        if propose:
+            return submit_attempt_proposal(s, engagement, obligation, a)
+        return record_attempt(s, engagement, obligation, a, expected_version)
+
+    _run(
+        ctx,
+        go,
+        lambda o: out._safe_block(
+            json.dumps(
+                {
+                    k: o.get(k)
+                    for k in (
+                        "id",
+                        "attempt_id",
+                        "execution",
+                        "outcome",
+                        "review",
+                        "status",
+                        "row_version",
+                        "note",
+                    )
+                    if k in o
+                },
+                indent=1,
+            )
+        ),
+    )
+
+
+@obligation_app.command("accept-proposal")
+def obligation_accept(
+    ctx: typer.Context,
+    engagement: _Eng,
+    attempt: Annotated[str, typer.Argument(help="Proposed attempt id.")],
+    expected_version: _Expected,
+) -> None:
+    """Accept a proposed attempt (e.g. from an AI client) as a recorded attempt."""
+    from rtic.application.obligations import accept_attempt_proposal
+
+    _run(
+        ctx,
+        lambda s: accept_attempt_proposal(s, engagement, attempt, expected_version),
+        lambda o: f"{o['id']}: execution={o['execution']} outcome={o['outcome']}",
+    )
+
+
+@obligation_app.command("review")
+def obligation_review(
+    ctx: typer.Context,
+    engagement: _Eng,
+    obligation: _Obl,
+    value: Annotated[str, typer.Argument(help="in_review | accepted | disputed | rejected")],
+    expected_version: _Expected,
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Human review of a completed or not-applicable obligation."""
+    from rtic.application.obligations import review_obligation
+
+    _run(
+        ctx,
+        lambda s: review_obligation(s, engagement, obligation, value, note, expected_version),
+        lambda o: f"{o['id']}: review={o['review']} (row_version {o['row_version']})",
+    )
+
+
+# ----------------------------------------------------------------------------- findings
+
+
+@finding_app.command("create")
+def finding_create(
+    ctx: typer.Context,
+    engagement: _Eng,
+    title: Annotated[str, typer.Option()],
+    description: Annotated[str, typer.Option()] = "",
+    impact: Annotated[str, typer.Option()] = "",
+    remediation: Annotated[str, typer.Option()] = "",
+    severity: Annotated[str | None, typer.Option()] = None,
+    severity_basis: Annotated[
+        str, typer.Option(help="e.g. CVSS vector, version, assumptions")
+    ] = "",
+    attempt: Annotated[list[str] | None, typer.Option()] = None,
+    evidence: Annotated[list[str] | None, typer.Option()] = None,
+    contradicting: Annotated[list[str] | None, typer.Option()] = None,
+) -> None:
+    """Create a draft finding linked to attempts and evidence."""
+    from rtic.application.obligations import FindingInput, create_finding
+
+    _run(
+        ctx,
+        lambda s: create_finding(
+            s,
+            engagement,
+            FindingInput(
+                title=title,
+                description=description,
+                impact=impact,
+                remediation=remediation,
+                severity=severity,
+                severity_basis=severity_basis,
+                attempt_ids=attempt or [],
+                evidence_ids=evidence or [],
+                contradicting_evidence_ids=contradicting or [],
+            ),
+        ),
+        lambda f: f"draft finding {f['id']}: {out._safe(f['title'])}",
+    )
+
+
+@finding_app.command("list")
+def finding_list(ctx: typer.Context, engagement: _Eng) -> None:
+    """List findings."""
+    from rtic.application.obligations import list_findings
+
+    _run(
+        ctx,
+        lambda s: list_findings(s, engagement),
+        lambda items: out.table(
+            ["id", "status", "severity", "source", "title"],
+            [[f["id"], f["status"], f["severity"] or "-", f["source"], f["title"]] for f in items],
+        ),
+    )
+
+
+@finding_app.command("review")
+def finding_review(
+    ctx: typer.Context,
+    engagement: _Eng,
+    finding: Annotated[str, typer.Argument()],
+    decision: Annotated[str, typer.Argument(help="confirmed | rejected")],
+    expected_version: _Expected,
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Confirm (requires reviewed evidence) or reject a draft finding."""
+    from rtic.application.obligations import review_finding
+
+    _run(
+        ctx,
+        lambda s: review_finding(s, engagement, finding, decision, note, expected_version),
+        lambda f: f"finding {f['id']}: {f['status']}",
     )
 
 

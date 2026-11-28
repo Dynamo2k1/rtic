@@ -49,7 +49,16 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 | `relationship` | Typed edges: `exposes`, `contains`, `has_parameter` (`redirects_to`, `supported_by` reserved) | Unique `(engagement, src, rel, dst)` |
 | `search_index` | FTS5 over redacted text only | Rebuildable (`rtic inventory reindex`) |
 
+## Implemented (migration 0003: obligations)
+| Table | Purpose | Key invariants |
+|---|---|---|
+| `control_pack` / `control_template` | Installed, versioned, data-only packs and their controls | `(pack_id, version)` unique and immutable |
+| `assessment_context` | Role or environment label plus assumptions (no secrets) | Unique label per engagement |
+| `assessment_obligation` | Template × operation × context, with `applicability`, `execution`, `outcome`, `review`, `freshness`, owner, priority, due date, blocker, N/A reason, scope version and deciding attempt | Unique `(engagement, template, subject, context)`; CHECKs: blocked ⇒ blocker, N/A ⇒ reason, completed ⇒ outcome, outcome ⇒ deciding attempt, review ⇒ completed or N/A |
+| `attempt` / `attempt_evidence` | Immutable record of performed work (`recorded`) or an AI or other `proposed` attempt, with outcome, conditions, limitations and evidence | No UPDATE or DELETE (triggers) |
+| `obligation_event` | Append-only history of every dimension change, with reason and attempt | No UPDATE or DELETE |
+| `finding` / `finding_link` | Draft, confirmed or rejected findings linked to attempts and supporting or contradicting evidence | Confirmed or rejected ⇔ reviewer set |
+
 ## Planned (later migrations, not yet implemented)
-Asset versions, assessment context, observation, hypothesis/review note, control template and pack, assessment obligation, attempt/result,
-finding, change/retest record, review-task lease. See spec §7 and ROADMAP.md. Each table will carry
+Asset versions, observation, hypothesis/review note, change/retest record, review-task lease. See spec §7 and ROADMAP.md. Each table will carry
 `engagement_id` in composite keys in the same way as `scope_rule`.

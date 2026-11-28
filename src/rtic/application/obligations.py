@@ -1,0 +1,1246 @@
+"""Assessment obligation engine (spec §8): packs, plans, lifecycle, attempts, review, coverage."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from rtic.application.context import ServiceContext
+from rtic.authorization import scope_policy
+from rtic.domain.clock import now_text, parse_text, parse_user_datetime, to_text, utcnow
+from rtic.domain.enums import ActorKind, Decision, EngagementStatus, Permission, ScopeStatus
+from rtic.domain.ids import is_id, new_id
+from rtic.domain.obligations import (
+    CONCLUSIVE,
+    CURRENT_FRESHNESS,
+    EXECUTION_TRANSITIONS,
+    REASON_REQUIRED_FROM,
+    REVIEW_TRANSITIONS,
+    Applicability,
+    Execution,
+    Outcome,
+    Review,
+)
+from rtic.errors import Conflict, InvalidTransition, NotFound, ValidationFailed
+from rtic.evidence.redaction import Redactor, load_or_create_key
+from rtic.methodology.packs import OperationFacts, PackSpec, builtin_packs, evaluate, parse_pack
+from rtic.storage import repositories as repo
+
+MAX_LIST = 200
+
+# ------------------------------------------------------------------ packs
+
+
+def install_pack(ctx: ServiceContext, data: bytes) -> dict[str, Any]:
+    ctx.require(Permission.EDIT, action="pack.install", subject_type="control_pack")
+    try:
+        spec, canonical, digest = parse_pack(data)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValidationFailed(f"invalid control pack: {exc}") from exc
+    existing = ctx.conn.execute(
+        "SELECT id, content_sha256 FROM control_pack WHERE pack_id = ? AND version = ?",
+        (spec.pack_id, spec.version),
+    ).fetchone()
+    if existing is not None:
+        if existing["content_sha256"] != digest:
+            raise Conflict(
+                f"pack {spec.pack_id}@{spec.version} is already installed with different content;"
+                " publish a new version instead of changing an installed one"
+            )
+        return {"id": existing["id"], "pack": f"{spec.pack_id}@{spec.version}", "installed": False}
+    pid = new_id("pck")
+    with ctx.write() as conn:
+        conn.execute(
+            "INSERT INTO control_pack(id, workspace_id, pack_id, version, title, maturity,"
+            " schema_version, content_sha256, content, installed_at, installed_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                pid,
+                ctx.workspace.id,
+                spec.pack_id,
+                spec.version,
+                spec.title,
+                spec.maturity,
+                spec.schema_version,
+                digest,
+                canonical,
+                now_text(),
+                ctx.actor.id,
+            ),
+        )
+        for c in spec.controls:
+            conn.execute(
+                "INSERT INTO control_template(id, pack_row_id, control_id, title, objective,"
+                " subject_type, expected_evidence, refs, applicability)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    new_id("ctl"),
+                    pid,
+                    c.control_id,
+                    c.title,
+                    c.objective,
+                    c.subject,
+                    json.dumps(c.expected_evidence),
+                    json.dumps([r.model_dump() for r in c.references]),
+                    c.applicability.model_dump_json(),
+                ),
+            )
+        ctx.audit(
+            action="pack.install",
+            subject_type="control_pack",
+            subject_id=pid,
+            engagement_id=None,
+            detail={
+                "pack": spec.pack_id,
+                "version": spec.version,
+                "sha256": digest,
+                "controls": len(spec.controls),
+            },
+        )
+    return {
+        "id": pid,
+        "pack": f"{spec.pack_id}@{spec.version}",
+        "installed": True,
+        "controls": len(spec.controls),
+        "maturity": spec.maturity,
+    }
+
+
+def install_builtin(ctx: ServiceContext, name: str) -> dict[str, Any]:
+    packs = builtin_packs()
+    matches = sorted(k for k in packs if k.startswith(f"{name}-") or k == f"{name}.json")
+    if not matches:
+        raise NotFound("no built-in pack with that name", available=sorted(packs))
+    return install_pack(ctx, packs[matches[-1]])
+
+
+def list_packs(ctx: ServiceContext) -> list[dict[str, Any]]:
+    ctx.require(Permission.VIEW, action="pack.list", subject_type="control_pack")
+    rows = ctx.conn.execute(
+        "SELECT p.id, p.pack_id, p.version, p.title, p.maturity, p.content_sha256, p.installed_at,"
+        " (SELECT count(*) FROM control_template t WHERE t.pack_row_id = p.id) AS controls"
+        " FROM control_pack p ORDER BY p.pack_id, p.installed_at"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _resolve_pack(ctx: ServiceContext, ref: str) -> sqlite3.Row:
+    row: sqlite3.Row | None
+    if is_id(ref, "pck"):
+        row = ctx.conn.execute("SELECT * FROM control_pack WHERE id = ?", (ref,)).fetchone()
+    elif "@" in ref:
+        pid, ver = ref.split("@", 1)
+        row = ctx.conn.execute(
+            "SELECT * FROM control_pack WHERE pack_id = ? AND version = ?", (pid, ver)
+        ).fetchone()
+    else:
+        rows = ctx.conn.execute("SELECT * FROM control_pack WHERE pack_id = ?", (ref,)).fetchall()
+        row = (
+            max(rows, key=lambda r: tuple(int(x) for x in r["version"].split(".")))
+            if rows
+            else None
+        )
+    if row is None:
+        raise NotFound("control pack not installed; run: rtic pack install <name>", pack=ref[:100])
+    return row
+
+
+# ------------------------------------------------------------------ contexts
+
+
+class CreateContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    label: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.:@/-]*$")
+    environment: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=2000)
+
+
+def create_context(ctx: ServiceContext, engagement_id: str, cmd: CreateContext) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="context.create",
+        subject_type="assessment_context",
+        engagement_id=eng.id,
+    )
+    # Contexts describe roles and assumptions only. Scrub anything secret-shaped defensively.
+    r = Redactor(load_or_create_key(ctx.paths.root))
+    desc = r.scrub_unparsed(cmd.description)
+    cid = new_id("ctx")
+    try:
+        with ctx.write() as conn:
+            conn.execute(
+                "INSERT INTO assessment_context(id, engagement_id, label, environment, description,"
+                " created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (cid, eng.id, cmd.label, cmd.environment, desc, now_text(), ctx.actor.id),
+            )
+            ctx.audit(
+                action="context.create",
+                subject_type="assessment_context",
+                subject_id=cid,
+                engagement_id=eng.id,
+                detail={"label": cmd.label, "redactions": r.summary()},
+            )
+    except sqlite3.IntegrityError as exc:
+        raise Conflict("a context with this label already exists") from exc
+    return {"id": cid, "label": cmd.label, "environment": cmd.environment, "description": desc}
+
+
+def list_contexts(ctx: ServiceContext, engagement_id: str) -> list[dict[str, Any]]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW,
+        action="context.list",
+        subject_type="assessment_context",
+        engagement_id=eng.id,
+    )
+    return [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT id, label, environment, description, created_at FROM assessment_context"
+            " WHERE engagement_id = ? ORDER BY label",
+            (eng.id,),
+        )
+    ]
+
+
+def _context_ids(ctx: ServiceContext, eid: str, labels: list[str] | None) -> list[tuple[str, str]]:
+    rows = ctx.conn.execute(
+        "SELECT id, label FROM assessment_context WHERE engagement_id = ? ORDER BY label", (eid,)
+    ).fetchall()
+    by_label = {r["label"]: r["id"] for r in rows}
+    if labels:
+        missing = [lb for lb in labels if lb not in by_label]
+        if missing:
+            raise NotFound("unknown assessment context(s)", contexts=missing)
+        return [(by_label[lb], lb) for lb in labels]
+    if not by_label:
+        created = create_context(
+            ctx,
+            eid,
+            CreateContext(
+                label="default",
+                description="Unspecified role/context. Create explicit contexts "
+                "(e.g. role:anonymous, role:user) for role-aware plans.",
+            ),
+        )
+        return [(created["id"], "default")]
+    return [(r["id"], r["label"]) for r in rows]
+
+
+# ------------------------------------------------------------------ plan generation
+
+
+def generate_plan(
+    ctx: ServiceContext,
+    engagement_id: str,
+    pack_ref: str,
+    *,
+    contexts: list[str] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Create reviewable obligations for in-scope operations. Never overwrites existing ones."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="plan.generate",
+        subject_type="assessment_obligation",
+        engagement_id=eng.id,
+    )
+    scope = repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.APPROVED)
+    if scope is None:
+        raise ValidationFailed(
+            "no approved scope: unapproved scopes do not authorize assessment plans"
+        )
+    now = utcnow()
+    problems = []
+    if eng.status is EngagementStatus.CLOSED:
+        problems.append("engagement is closed")
+    if scope.expires_at is not None and now >= parse_text(scope.expires_at):
+        problems.append(f"scope authorization expired at {scope.expires_at}")
+    if scope.effective_from is not None and now < parse_text(scope.effective_from):
+        problems.append(f"scope is not effective until {scope.effective_from}")
+    if problems:
+        raise ValidationFailed("no new assessment plans: " + "; ".join(problems), problems=problems)
+    pack = _resolve_pack(ctx, pack_ref)
+    spec = PackSpec.model_validate_json(pack["content"])
+    templates = {
+        r["control_id"]: r["id"]
+        for r in ctx.conn.execute(
+            "SELECT id, control_id FROM control_template WHERE pack_row_id = ?", (pack["id"],)
+        )
+    }
+    ctx_ids = _context_ids(ctx, eng.id, contexts)
+    ops = ctx.conn.execute(
+        "SELECT o.id, o.method, o.protocol, o.path, o.graphql_operation_type, o.scope_decision,"
+        " i.scheme, i.port, a.identity_key AS host FROM operation o"
+        " JOIN interface i ON i.id = o.interface_id JOIN asset a ON a.id = i.asset_id"
+        " WHERE o.engagement_id = ? ORDER BY o.id",
+        (eng.id,),
+    ).fetchall()
+
+    summary: dict[str, Any] = {
+        "pack": f"{spec.pack_id}@{spec.version}",
+        "pack_maturity": spec.maturity,
+        "scope_version_no": scope.version_no,
+        "contexts": [lb for _, lb in ctx_ids],
+        "operations_considered": len(ops),
+        "operations_excluded": {},
+        "created": 0,
+        "already_existing": 0,
+        "by_applicability": {a.value: 0 for a in Applicability},
+        "dry_run": dry_run,
+    }
+    excluded: dict[str, int] = {}
+    created_rows: list[tuple[Any, ...]] = []
+    events: list[tuple[Any, ...]] = []
+    stamp = now_text()
+    for op in ops:
+        port = f":{op['port']}" if op["port"] else ""
+        url = f"{op['scheme']}://{op['host']}{port}{op['path']}"
+        decision = scope_policy.classify(
+            engagement_id=eng.id, engagement_status=eng.status, scope=scope, target=url, now=now
+        )
+        if decision.decision is not Decision.ALLOW:
+            key = f"scope:{decision.decision.value}"
+            excluded[key] = excluded.get(key, 0) + 1
+            continue
+        params = tuple(
+            (r[0], r[1])
+            for r in ctx.conn.execute(
+                "SELECT location, name FROM parameter WHERE operation_id = ?", (op["id"],)
+            )
+        )
+        facts = OperationFacts(
+            method=op["method"],
+            protocol=op["protocol"],
+            path=op["path"],
+            graphql_operation_type=op["graphql_operation_type"],
+            parameters=params,
+        )
+        for control in spec.controls:
+            result, because = evaluate(control.applicability, facts)
+            for cid, _label in ctx_ids:
+                exists = ctx.conn.execute(
+                    "SELECT 1 FROM assessment_obligation WHERE engagement_id = ?"
+                    " AND template_id = ? AND subject_id = ? AND context_id = ?",
+                    (eng.id, templates[control.control_id], op["id"], cid),
+                ).fetchone()
+                if exists:
+                    summary["already_existing"] += 1
+                    continue
+                oid = new_id("obl")
+                created_rows.append(
+                    (
+                        oid,
+                        eng.id,
+                        templates[control.control_id],
+                        op["id"],
+                        cid,
+                        result,
+                        because,
+                        because if result == "not_applicable" else "",
+                        scope.id,
+                        stamp,
+                        ctx.actor.id,
+                        stamp,
+                    )
+                )
+                events.append(
+                    (
+                        eng.id,
+                        oid,
+                        "applicability",
+                        None,
+                        result,
+                        f"template {control.control_id}: {because}",
+                        ctx.actor.id,
+                        stamp,
+                    )
+                )
+                summary["created"] += 1
+                summary["by_applicability"][result] += 1
+    summary["operations_excluded"] = excluded
+    if dry_run or not created_rows:
+        return summary
+    with ctx.write() as conn:
+        conn.executemany(
+            "INSERT INTO assessment_obligation(id, engagement_id, template_id, subject_type,"
+            " subject_id, context_id, applicability, applicability_rationale, na_reason,"
+            " scope_version_id, created_at, created_by, updated_at)"
+            " VALUES (?, ?, ?, 'operation', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            created_rows,
+        )
+        conn.executemany(
+            "INSERT INTO obligation_event(engagement_id, obligation_id, dimension, from_value,"
+            " to_value, reason, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            events,
+        )
+        ctx.audit(
+            action="plan.generate",
+            subject_type="assessment_obligation",
+            subject_id=None,
+            engagement_id=eng.id,
+            detail={
+                k: summary[k]
+                for k in (
+                    "pack",
+                    "created",
+                    "already_existing",
+                    "by_applicability",
+                    "operations_excluded",
+                )
+            },
+        )
+    return summary
+
+
+# ------------------------------------------------------------------ queries
+
+_OBL_SELECT = (
+    "SELECT o.*, t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
+    " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
+    " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
+    " AS attempts,"
+    " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
+    " AS evidence_count"
+    " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+    " JOIN control_pack p ON p.id = t.pack_row_id"
+    " JOIN assessment_context c ON c.id = o.context_id"
+    " JOIN operation op ON op.id = o.subject_id"
+)
+_FILTERS = {
+    "applicability": Applicability,
+    "execution": Execution,
+    "outcome": Outcome,
+    "review": Review,
+}
+
+
+def list_obligations(
+    ctx: ServiceContext,
+    engagement_id: str,
+    *,
+    filters: dict[str, str] | None = None,
+    control_id: str | None = None,
+    subject_id: str | None = None,
+    freshness: str | None = None,
+    after: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW,
+        action="obligation.list",
+        subject_type="assessment_obligation",
+        engagement_id=eng.id,
+    )
+    clauses, params = ["o.engagement_id = ?"], [eng.id]
+    for key, value in (filters or {}).items():
+        if key not in _FILTERS:
+            raise ValidationFailed(f"unknown filter {key!r}")
+        try:
+            _FILTERS[key](value)
+        except ValueError as exc:
+            raise ValidationFailed(f"invalid {key} value {value!r}") from exc
+        clauses.append(f"o.{key} = ?")
+        params.append(value)
+    if freshness:
+        clauses.append("o.freshness = ?")
+        params.append(freshness)
+    if control_id:
+        clauses.append("t.control_id = ?")
+        params.append(control_id)
+    if subject_id:
+        clauses.append("o.subject_id = ?")
+        params.append(subject_id)
+    if after:
+        clauses.append("o.id > ?")
+        params.append(after)
+    lim = max(1, min(limit, MAX_LIST))
+    rows = ctx.conn.execute(
+        _OBL_SELECT + " WHERE " + " AND ".join(clauses) + " ORDER BY o.id LIMIT ?",
+        (*params, lim + 1),
+    ).fetchall()
+    items = [dict(r) for r in rows[:lim]]
+    return {
+        "items": items,
+        "next_cursor": items[-1]["id"] if len(rows) > lim else None,
+        "limit": lim,
+    }
+
+
+def _load(ctx: ServiceContext, eid: str, oid: str) -> dict[str, Any]:
+    row = ctx.conn.execute(
+        _OBL_SELECT + " WHERE o.id = ? AND o.engagement_id = ?", (oid, eid)
+    ).fetchone()
+    if row is None:
+        raise NotFound("obligation not found")
+    return dict(row)
+
+
+def get_obligation(ctx: ServiceContext, engagement_id: str, obligation_id: str) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW,
+        action="obligation.get",
+        subject_type="assessment_obligation",
+        engagement_id=eng.id,
+    )
+    ob = _load(ctx, eng.id, obligation_id)
+    ob["history"] = [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT seq, dimension, from_value, to_value, reason, attempt_id, actor_id, created_at"
+            " FROM obligation_event WHERE obligation_id = ? ORDER BY seq LIMIT 500",
+            (ob["id"],),
+        )
+    ]
+    ob["attempt_records"] = [
+        {
+            **dict(r),
+            "evidence": [
+                e[0]
+                for e in ctx.conn.execute(
+                    "SELECT evidence_id FROM attempt_evidence WHERE attempt_id = ? ORDER BY 1",
+                    (r["id"],),
+                )
+            ],
+        }
+        for r in ctx.conn.execute(
+            "SELECT id, status, source, outcome, performed_at, summary, conditions, limitations,"
+            " accepted_from, is_retest, created_at, created_by FROM attempt"
+            " WHERE obligation_id = ? ORDER BY created_at, id",
+            (ob["id"],),
+        )
+    ]
+    tpl = ctx.conn.execute(
+        "SELECT objective, expected_evidence, refs FROM control_template WHERE id = ?",
+        (ob["template_id"],),
+    ).fetchone()
+    ob["objective"] = tpl["objective"]
+    ob["expected_evidence"] = json.loads(tpl["expected_evidence"])
+    ob["references"] = json.loads(tpl["refs"])
+    ob["note"] = (
+        "A no_issue_observed outcome means no issue was observed under the recorded "
+        "conditions; it does not mean the subject is secure."
+    )
+    return ob
+
+
+# ------------------------------------------------------------------ transitions
+
+
+def _update(
+    ctx: ServiceContext,
+    ob: dict[str, Any],
+    expected_row_version: int,
+    changes: dict[str, Any],
+    reason: str,
+    attempt_id: str | None = None,
+) -> None:
+    """Apply dimension changes with optimistic concurrency and history (inside a transaction)."""
+    sets = ", ".join(f"{k} = ?" for k in changes)
+    try:
+        cur = ctx.conn.execute(
+            f"UPDATE assessment_obligation SET {sets}, updated_at = ?,"  # noqa: S608
+            " row_version = row_version + 1 WHERE id = ? AND engagement_id = ? AND row_version = ?",
+            (*changes.values(), now_text(), ob["id"], ob["engagement_id"], expected_row_version),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise InvalidTransition(f"obligation invariant violated: {exc}") from exc
+    if cur.rowcount != 1:
+        raise Conflict(
+            "obligation changed concurrently; reload and retry",
+            expected_row_version=expected_row_version,
+            current_row_version=ob["row_version"],
+        )
+    stamp = now_text()
+    for dim in ("applicability", "execution", "outcome", "review", "freshness"):
+        if dim in changes and changes[dim] != ob[dim]:
+            ctx.conn.execute(
+                "INSERT INTO obligation_event(engagement_id, obligation_id, dimension, from_value,"
+                " to_value, reason, attempt_id, actor_id, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    ob["engagement_id"],
+                    ob["id"],
+                    dim,
+                    ob[dim],
+                    changes[dim],
+                    reason[:2000],
+                    attempt_id,
+                    ctx.actor.id,
+                    stamp,
+                ),
+            )
+
+
+def set_applicability(
+    ctx: ServiceContext,
+    engagement_id: str,
+    obligation_id: str,
+    value: str,
+    reason: str,
+    expected_row_version: int,
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="obligation.set_applicability",
+        subject_type="assessment_obligation",
+        subject_id=obligation_id,
+        engagement_id=eng.id,
+    )
+    try:
+        target = Applicability(value)
+    except ValueError as exc:
+        raise ValidationFailed(f"invalid applicability {value!r}") from exc
+    reason = reason.strip()
+    if not reason:
+        raise ValidationFailed("a reason is required to change applicability")
+    ob = _load(ctx, eng.id, obligation_id)
+    changes: dict[str, Any] = {
+        "applicability": target.value,
+        "applicability_source": "human",
+        "applicability_rationale": reason,
+        "na_reason": reason if target is Applicability.NOT_APPLICABLE else "",
+    }
+    if ob["review"] != Review.UNREVIEWED.value:
+        changes["review"] = Review.UNREVIEWED.value  # a changed decision needs fresh review
+    with ctx.write():
+        _update(ctx, ob, expected_row_version, changes, reason)
+        ctx.audit(
+            action="obligation.set_applicability",
+            subject_type="assessment_obligation",
+            subject_id=ob["id"],
+            engagement_id=eng.id,
+            detail={"from": ob["applicability"], "to": target.value},
+        )
+    return _load(ctx, eng.id, ob["id"])
+
+
+def set_execution(
+    ctx: ServiceContext,
+    engagement_id: str,
+    obligation_id: str,
+    value: str,
+    expected_row_version: int,
+    *,
+    reason: str = "",
+    blocker: str = "",
+    next_review_at: str | None = None,
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="obligation.set_execution",
+        subject_type="assessment_obligation",
+        subject_id=obligation_id,
+        engagement_id=eng.id,
+    )
+    try:
+        target = Execution(value)
+    except ValueError as exc:
+        raise ValidationFailed(f"invalid execution state {value!r}") from exc
+    ob = _load(ctx, eng.id, obligation_id)
+    current = Execution(ob["execution"])
+    if target is Execution.COMPLETED:
+        raise InvalidTransition(
+            "completion is recorded by an attempt (rtic obligation attempt), not by a status change"
+        )
+    if target not in EXECUTION_TRANSITIONS[current]:
+        raise InvalidTransition(f"execution cannot move from '{current}' to '{target}'")
+    if current in REASON_REQUIRED_FROM and not reason.strip():
+        raise ValidationFailed(f"leaving '{current}' requires a reason")
+    if target is Execution.BLOCKED and not blocker.strip():
+        raise ValidationFailed("blocked requires a blocker description")
+    changes: dict[str, Any] = {"execution": target.value}
+    if target is Execution.BLOCKED:
+        changes["blocker"] = blocker.strip()[:2000]
+        changes["next_review_at"] = (
+            to_text(parse_user_datetime(next_review_at)) if next_review_at else None
+        )
+    elif current is Execution.BLOCKED:
+        changes["blocker"] = ""
+        changes["next_review_at"] = None
+    if current is Execution.COMPLETED:
+        # Reopening keeps the attempt history but the conclusion is no longer final.
+        changes["outcome"] = Outcome.UNSET.value
+        changes["deciding_attempt_id"] = None
+        changes["review"] = Review.UNREVIEWED.value
+    with ctx.write():
+        _update(ctx, ob, expected_row_version, changes, reason or blocker)
+        ctx.audit(
+            action="obligation.set_execution",
+            subject_type="assessment_obligation",
+            subject_id=ob["id"],
+            engagement_id=eng.id,
+            detail={"from": current.value, "to": target.value},
+        )
+    return _load(ctx, eng.id, ob["id"])
+
+
+class AttemptInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    outcome: Outcome
+    summary: str = Field(min_length=1, max_length=10_000)
+    conditions: str = Field(default="", max_length=10_000)
+    limitations: str = Field(default="", max_length=10_000)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+    performed_at: str | None = None
+    retest: bool = False
+
+
+def _check_evidence(ctx: ServiceContext, eid: str, ids: list[str]) -> list[str]:
+    clean = sorted(set(ids))
+    for evd in clean:
+        if (
+            not is_id(evd, "evd")
+            or ctx.conn.execute(
+                "SELECT 1 FROM evidence_artifact WHERE id = ? AND engagement_id = ?", (evd, eid)
+            ).fetchone()
+            is None
+        ):
+            raise NotFound("evidence not found in this engagement", evidence_id=evd[:64])
+    return clean
+
+
+def _insert_attempt(
+    ctx: ServiceContext,
+    eid: str,
+    oid: str,
+    a: AttemptInput,
+    *,
+    status: str,
+    source: str,
+    accepted_from: str | None = None,
+) -> str:
+    if a.outcome is Outcome.UNSET:
+        raise ValidationFailed("an attempt must state its outcome")
+    evidence = _check_evidence(ctx, eid, a.evidence_ids)
+    performed = to_text(parse_user_datetime(a.performed_at)) if a.performed_at else now_text()
+    r = Redactor(load_or_create_key(ctx.paths.root))
+    aid = new_id("att")
+    ctx.conn.execute(
+        "INSERT INTO attempt(id, engagement_id, obligation_id, status, source, outcome,"
+        " performed_at, summary, conditions, limitations, accepted_from, is_retest, created_at,"
+        " created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            aid,
+            eid,
+            oid,
+            status,
+            source,
+            a.outcome.value,
+            performed,
+            r.scrub_unparsed(a.summary),
+            r.scrub_unparsed(a.conditions),
+            r.scrub_unparsed(a.limitations),
+            accepted_from,
+            int(a.retest),
+            now_text(),
+            ctx.actor.id,
+        ),
+    )
+    ctx.conn.executemany(
+        "INSERT INTO attempt_evidence(engagement_id, attempt_id, evidence_id) VALUES (?, ?, ?)",
+        [(eid, aid, e) for e in evidence],
+    )
+    return aid
+
+
+def record_attempt(
+    ctx: ServiceContext,
+    engagement_id: str,
+    obligation_id: str,
+    a: AttemptInput,
+    expected_row_version: int,
+) -> dict[str, Any]:
+    """Human operator records performed work. Sets outcome and completes the obligation."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="attempt.record",
+        subject_type="attempt",
+        subject_id=obligation_id,
+        engagement_id=eng.id,
+    )
+    ob = _load(ctx, eng.id, obligation_id)
+    _check_attemptable(ob)
+    with ctx.write():
+        aid = _insert_attempt(ctx, eng.id, ob["id"], a, status="recorded", source="operator")
+        _apply_attempt(ctx, ob, aid, a, expected_row_version)
+        ctx.audit(
+            action="attempt.record",
+            subject_type="attempt",
+            subject_id=aid,
+            engagement_id=eng.id,
+            detail={
+                "obligation_id": ob["id"],
+                "outcome": a.outcome.value,
+                "evidence": len(a.evidence_ids),
+                "retest": a.retest,
+            },
+        )
+    return _load(ctx, eng.id, ob["id"])
+
+
+def _check_attemptable(ob: dict[str, Any]) -> None:
+    if ob["applicability"] == Applicability.NOT_APPLICABLE.value:
+        raise InvalidTransition("obligation is not applicable; change applicability first")
+    if ob["execution"] == Execution.CANCELLED.value:
+        raise InvalidTransition("obligation is cancelled; reopen it first")
+
+
+def _apply_attempt(
+    ctx: ServiceContext, ob: dict[str, Any], aid: str, a: AttemptInput, expected_row_version: int
+) -> None:
+    changes: dict[str, Any] = {
+        "execution": Execution.COMPLETED.value,
+        "outcome": a.outcome.value,
+        "deciding_attempt_id": aid,
+        "review": Review.UNREVIEWED.value,
+        "blocker": "",
+        "next_review_at": None,
+    }
+    if a.retest:
+        changes["freshness"] = "retested"
+    _update(
+        ctx, ob, expected_row_version, changes, f"attempt {aid}: {a.outcome.value}", attempt_id=aid
+    )
+
+
+def submit_attempt_proposal(
+    ctx: ServiceContext, engagement_id: str, obligation_id: str, a: AttemptInput
+) -> dict[str, Any]:
+    """Draft contribution (e.g. from an AI client). Changes nothing until a human accepts it."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.DRAFT,
+        action="attempt.propose",
+        subject_type="attempt",
+        subject_id=obligation_id,
+        engagement_id=eng.id,
+    )
+    ob = _load(ctx, eng.id, obligation_id)
+    _check_attemptable(ob)
+    source = "ai_suggestion" if ctx.actor.kind is ActorKind.AGENT else "operator"
+    with ctx.write():
+        aid = _insert_attempt(ctx, eng.id, ob["id"], a, status="proposed", source=source)
+        ctx.audit(
+            action="attempt.propose",
+            subject_type="attempt",
+            subject_id=aid,
+            engagement_id=eng.id,
+            detail={"obligation_id": ob["id"], "outcome": a.outcome.value, "source": source},
+        )
+    return {
+        "attempt_id": aid,
+        "status": "proposed",
+        "obligation_id": ob["id"],
+        "note": "Proposal recorded. It does not change the obligation until a human accepts it.",
+    }
+
+
+def accept_attempt_proposal(
+    ctx: ServiceContext, engagement_id: str, attempt_id: str, expected_row_version: int
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.REVIEW,
+        action="attempt.accept",
+        subject_type="attempt",
+        subject_id=attempt_id,
+        engagement_id=eng.id,
+    )
+    row = ctx.conn.execute(
+        "SELECT * FROM attempt WHERE id = ? AND engagement_id = ?", (attempt_id, eng.id)
+    ).fetchone()
+    if row is None or row["status"] != "proposed":
+        raise NotFound("proposed attempt not found")
+    if ctx.conn.execute("SELECT 1 FROM attempt WHERE accepted_from = ?", (attempt_id,)).fetchone():
+        raise Conflict("this proposal was already accepted")
+    ob = _load(ctx, eng.id, row["obligation_id"])
+    _check_attemptable(ob)
+    a = AttemptInput(
+        outcome=Outcome(row["outcome"]),
+        summary=row["summary"],
+        conditions=row["conditions"],
+        limitations=row["limitations"],
+        performed_at=row["performed_at"],
+        evidence_ids=[
+            e[0]
+            for e in ctx.conn.execute(
+                "SELECT evidence_id FROM attempt_evidence WHERE attempt_id = ?", (attempt_id,)
+            )
+        ],
+        retest=bool(row["is_retest"]),
+    )
+    with ctx.write():
+        aid = _insert_attempt(
+            ctx,
+            eng.id,
+            ob["id"],
+            a,
+            status="recorded",
+            source=row["source"],
+            accepted_from=attempt_id,
+        )
+        _apply_attempt(ctx, ob, aid, a, expected_row_version)
+        ctx.audit(
+            action="attempt.accept",
+            subject_type="attempt",
+            subject_id=aid,
+            engagement_id=eng.id,
+            detail={"proposal": attempt_id, "obligation_id": ob["id"]},
+        )
+    return _load(ctx, eng.id, ob["id"])
+
+
+def review_obligation(
+    ctx: ServiceContext,
+    engagement_id: str,
+    obligation_id: str,
+    value: str,
+    note: str,
+    expected_row_version: int,
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.REVIEW,
+        action="obligation.review",
+        subject_type="assessment_obligation",
+        subject_id=obligation_id,
+        engagement_id=eng.id,
+    )
+    try:
+        target = Review(value)
+    except ValueError as exc:
+        raise ValidationFailed(f"invalid review state {value!r}") from exc
+    ob = _load(ctx, eng.id, obligation_id)
+    current = Review(ob["review"])
+    if target not in REVIEW_TRANSITIONS[current]:
+        raise InvalidTransition(f"review cannot move from '{current}' to '{target}'")
+    if (
+        ob["execution"] != Execution.COMPLETED.value
+        and ob["applicability"] != Applicability.NOT_APPLICABLE.value
+    ):
+        raise InvalidTransition("only completed or not-applicable obligations can be reviewed")
+    if target in (Review.DISPUTED, Review.REJECTED) and not note.strip():
+        raise ValidationFailed(f"'{target}' requires a note explaining why")
+    with ctx.write():
+        _update(ctx, ob, expected_row_version, {"review": target.value}, note)
+        ctx.audit(
+            action="obligation.review",
+            subject_type="assessment_obligation",
+            subject_id=ob["id"],
+            engagement_id=eng.id,
+            detail={"from": current.value, "to": target.value},
+        )
+    return _load(ctx, eng.id, ob["id"])
+
+
+# ------------------------------------------------------------------ findings
+
+
+class FindingInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=50_000)
+    impact: str = Field(default="", max_length=20_000)
+    remediation: str = Field(default="", max_length=20_000)
+    severity: str | None = Field(
+        default=None, pattern=r"^(informational|low|medium|high|critical)$"
+    )
+    severity_basis: str = Field(default="", max_length=2000)
+    attempt_ids: list[str] = Field(default_factory=list, max_length=50)
+    evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+    contradicting_evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+def create_finding(ctx: ServiceContext, engagement_id: str, f: FindingInput) -> dict[str, Any]:
+    """Create a draft finding (humans: EDIT; AI clients: DRAFT). Never confirmed on creation."""
+    eng = ctx.engagement(engagement_id)
+    perm = Permission.EDIT if ctx.actor.kind is ActorKind.HUMAN else Permission.DRAFT
+    ctx.require(perm, action="finding.create", subject_type="finding", engagement_id=eng.id)
+    for att in f.attempt_ids:
+        if (
+            ctx.conn.execute(
+                "SELECT 1 FROM attempt WHERE id = ? AND engagement_id = ?", (att, eng.id)
+            ).fetchone()
+            is None
+        ):
+            raise NotFound("attempt not found in this engagement", attempt_id=att[:64])
+    support = _check_evidence(ctx, eng.id, f.evidence_ids)
+    contra = _check_evidence(ctx, eng.id, f.contradicting_evidence_ids)
+    r = Redactor(load_or_create_key(ctx.paths.root))
+    fid = new_id("fnd")
+    stamp = now_text()
+    source = "ai_suggestion" if ctx.actor.kind is ActorKind.AGENT else "operator"
+    with ctx.write() as conn:
+        conn.execute(
+            "INSERT INTO finding(id, engagement_id, title, description, impact, remediation,"
+            " severity, severity_basis, source, created_at, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                fid,
+                eng.id,
+                r.scrub_unparsed(f.title),
+                r.scrub_unparsed(f.description),
+                r.scrub_unparsed(f.impact),
+                r.scrub_unparsed(f.remediation),
+                f.severity,
+                f.severity_basis,
+                source,
+                stamp,
+                ctx.actor.id,
+            ),
+        )
+        links = (
+            [("derived_from_attempt", a) for a in sorted(set(f.attempt_ids))]
+            + [("supporting_evidence", e) for e in support]
+            + [("contradicting_evidence", e) for e in contra]
+        )
+        conn.executemany(
+            "INSERT INTO finding_link(engagement_id, finding_id, link_type, target_id, created_at,"
+            " created_by) VALUES (?, ?, ?, ?, ?, ?)",
+            [(eng.id, fid, lt, t, stamp, ctx.actor.id) for lt, t in links],
+        )
+        ctx.audit(
+            action="finding.create",
+            subject_type="finding",
+            subject_id=fid,
+            engagement_id=eng.id,
+            detail={"source": source, "links": len(links)},
+        )
+    return get_finding(ctx, eng.id, fid)
+
+
+def get_finding(ctx: ServiceContext, engagement_id: str, finding_id: str) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(Permission.VIEW, action="finding.get", subject_type="finding", engagement_id=eng.id)
+    row = ctx.conn.execute(
+        "SELECT * FROM finding WHERE id = ? AND engagement_id = ?", (finding_id, eng.id)
+    ).fetchone()
+    if row is None:
+        raise NotFound("finding not found")
+    out = dict(row)
+    out["links"] = [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT link_type, target_id FROM finding_link WHERE finding_id = ?"
+            " ORDER BY link_type, target_id",
+            (finding_id,),
+        )
+    ]
+    return out
+
+
+def list_findings(ctx: ServiceContext, engagement_id: str) -> list[dict[str, Any]]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW, action="finding.list", subject_type="finding", engagement_id=eng.id
+    )
+    return [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT id, title, status, severity, source, created_at, reviewed_at FROM finding"
+            " WHERE engagement_id = ? ORDER BY created_at, id LIMIT 1000",
+            (eng.id,),
+        )
+    ]
+
+
+def review_finding(
+    ctx: ServiceContext,
+    engagement_id: str,
+    finding_id: str,
+    decision: str,
+    note: str,
+    expected_row_version: int,
+) -> dict[str, Any]:
+    """Confirm or reject a draft finding. Confirmation requires reviewed evidence."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.REVIEW,
+        action="finding.review",
+        subject_type="finding",
+        subject_id=finding_id,
+        engagement_id=eng.id,
+    )
+    f = get_finding(ctx, eng.id, finding_id)
+    if decision not in ("confirmed", "rejected"):
+        raise ValidationFailed("decision must be 'confirmed' or 'rejected'")
+    if f["status"] != "draft":
+        raise InvalidTransition(f"finding is already {f['status']}")
+    if decision == "rejected" and not note.strip():
+        raise ValidationFailed("rejecting a finding requires a note")
+    if decision == "confirmed":
+        problems = []
+        support = [lk["target_id"] for lk in f["links"] if lk["link_type"] == "supporting_evidence"]
+        attempts = [
+            lk["target_id"] for lk in f["links"] if lk["link_type"] == "derived_from_attempt"
+        ]
+        if not support:
+            problems.append("no supporting evidence linked")
+        reviewed = 0
+        for att in attempts:
+            r = ctx.conn.execute(
+                "SELECT a.outcome, a.status, o.review, o.deciding_attempt_id FROM attempt a"
+                " JOIN assessment_obligation o ON o.id = a.obligation_id WHERE a.id = ?",
+                (att,),
+            ).fetchone()
+            if (
+                r
+                and r["status"] == "recorded"
+                and r["outcome"] == "issue_observed"
+                and r["review"] == "accepted"
+                and r["deciding_attempt_id"] == att
+            ):
+                reviewed += 1
+        if reviewed == 0:
+            problems.append(
+                "no linked attempt with outcome issue_observed whose obligation review is accepted"
+            )
+        if problems:
+            raise ValidationFailed(
+                "finding cannot be confirmed: " + "; ".join(problems), problems=problems
+            )
+    with ctx.write() as conn:
+        cur = conn.execute(
+            "UPDATE finding SET status = ?, reviewed_at = ?, reviewed_by = ?, review_note = ?,"
+            " row_version = row_version + 1 WHERE id = ? AND row_version = ? AND status = 'draft'",
+            (
+                decision,
+                now_text(),
+                ctx.actor.id,
+                note.strip()[:5000],
+                finding_id,
+                expected_row_version,
+            ),
+        )
+        if cur.rowcount != 1:
+            raise Conflict("finding changed concurrently; reload and retry")
+        ctx.audit(
+            action="finding.review",
+            subject_type="finding",
+            subject_id=finding_id,
+            engagement_id=eng.id,
+            detail={"decision": decision},
+        )
+    return get_finding(ctx, eng.id, finding_id)
+
+
+# ------------------------------------------------------------------ coverage
+
+COVERAGE_DEFINITIONS = {
+    "denominator": "identified obligations with applicability = applicable (cancelled included)",
+    "execution_completion": "applicable obligations with execution = completed / denominator",
+    "evidence_reviewed_coverage": (
+        "applicable obligations that are completed, current (freshness current or retested), "
+        "review accepted, conclusive (no_issue_observed or issue_observed) and whose deciding "
+        "attempt has at least one linked evidence artifact / denominator"
+    ),
+    "no_issue_observed": "no issue was observed under the recorded conditions; not proof of "
+    "security",
+    "discovery_completeness": "unknown: obligation coverage is not attack-surface coverage",
+}
+
+
+def _ratio(num: int, den: int) -> dict[str, Any]:
+    if den == 0:
+        return {"numerator": num, "denominator": 0, "value": None, "display": "not available"}
+    return {
+        "numerator": num,
+        "denominator": den,
+        "value": num / den,
+        "display": f"{100 * num / den:.1f}%",
+    }
+
+
+def coverage(
+    ctx: ServiceContext, engagement_id: str, *, pack: str | None = None, context: str | None = None
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW, action="coverage.get", subject_type="coverage", engagement_id=eng.id
+    )
+    clauses, params = ["o.engagement_id = ?"], [eng.id]
+    if pack:
+        p = _resolve_pack(ctx, pack)
+        clauses.append("t.pack_row_id = ?")
+        params.append(p["id"])
+    if context:
+        clauses.append("c.label = ?")
+        params.append(context)
+    rows = ctx.conn.execute(  # fixed clause strings only; values are bound parameters
+        "SELECT o.applicability, o.execution, o.outcome, o.review, o.freshness,"  # noqa: S608
+        " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
+        " AS ev FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+        " JOIN assessment_context c ON c.id = o.context_id WHERE " + " AND ".join(clauses),
+        params,
+    ).fetchall()
+    applicable = [r for r in rows if r["applicability"] == "applicable"]
+    completed = [r for r in applicable if r["execution"] == "completed"]
+    reviewed = [
+        r
+        for r in completed
+        if r["freshness"] in {f.value for f in CURRENT_FRESHNESS}
+        and r["review"] == "accepted"
+        and r["outcome"] in {o.value for o in CONCLUSIVE}
+        and r["ev"] > 0
+    ]
+
+    def count(pred: Any) -> int:
+        return sum(1 for r in rows if pred(r))
+
+    scope = repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.APPROVED)
+    packs = [
+        f"{r[0]}@{r[1]}"
+        for r in ctx.conn.execute(
+            "SELECT DISTINCT p.pack_id, p.version FROM assessment_obligation o"
+            " JOIN control_template t ON t.id = o.template_id"
+            " JOIN control_pack p ON p.id = t.pack_row_id"
+            " WHERE o.engagement_id = ? ORDER BY 1, 2",
+            (eng.id,),
+        )
+    ]
+    return {
+        "engagement_id": eng.id,
+        "snapshot_at": now_text(),
+        "scope_version_no": scope.version_no if scope else None,
+        "packs": packs,
+        "filters": {"pack": pack, "context": context},
+        "identified_obligations": len(rows),
+        "applicable": len(applicable),
+        "execution_completion": _ratio(len(completed), len(applicable)),
+        "evidence_reviewed_coverage": _ratio(len(reviewed), len(applicable)),
+        "counts": {
+            "unknown_applicability": count(lambda r: r["applicability"] == "unknown"),
+            "not_applicable": count(lambda r: r["applicability"] == "not_applicable"),
+            "blocked": sum(1 for r in applicable if r["execution"] == "blocked"),
+            "cancelled": sum(1 for r in applicable if r["execution"] == "cancelled"),
+            "incomplete": sum(1 for r in applicable if r["execution"] != "completed"),
+            "completed_unreviewed": sum(1 for r in completed if r["review"] != "accepted"),
+            "completed_without_evidence": sum(1 for r in completed if r["ev"] == 0),
+            "stale": sum(1 for r in applicable if r["freshness"] in ("stale", "needs_retest")),
+            "inconclusive": sum(1 for r in completed if r["outcome"] == "inconclusive"),
+            "issue_observed": sum(1 for r in completed if r["outcome"] == "issue_observed"),
+            "no_issue_observed": sum(1 for r in completed if r["outcome"] == "no_issue_observed"),
+        },
+        "excluded_from_reviewed_coverage": [
+            "stale",
+            "needs_retest",
+            "unreviewed",
+            "disputed",
+            "rejected",
+            "inconclusive",
+            "no evidence",
+        ],
+        "definitions": COVERAGE_DEFINITIONS,
+        "discovery_completeness": "unknown",
+    }

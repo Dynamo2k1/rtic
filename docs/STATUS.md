@@ -11,16 +11,22 @@ _Last updated: 2026-11-29_
 - **Phase 2 (evidence and web inventory):** gate verified (docs/phases/phase-2.md). Redaction engine, HAR and JSON/CSV
   inventory adapters, dry-run preview, idempotent imports, quarantine, web inventory (asset → interface → operation →
   parameter), provenance links, typed relationships, FTS search, bounded graph, CLI `import` / `inventory`.
-- **Test status:** `uv run pytest -q` → 220 passed. ruff clean. mypy strict clean.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), obligations and coverage (3), MCP server (4), export and
-  restore (4b), and everything later.
+- **Phase 3 (obligations and findings):** gate verified (docs/phases/phase-3.md). Data-only versioned packs (starter
+  `web-api@0.1.0`, experimental), assessment contexts, plan generation with explained applicability, five-dimension
+  lifecycle with DB-enforced invariants, immutable attempts, agent proposals that need human acceptance, review,
+  findings with evidence-gated confirmation, and coverage with explicit denominators.
+- **Test status:** `uv run pytest -q` → 261 passed. ruff clean. mypy strict clean.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), MCP server (4), export and restore (4b), and everything
+  later.
 
 ## Next task
-Phase 3: data-only `packs/web-api` control templates (versioned, with WSTG/ASVS identifiers as references only), then
-migration 0003 (control_pack, control_template, assessment_obligation with five independent dimensions, attempt,
-finding, status history), applicability rules over observed operations, a transactional transition table, and
-coverage with visible denominators. Gate: the spec's 100/60/45/20 synthetic case as an exact test.
-Alternatively, do Phase 2b (OpenAPI and Burp XML adapters) first if the owner prefers import breadth.
+Phase 4, MCP and continuity. First freeze the tool contracts in `docs/MCP.md`. Then inspect the installed `mcp`
+2.3.0 SDK API (`mcp.server.MCPServer`, client side). Then build `rtic mcp serve --actor agent:<client>
+[--engagement <id>...]` over stdio with read tools (list_engagements, get_engagement_context, get_scope,
+classify_scope, search_records, get_record, get_relationships, get_coverage, list_obligations, get_history) and draft
+tools (propose_observation, propose_obligation, add_review_note, submit_attempt_record), plus bounded output,
+cursors, request IDs and safe errors. Gate: a real SDK client roundtrip in tests, restart persistence,
+cross-process state, and rejection of forbidden writes.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

@@ -1,6 +1,6 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). Phases 1–2 (foundation, evidence and web inventory) are implemented. See [Status](docs/STATUS.md).
+> Pre-alpha (`0.1.0.dev0`). Phases 1–3 (foundation, evidence and web inventory, obligations) are implemented. The MCP server is next. See [Status](docs/STATUS.md).
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
@@ -23,10 +23,16 @@ scanners, provides no shell, and has no exploitation features.
   quarantined, never inventoried. Re-imports are idempotent.
 - **Web inventory** (host → origin → operation → parameter names, GraphQL operations kept distinct) with provenance
   back to each source entry, redacted inert evidence, bounded relationship graph and full-text search.
+- **Assessment obligations** from versioned, data-only control packs. Each obligation has five independent
+  dimensions (applicability, execution, outcome, review, freshness) and records why it applies, is N/A or is unknown.
+  Attempts are immutable. AI proposals change nothing until a human accepts them. Findings can only be confirmed with
+  reviewed evidence.
+- **Honest coverage:** execution completion and evidence-reviewed coverage with visible denominators, and unknown,
+  N/A, blocked, stale and inconclusive counted separately. An empty denominator shows "not available", and there is no
+  overall "security score".
 
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · assessment obligations and honest coverage
-(Phase 3) · MCP server for AI clients (Phase 4) · export and restore · history and diff · local workbench UI.
+OpenAPI and Burp XML imports · MCP server for AI clients (Phase 4) · export and restore · history and diff · local workbench UI.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
@@ -50,6 +56,9 @@ uv run rtic import file $ENG fixtures/synthetic/web-a.har --dry-run   # preview,
 uv run rtic import file $ENG fixtures/synthetic/web-a.har
 uv run rtic inventory operations $ENG
 uv run rtic inventory search $ENG graphql
+uv run rtic pack install web-api && uv run rtic plan $ENG
+uv run rtic obligation list $ENG --applicability applicable
+uv run rtic coverage $ENG
 uv run rtic audit $ENG
 ```
 Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.

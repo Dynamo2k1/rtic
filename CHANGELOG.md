@@ -5,6 +5,10 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 3 obligations: data-only versioned control packs (starter `web-api@0.1.0`, experimental), assessment
+  contexts, explained plan generation, five-dimension obligation lifecycle with DB-enforced invariants, immutable
+  attempts, AI proposals requiring human acceptance, review, evidence-gated findings, and coverage with explicit
+  denominators (`rtic pack|context|plan|obligation|finding|coverage`).
 - Phase 2 evidence and web inventory: redaction engine (headers, cookies, sensitive fields, secret patterns,
   unparsed-body name/value redaction, keyed fingerprints), HAR and JSON/CSV inventory imports with dry-run preview,
   idempotency, scope classification, quarantine or drop of out-of-scope entries, web inventory with provenance,

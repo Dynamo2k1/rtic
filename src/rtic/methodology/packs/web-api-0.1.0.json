@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "pack_id": "web-api",
+  "version": "0.1.0",
+  "title": "Web and API assessment obligations (starter pack)",
+  "maturity": "experimental",
+  "description": "Control-level assessment objectives for observed web and API operations. Objectives describe what must be assessed and what evidence is expected, not how to attack. References are identifiers only; a mapping never means the control was assessed.",
+  "reference_note": "OWASP WSTG identifiers refer to WSTG v4.2 and must be re-verified against the published guide before a stable release.",
+  "controls": [
+    {
+      "control_id": "WEBAPI-AUTHZ-OBJECT",
+      "title": "Object-level authorization",
+      "objective": "Confirm that the operation only returns or changes objects the calling role is entitled to, for every object identifier the operation accepts.",
+      "subject": "operation",
+      "expected_evidence": ["requests made under at least two role contexts", "observed responses for foreign object identifiers"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-ATHZ-04"}],
+      "applicability": {
+        "default": {"result": "unknown", "because": "no object identifier parameter observed; unobserved inputs may exist"},
+        "rules": [
+          {"when": {"parameter_name_suffix": ["id", "uuid", "guid"]}, "result": "applicable", "because": "an identifier-like parameter was observed"},
+          {"when": {"path_has_numeric_or_uuid_segment": true}, "result": "applicable", "because": "path contains an identifier-like segment"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-AUTHZ-FUNCTION",
+      "title": "Function-level authorization",
+      "objective": "Confirm that the operation is only available to the roles intended to perform it.",
+      "subject": "operation",
+      "expected_evidence": ["requests under an unprivileged and a privileged role context", "observed status codes and responses"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-ATHZ-02"}],
+      "applicability": {
+        "default": {"result": "unknown", "because": "read-only method; role restrictions not yet established"},
+        "rules": [
+          {"when": {"method_in": ["POST", "PUT", "PATCH", "DELETE"]}, "result": "applicable", "because": "state-changing HTTP method"},
+          {"when": {"graphql_operation_type": "mutation"}, "result": "applicable", "because": "GraphQL mutation"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-INPUT-VALIDATION",
+      "title": "Input handling and validation",
+      "objective": "Confirm that every observed input of the operation is validated and handled safely by the server for its declared type and context.",
+      "subject": "operation",
+      "expected_evidence": ["list of inputs reviewed", "observed handling of malformed and boundary values"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-INPV"}],
+      "applicability": {
+        "default": {"result": "unknown", "because": "no inputs observed; inputs may exist that were not captured"},
+        "rules": [
+          {"when": {"has_parameter_location": ["query", "body_json", "body_form", "graphql_variable", "header"]}, "result": "applicable", "because": "operation has observed inputs"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-SESSION",
+      "title": "Session and authentication handling",
+      "objective": "Confirm that session identifiers and authentication flows of the operation are issued, bound and invalidated correctly.",
+      "subject": "operation",
+      "expected_evidence": ["observed session issuance and invalidation", "cookie and token attributes"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-SESS-01"}],
+      "applicability": {
+        "default": {"result": "unknown", "because": "no authentication or session indicator observed"},
+        "rules": [
+          {"when": {"path_keyword": ["login", "logout", "signin", "signout", "session", "token", "auth", "oauth", "sso"]}, "result": "applicable", "because": "path indicates an authentication or session endpoint"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-CSRF",
+      "title": "Cross-site request forgery protection",
+      "objective": "Confirm that the state-changing operation cannot be triggered cross-site with ambient credentials.",
+      "subject": "operation",
+      "expected_evidence": ["anti-CSRF mechanism observed or its absence", "SameSite attributes of session cookies"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-SESS-05"}],
+      "applicability": {
+        "default": {"result": "unknown", "because": "ambient-credential use or state change not established"},
+        "rules": [
+          {"when": {"all": [{"method_in": ["POST", "PUT", "PATCH", "DELETE"]}, {"has_parameter_location": ["cookie"]}]}, "result": "applicable", "because": "state-changing request carrying cookies"},
+          {"when": {"all": [{"method_in": ["GET", "HEAD", "OPTIONS"]}, {"protocol": "http"}]}, "result": "unknown", "because": "safe method; state change not established"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-AUTH-THROTTLING",
+      "title": "Authentication abuse resistance",
+      "objective": "Confirm that the authentication-related operation limits repeated failed attempts in a way that resists automated guessing.",
+      "subject": "operation",
+      "expected_evidence": ["documented lockout or rate-limit policy", "observed behaviour under the authorized test plan"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-ATHN-03"}],
+      "applicability": {
+        "default": {"result": "not_applicable", "because": "path does not indicate an authentication operation (keyword heuristic; review if wrong)"},
+        "rules": [
+          {"when": {"path_keyword": ["login", "signin", "password", "otp", "mfa", "reset", "token"]}, "result": "applicable", "because": "authentication-related path"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-GRAPHQL-EXPOSURE",
+      "title": "GraphQL schema and query cost exposure",
+      "objective": "Confirm that the GraphQL endpoint limits schema exposure and query complexity appropriately for its audience.",
+      "subject": "operation",
+      "expected_evidence": ["introspection configuration", "observed limits on depth or cost"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-APIT-01"}],
+      "applicability": {
+        "default": {"result": "not_applicable", "because": "not a GraphQL operation"},
+        "rules": [
+          {"when": {"protocol": "graphql"}, "result": "applicable", "because": "GraphQL operation"}
+        ]
+      }
+    },
+    {
+      "control_id": "WEBAPI-ERROR-HANDLING",
+      "title": "Error handling and information exposure",
+      "objective": "Confirm that error responses of the operation do not expose internal details beyond what the client needs.",
+      "subject": "operation",
+      "expected_evidence": ["observed error responses for invalid requests"],
+      "references": [{"framework": "OWASP WSTG", "version": "4.2", "id": "WSTG-ERRH-01"}],
+      "applicability": {
+        "default": {"result": "applicable", "because": "every reachable operation can return errors"},
+        "rules": []
+      }
+    }
+  ]
+}

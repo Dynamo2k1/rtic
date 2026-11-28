@@ -26,6 +26,12 @@ PREFIXES = frozenset(
         "opr",  # operation
         "prm",  # parameter
         "rel",  # relationship
+        "pck",  # installed control pack
+        "ctl",  # control template
+        "ctx",  # assessment context
+        "obl",  # assessment obligation
+        "att",  # attempt
+        "fnd",  # finding
     }
 )
 
