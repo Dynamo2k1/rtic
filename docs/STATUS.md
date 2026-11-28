@@ -19,15 +19,21 @@ _Last updated: 2026-11-29_
   (docs/phases/phase-4.md). There are 15 frozen tools (11 read, 4 draft), a brief resource, and proposals that need human
   decisions (`rtic proposal …`). Claude Code 2.1.332 and Codex CLI 0.166.0 are installed but **not tested**, because
   that needs owner approval to edit client config and use model quota.
-- **Test status:** `uv run pytest -q` → 272 passed. ruff clean. mypy strict clean.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), export and restore (4b), history and diff and leases (5),
-  workbench (6), release engineering (7).
+- **Phase 4b (export and recovery):** verified (docs/phases/phase-4b.md): `rtic export`, `restore`, `backup` and
+  `restore-backup`, with full round-trip verification. **The headless MVP (phases 1–4 plus recovery) is complete.**
+- **Test status:** `uv run pytest -q` → 284 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); Markdown and CSV reports; Phase 5 (asset versions, diff,
+  staleness, retest flow, review-task leases); Phase 6 workbench UI; Phase 7 release engineering (CI, SBOM,
+  dependency audit). Third-party MCP clients are not verified.
 
 ## Next task
-Phase 4b, basic export and recovery (completes the headless MVP per spec §14): a versioned JSON engagement archive
-(manifest, schema version, hashes; redacted evidence only), `rtic export` (human only, audited), `rtic restore` into
-an isolated workspace with ID, count, link and hash verification, plus consistent SQLite backup (`rtic backup`, via the
-`sqlite3` backup API) with a tested restore.
+Phase 5, historical intelligence: asset and operation versions per import batch, an import diff (new, changed and
+missing operations and parameters), dependency tracking that marks dependent obligations `stale` with a visible reason
+when material evidence changes (`revised` fixture), reviewable false-alarm dismissal, a retest as a new attempt (the
+`retested` freshness already exists), and review-task leases (claim, release, expiry; MCP tools
+`claim_review_task`, `release_review_task`, `get_task_status`). Gate: the changed fixture flags only dependent
+records, and concurrent claims produce one winner.
+Smaller independent tasks: Markdown and CSV report export (formula-injection-safe CSV), and the OpenAPI and Burp XML adapters.
 
 ## Known blockers and risks
 - Third-party MCP client verification needs the owner's go-ahead (see docs/integrations/mcp-clients.md).

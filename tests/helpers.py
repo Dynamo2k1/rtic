@@ -56,3 +56,8 @@ def approved_scope(
         scope_svc.add_rule(c, eng.id, scope_svc.AddRule(effect="exclude", value=v))  # type: ignore[arg-type]
     draft = scope_svc.get_version(c, eng.id, "draft")
     return scope_svc.approve(c, eng.id, draft.id, draft.row_version)
+
+
+def workspace_paths_only(name: str) -> WorkspacePaths:
+    """Paths for a workspace that does not exist yet (e.g. a restore target)."""
+    return workspace_paths(name)

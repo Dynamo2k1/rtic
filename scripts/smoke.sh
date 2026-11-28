@@ -33,5 +33,15 @@ D2=$(j scope show "$A" --version draft | field "['id']")
 if RTIC_ACTOR=agent:smoke-client uv run --offline -q rtic scope approve "$A" --version "$D2" --expected-version 1; then
   echo "FAIL: agent approved scope"; exit 1
 fi
+echo "--- import, plan, coverage ---"
+r import file "$A" fixtures/synthetic/web-a.har --dry-run | head -1
+r import file "$A" fixtures/synthetic/web-a.har | head -1
+r pack install web-api
+r plan "$A" | grep -E "created|applicability"
+r coverage "$A" | grep -E "execution completion|evidence-reviewed"
+echo "--- export and restore into an isolated workspace ---"
+r export "$A" --output "$RTIC_HOME/a.rticx" | head -1
+r --workspace restored init >/dev/null
+RTIC_ACTOR=human:restorer uv run --offline -q rtic --workspace restored restore "$RTIC_HOME/a.rticx" | head -1
 r doctor
 echo "SMOKE OK"

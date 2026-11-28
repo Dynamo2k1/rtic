@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from typing import Any
 
 from rtic.application.context import ServiceContext
@@ -264,6 +265,39 @@ def search(
     }
 
 
+def reindex_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict[str, int]:
+    """Rebuild FTS rows for one engagement (caller owns the transaction)."""
+    counts: dict[str, int] = {}
+    conn.execute("DELETE FROM search_index WHERE engagement_id = ?", (engagement_id,))
+    sources = {
+        "asset": "SELECT id, identity_key FROM asset WHERE engagement_id = ?",
+        "interface": "SELECT id, identity_key FROM interface WHERE engagement_id = ?",
+        "operation": (
+            "SELECT o.id, o.method || ' ' || o.path || CASE WHEN o.protocol = 'graphql' THEN"
+            " ' graphql ' || COALESCE(o.graphql_operation_type, '?') || ' ' ||"
+            " COALESCE(o.graphql_operation_name, '?') ELSE '' END || ' ' || a.identity_key"
+            " FROM operation o JOIN interface i ON i.id = o.interface_id"
+            " JOIN asset a ON a.id = i.asset_id WHERE o.engagement_id = ?"
+        ),
+        "parameter": ("SELECT id, location || ' ' || name FROM parameter WHERE engagement_id = ?"),
+        "evidence": (
+            "SELECT id, json_extract(content, '$.request.method') || ' ' ||"
+            " json_extract(content, '$.request.url') || ' ' ||"
+            " COALESCE(json_extract(content, '$.response.status'), '')"
+            " FROM evidence_artifact WHERE engagement_id = ?"
+        ),
+    }
+    for subject_type, sql in sources.items():
+        rows = conn.execute(sql, (engagement_id,)).fetchall()
+        conn.executemany(
+            "INSERT INTO search_index(engagement_id, subject_type, subject_id, text)"
+            " VALUES (?, ?, ?, ?)",
+            [(engagement_id, subject_type, r[0], str(r[1])[:4096]) for r in rows],
+        )
+        counts[subject_type] = len(rows)
+    return counts
+
+
 def rebuild_search_index(ctx: ServiceContext, engagement_id: str) -> dict[str, int]:
     """Recreate the FTS rows of one engagement from canonical tables."""
     eng = ctx.engagement(engagement_id)
@@ -273,37 +307,8 @@ def rebuild_search_index(ctx: ServiceContext, engagement_id: str) -> dict[str, i
         subject_type="search_index",
         engagement_id=eng.id,
     )
-    counts: dict[str, int] = {}
     with ctx.write() as conn:
-        conn.execute("DELETE FROM search_index WHERE engagement_id = ?", (eng.id,))
-        sources = {
-            "asset": "SELECT id, identity_key FROM asset WHERE engagement_id = ?",
-            "interface": "SELECT id, identity_key FROM interface WHERE engagement_id = ?",
-            "operation": (
-                "SELECT o.id, o.method || ' ' || o.path || CASE WHEN o.protocol = 'graphql' THEN"
-                " ' graphql ' || COALESCE(o.graphql_operation_type, '?') || ' ' ||"
-                " COALESCE(o.graphql_operation_name, '?') ELSE '' END || ' ' || a.identity_key"
-                " FROM operation o JOIN interface i ON i.id = o.interface_id"
-                " JOIN asset a ON a.id = i.asset_id WHERE o.engagement_id = ?"
-            ),
-            "parameter": (
-                "SELECT id, location || ' ' || name FROM parameter WHERE engagement_id = ?"
-            ),
-            "evidence": (
-                "SELECT id, json_extract(content, '$.request.method') || ' ' ||"
-                " json_extract(content, '$.request.url') || ' ' ||"
-                " COALESCE(json_extract(content, '$.response.status'), '')"
-                " FROM evidence_artifact WHERE engagement_id = ?"
-            ),
-        }
-        for subject_type, sql in sources.items():
-            rows = conn.execute(sql, (eng.id,)).fetchall()
-            conn.executemany(
-                "INSERT INTO search_index(engagement_id, subject_type, subject_id, text)"
-                " VALUES (?, ?, ?, ?)",
-                [(eng.id, subject_type, r[0], str(r[1])[:4096]) for r in rows],
-            )
-            counts[subject_type] = len(rows)
+        counts = reindex_engagement(conn, eng.id)
         ctx.audit(
             action="inventory.reindex",
             subject_type="search_index",

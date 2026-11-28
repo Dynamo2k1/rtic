@@ -5,6 +5,9 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 4b export and recovery: `rtic export` (redacted `.rticx` archive with manifest and hashes), `rtic restore`
+  (validated, collision-aware, verified restore into an isolated workspace), `rtic backup` and
+  `rtic restore-backup` (SQLite online backup plus key and manifest, verified restore).
 - Phase 4 MCP server (`rtic mcp serve --actor agent:<client>`, stdio, contract v1): 11 bounded read tools and 4 draft
   tools, an engagement brief resource, unknown-argument rejection, untrusted-content labeling, engagement
   restriction, and idempotent attributable proposals with human decisions (`rtic proposal list|accept|reject`).

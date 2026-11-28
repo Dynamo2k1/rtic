@@ -10,7 +10,7 @@ A phase is `verified` only when its exit-gate tests ran and passed (evidence in 
 | 2 | Redaction, evidence metadata, HAR and JSON/CSV imports, operation identity, relationships, preview, dedup; then OpenAPI and Burp XML | Fixture imported twice without duplicates; provenance preserved; no plaintext secrets in model-visible columns | verified for HAR and JSON/CSV inventory; OpenAPI and Burp XML not started |
 | 3 | Versioned web-api control pack, applicability, attempts and results, state machine, review, coverage | Denominator and lifecycle tests including the spec's 100/60/45/20 case; blocked, unknown and negative outcomes retained | verified |
 | 4 | MCP stdio server (read, draft, coordination), permissions, bounded retrieval, client setup | Real MCP roundtrip; restart persistence; cross-process state; forbidden writes rejected | verified with the SDK client; Claude Code and Codex CLI not yet tested |
-| 4b | Basic JSON archive export and restore | Restore into a clean workspace with matching IDs, counts and hashes | not started |
+| 4b | Basic JSON archive export and restore | Restore into a clean workspace with matching IDs, counts and hashes | verified |
 | 5 | Asset versions, diff, staleness, retest, review-task leases, audit views, full export | Changed fixture flags only dependent records; concurrent claims consistent | not started |
 | 6 | Local workbench UI | Browser end-to-end tests, screenshots, accessibility checks | not started |
 | 7 | Release engineering (CI, SBOM, packaging, benchmarks) | Clean install from wheel; security review; release checklist | not started |

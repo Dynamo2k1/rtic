@@ -141,8 +141,9 @@ class RticMCP:
                         },
                         sort_keys=True,
                     )
-                    return CallToolResult(content=[TextContent(type="text", text=text)],
-                                          is_error=True)
+                    return CallToolResult(
+                        content=[TextContent(type="text", text=text)], is_error=True
+                    )
         return await call_next(ctx)
 
     async def _call(

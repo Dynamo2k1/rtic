@@ -1523,6 +1523,90 @@ def proposal_reject(
     )
 
 
+# ----------------------------------------------------------------------------- portability
+
+
+@app.command("export")
+def export_cmd(
+    ctx: typer.Context,
+    engagement: _Eng,
+    output: Annotated[Path, typer.Option(help="Destination .rticx file.")],
+    overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
+) -> None:
+    """Export a redacted, verifiable engagement archive (humans only; audited)."""
+    from rtic.application.portability import export_engagement
+
+    _run(
+        ctx,
+        lambda s: export_engagement(s, engagement, output, overwrite=overwrite),
+        lambda r: (
+            f"exported {r['path']}\nsha256 {r['sha256']}\n"
+            + ", ".join(f"{k}={v}" for k, v in r["tables"].items() if v)
+        ),
+    )
+
+
+@app.command("restore")
+def restore_cmd(
+    ctx: typer.Context, archive_path: Annotated[Path, typer.Argument(help=".rticx archive")]
+) -> None:
+    """Restore an engagement archive into the selected (fresh) workspace and verify it."""
+    from rtic.application.portability import restore_archive
+
+    def render(r: dict[str, Any]) -> str:
+        status = "VERIFIED" if r["verified"] else "VERIFICATION FAILED"
+        return out.kv(
+            [
+                ("result", status),
+                ("engagement", r["engagement_id"]),
+                ("evidence hashes checked", r["evidence_checked"]),
+                ("count mismatches", json.dumps(r["count_mismatches"]) or "-"),
+                ("hash failures", len(r["evidence_hash_failures"])),
+                ("integrity", r["integrity"]),
+                ("remapped", json.dumps(r["remapped"])),
+            ]
+        )
+
+    _run(ctx, lambda s: restore_archive(s, archive_path), render)
+
+
+@app.command("backup")
+def backup_cmd(
+    ctx: typer.Context, output: Annotated[Path, typer.Option(help="New backup directory.")]
+) -> None:
+    """Consistent workspace backup (database + redaction key + manifest)."""
+    from rtic.application.portability import backup_workspace
+
+    _run(
+        ctx,
+        lambda s: backup_workspace(s, output),
+        lambda r: (
+            f"backup written to {r['path']}\ncounts: "
+            + ", ".join(f"{k}={v}" for k, v in r["counts"].items())
+        ),
+    )
+
+
+@app.command("restore-backup")
+def restore_backup_cmd(ctx: typer.Context, backup_dir: Annotated[Path, typer.Argument()]) -> None:
+    """Restore a backup into a NEW workspace (select it with --workspace) and verify it."""
+    from rtic.application.portability import restore_backup
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        result = restore_backup(backup_dir, workspace_paths(opts.workspace))
+        if opts.as_json:
+            out.emit_json({"ok": result["verified"], "result": result})
+        else:
+            typer.echo(
+                ("VERIFIED" if result["verified"] else "VERIFICATION FAILED")
+                + f": workspace '{result['workspace']}' at {result['path']}"
+            )
+        if not result["verified"]:
+            raise typer.Exit(1)
+
+
 def run() -> None:  # pragma: no cover - console entry convenience
     app()
     sys.exit(0)

@@ -334,3 +334,27 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
     )
     assert accepted["outcome"] == "inconclusive" and accepted["review"] == "unreviewed"
     assert rtic(home, "proposal", "list", a) == []
+
+
+def test_cli_export_restore_and_backup(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    har = str(Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "web-a.har")
+    rtic(home, "import", "file", a, har)
+    rtic(home, "pack", "install", "web-api")
+    rtic(home, "plan", a)
+    archive_path = tmp_path / "a.rticx"
+    rtic(home, "export", a, "--output", str(archive_path))
+    rtic(home, "--workspace", "restored", "init")
+    report = rtic(
+        home, "--workspace", "restored", "restore", str(archive_path), actor="human:restorer"
+    )
+    assert report["verified"] and report["engagement_id"] == a
+    before = rtic(home, "coverage", a)
+    after = rtic(home, "--workspace", "restored", "coverage", a, actor="human:restorer")
+    assert before["counts"] == after["counts"] and before["applicable"] == after["applicable"]
+    rtic(home, "backup", "--output", str(tmp_path / "bk"))
+    restored = rtic(home, "--workspace", "frombackup", "restore-backup", str(tmp_path / "bk"))
+    assert restored["verified"]
+    assert rtic(home, "--workspace", "frombackup", "engagement", "show", a)["id"] == a

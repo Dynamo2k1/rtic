@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Statuses: `not started`, `in progress`, `implemented`, `verified` (the referenced tests ran and passed),
-`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 272 passed).
+`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 284 passed).
 
 | ID | Requirement (spec §) | Location | Tests | Status |
 |---|---|---|---|---|
@@ -71,4 +71,9 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-MCP-11 | Actual third-party client verification (Claude Code, Codex CLI, Gemini CLI) (§11) | docs/integrations/mcp-clients.md | none | blocked (owner approval to modify client config and use model quota) |
 | R-MCP-12 | Review-task leases (claim, release, status) (§11) | | | not started (Phase 5) |
 | R-CTX-01 | Bounded engagement brief for resumption (§5 north star, §10) | `application/briefing.py` | read roundtrip test | verified |
-| R-EXP-* | Export and restore (Phase 4b/5) | | | not started |
+| R-EXP-01 | Versioned redacted engagement archive with manifest and hashes (§13) | `reporting/archive.py`, `portability.export_engagement` | `test_export_restore_roundtrip_is_identical` | verified |
+| R-EXP-02 | Restore into an isolated workspace; same IDs, links, counts, hashes; FTS rebuilt (§13, §19) | `portability.restore_archive`, `verify_restore` | round-trip and CLI tests | verified |
+| R-EXP-03 | Malformed or malicious archives rejected; no traversal; caps (§13) | `archive.read_archive` | `test_malicious_archives_rejected` | verified |
+| R-EXP-04 | Collision handling explicit (§13) | `_restore_actors/_program/_packs` | `test_restore_remaps_existing_actor`, conflict assertions | verified |
+| R-EXP-05 | Consistent SQLite backup and verified restore (§13) | `backup_workspace`, `restore_backup` | `test_backup_and_restore_backup` | verified |
+| R-EXP-06 | Markdown, CSV and HTML reports (§13) | | | not started |

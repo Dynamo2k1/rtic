@@ -1,6 +1,6 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). Phases 1–4 (foundation, evidence and web inventory, obligations, MCP server) are implemented. See [Status](docs/STATUS.md) for what is verified.
+> Pre-alpha (`0.1.0.dev0`). The headless MVP (foundation, evidence and web inventory, obligations, MCP server, export and recovery) is implemented. See [Status](docs/STATUS.md) for what is verified.
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
@@ -36,8 +36,13 @@ scanners, provides no shell, and has no exploitation features.
   official MCP Python SDK client. Claude Code and Codex CLI are not yet verified
   ([client setup](docs/integrations/mcp-clients.md)).
 
+- **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent
+  workspace backups (`rtic backup` / `restore-backup`). Restores are checked for identical IDs, counts and evidence
+  hashes.
+
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · export and restore · history and diff · local workbench UI.
+OpenAPI and Burp XML imports · Markdown and CSV reports · history, diff and stale-result tracking · review-task leases ·
+local workbench UI · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
@@ -64,9 +69,16 @@ uv run rtic inventory search $ENG graphql
 uv run rtic pack install web-api && uv run rtic plan $ENG
 uv run rtic obligation list $ENG --applicability applicable
 uv run rtic coverage $ENG
+uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
 uv run rtic audit $ENG
 ```
 Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.
+
+### Connect an AI client (MCP, stdio)
+```json
+{"mcpServers": {"rtic": {"command": "rtic", "args": ["mcp", "serve", "--actor", "agent:claude-code"]}}}
+```
+See [docs/MCP.md](docs/MCP.md) for the tool contract and [client setup](docs/integrations/mcp-clients.md).
 
 ## Privacy model
 - All data stays local: `$RTIC_HOME` or `~/.local/share/rtic/workspaces/<name>/` (directories `0700`, database `0600`).
