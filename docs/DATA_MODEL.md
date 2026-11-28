@@ -1,0 +1,41 @@
+# Data model
+
+The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summarizes it. All tables are
+`STRICT`. IDs follow ADR-0003. Timestamps are UTC `YYYY-MM-DDTHH:MM:SS.ffffffZ`.
+
+## Implemented (migration 0001)
+| Table | Purpose | Key invariants |
+|---|---|---|
+| `schema_migrations` | Applied migrations with SHA-256 | Checksum mismatch or unknown version is a hard error |
+| `workspace` | Isolation boundary; one row per database file | Trigger enforces a single row |
+| `actor` | `human:<name>` / `agent:<client>` identities for attribution | Unique `(workspace, kind, name)` |
+| `program` | Long-lived client or research context | Unique name per workspace |
+| `engagement` | Time-bounded objective, owner, **required** `authorization_ref`, status | `starts_on <= ends_on`; status ∈ planning/active/paused/closed; `row_version` |
+| `engagement_approver` | Designated scope approvers | Trigger: only `human` actors |
+| `scope_version` | Versioned scope: source reference and hash, effective and expiry, permitted and prohibited activities, constraints, retention, approval | ≤1 draft and ≤1 approved per engagement (partial unique indexes); approved versions immutable except approved→superseded (trigger); no deletes; approval fields set iff approved/superseded |
+| `scope_rule` | Include/exclude rule: `host`, `domain_suffix`, `cidr`, `url_prefix`, `asset_id`, optional ports and schemes | Composite FK `(engagement_id, scope_version_id)` prevents cross-engagement links; insert, update and delete only while the version is a draft (triggers); dedup on canonical `rule_key` |
+| `audit_event` | Append-only log of mutations, policy decisions, approvals and denials | UPDATE/DELETE blocked by triggers; `seq` gives total order |
+
+### Lifecycles
+- **Engagement:** planning → active ⇄ paused → closed (closed is terminal). Every change bumps `row_version`, and callers
+  must pass the version they saw.
+- **Scope version:** draft → approved → superseded (when the next version is approved), or draft →
+  withdrawn. A new draft copies the approved version's fields and rules (`based_on_id`). Approval requires a
+  designated human approver, a non-empty `source_ref`, at least one include rule, an unexpired `expires_at`,
+  and the exact `row_version` the approver reviewed.
+
+### Scope rule semantics (see `authorization/scope_policy.py`)
+- `host`: an exact hostname (IDNA → punycode, lowercase, trailing dot removed) or an IP literal.
+- `domain_suffix`: written `*.example.test`. It matches **strict subdomains only**, so the apex needs its own rule.
+  Single-label suffixes such as `*.com` are rejected.
+- `cidr`: strict network (host bits set → rejected).
+- `url_prefix`: `scheme://host[:port]/path`, matched on segment boundaries (`/api` ≠ `/apix`). The default port
+  comes from the scheme.
+- `asset_id`: exact, case-sensitive opaque identifier.
+- No DNS resolution: an IP target never matches a hostname rule, and a hostname target never matches an IP rule.
+
+## Planned (later migrations, not yet implemented)
+Asset and asset version, interface/service, operation and parameter, assessment context, evidence artifact,
+observation, hypothesis/review note, control template and pack, assessment obligation, attempt/result,
+finding, change/retest record, review-task lease. See spec §7 and ROADMAP.md. Each table will carry
+`engagement_id` in composite keys in the same way as `scope_rule`.

@@ -1,0 +1,643 @@
+"""``rtic`` command-line interface. A thin transport: parse, call one service, render."""
+
+from __future__ import annotations
+
+import getpass
+import os
+import re
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Annotated, Any
+
+import typer
+from pydantic import ValidationError
+
+from rtic import __version__
+from rtic.errors import RticError
+from rtic.interfaces.cli import output as out
+
+app = typer.Typer(
+    name="rtic",
+    help="RTIC: local-first system of record for authorized security assessments. "
+    "Performs no actions against targets.",
+    no_args_is_help=True,
+    add_completion=False,
+    pretty_exceptions_enable=False,
+)
+program_app = typer.Typer(
+    help="Programs (long-lived client or research contexts).", no_args_is_help=True
+)
+engagement_app = typer.Typer(
+    help="Engagements (time-bounded, authorized assessments).", no_args_is_help=True
+)
+scope_app = typer.Typer(
+    help="Versioned scope: draft, rules, approval, classification.", no_args_is_help=True
+)
+app.add_typer(program_app, name="program")
+app.add_typer(engagement_app, name="engagement")
+app.add_typer(scope_app, name="scope")
+
+EXIT_CODES = {
+    "validation_failed": 2,
+    "not_found": 3,
+    "permission_denied": 4,
+    "conflict": 5,
+    "invalid_transition": 5,
+    "workspace_error": 6,
+    "migration_error": 6,
+}
+
+
+@dataclass
+class Options:
+    workspace: str | None
+    actor: str
+    as_json: bool
+
+
+def _default_actor() -> str:
+    env = os.environ.get("RTIC_ACTOR")
+    if env:
+        return env
+    try:
+        user = getpass.getuser()
+    except (KeyError, OSError):  # pragma: no cover
+        user = "operator"
+    user = re.sub(r"[^A-Za-z0-9._@-]", "_", user)[:64] or "operator"
+    return f"human:{user}"
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"rtic {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    workspace: Annotated[
+        str | None,
+        typer.Option(
+            "--workspace",
+            "-w",
+            envvar="RTIC_WORKSPACE",
+            help="Workspace name (default: 'default').",
+        ),
+    ] = None,
+    actor: Annotated[
+        str | None,
+        typer.Option(
+            "--actor",
+            help="Acting identity, 'human:<name>' or 'agent:<client>'. Local trusted "
+            "configuration, not authentication. Default: $RTIC_ACTOR or human:<os user>.",
+        ),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON output.")] = False,
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
+    ] = False,
+) -> None:
+    ctx.obj = Options(workspace=workspace, actor=actor or _default_actor(), as_json=as_json)
+
+
+def _opts(ctx: typer.Context) -> Options:
+    obj = ctx.find_root().obj
+    assert isinstance(obj, Options)
+    return obj
+
+
+def _fail(opts: Options, err: dict[str, Any], code: int) -> None:
+    if opts.as_json:
+        out.emit_json({"ok": False, "error": err})
+    else:
+        msg = f"error [{err['code']}]: {err['message']}"
+        details = err.get("details")
+        if details:
+            msg += "\n" + "\n".join(f"  {k}: {v}" for k, v in details.items())
+        typer.echo(msg, err=True)
+    raise typer.Exit(code)
+
+
+@contextmanager
+def _errors(opts: Options) -> Iterator[None]:
+    try:
+        yield
+    except RticError as exc:
+        _fail(opts, exc.to_dict(), EXIT_CODES.get(exc.code, 1))
+    except ValidationError as exc:
+        problems = [
+            f"{'.'.join(str(p) for p in e['loc']) or 'input'}: {e['msg']}" for e in exc.errors()
+        ]
+        _fail(
+            opts,
+            {
+                "code": "validation_failed",
+                "message": "invalid input",
+                "details": {"problems": problems},
+            },
+            2,
+        )
+
+
+def _run[T](ctx: typer.Context, fn: Callable[[Any], T], render: Callable[[T], str]) -> None:
+    """Open the workspace as the configured actor, call ``fn(service_ctx)``, render it."""
+    from rtic.application.context import open_context
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        sctx = open_context(workspace_paths(opts.workspace), opts.actor)
+        try:
+            result = fn(sctx)
+        finally:
+            sctx.close()
+        if opts.as_json:
+            out.emit_json({"ok": True, "result": result})
+        else:
+            typer.echo(render(result))
+
+
+# ----------------------------------------------------------------------------- workspace
+
+
+@app.command()
+def init(
+    ctx: typer.Context,
+    name: Annotated[str | None, typer.Option(help="Display name for the workspace.")] = None,
+) -> None:
+    """Create (or verify) a local workspace and apply database migrations."""
+    from rtic.application.workspace import init_workspace
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        paths = workspace_paths(opts.workspace)
+        ws, created = init_workspace(paths, name)
+        result = {"workspace": ws, "created": created, "path": str(paths.root)}
+        if opts.as_json:
+            out.emit_json({"ok": True, "result": result})
+        else:
+            verb = "created" if created else "already initialized"
+            typer.echo(f"workspace '{paths.name}' {verb}: {paths.root}\nid: {ws.id}")
+
+
+@app.command()
+def migrate(ctx: typer.Context) -> None:
+    """Apply pending database migrations to the workspace."""
+    from rtic.application.workspace import migrate_workspace
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        applied = migrate_workspace(workspace_paths(opts.workspace))
+        if opts.as_json:
+            out.emit_json({"ok": True, "result": {"applied": applied}})
+        else:
+            typer.echo(f"applied migrations: {applied}" if applied else "schema up to date")
+
+
+@app.command()
+def doctor(ctx: typer.Context) -> None:
+    """Check the local setup. Reports settings and counts only, never record contents."""
+    from rtic.application.workspace import doctor as run_doctor
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        report = run_doctor(workspace_paths(opts.workspace))
+        if opts.as_json:
+            out.emit_json({"ok": report["ok"], "result": report})
+        else:
+            typer.echo(
+                f"rtic {report['rtic_version']}  workspace '{report['workspace']}'"
+                f"  {report['workspace_path']}"
+            )
+            typer.echo(
+                out.table(
+                    ["check", "status", "detail"],
+                    [
+                        [c["check"], "ok" if c["ok"] else "FAIL", c["detail"]]
+                        for c in report["checks"]
+                    ],
+                )
+            )
+            if "counts" in report:
+                typer.echo("counts: " + ", ".join(f"{k}={v}" for k, v in report["counts"].items()))
+        if not report["ok"]:
+            raise typer.Exit(1)
+
+
+@app.command()
+def audit(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument(help="Engagement id.")],
+    after: Annotated[int, typer.Option(help="Return events after this sequence number.")] = 0,
+    limit: Annotated[int, typer.Option(min=1, max=1000)] = 100,
+) -> None:
+    """Show the append-only audit trail of an engagement."""
+    from rtic.application.audit import list_events
+
+    _run(
+        ctx,
+        lambda s: list_events(s, engagement, after_seq=after, limit=limit),
+        lambda items: out.table(
+            ["seq", "time", "actor", "action", "outcome", "subject"],
+            [
+                [e.seq, e.created_at, e.actor_id, e.action, e.outcome, e.subject_id or "-"]
+                for e in items
+            ],
+        ),
+    )
+
+
+# ----------------------------------------------------------------------------- programs
+
+
+@program_app.command("create")
+def program_create(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument()],
+    description: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Create a program."""
+    from rtic.application.engagements import CreateProgram, create_program
+
+    _run(
+        ctx,
+        lambda s: create_program(s, CreateProgram(name=name, description=description)),
+        out.render_program,
+    )
+
+
+@program_app.command("list")
+def program_list(ctx: typer.Context) -> None:
+    """List programs."""
+    from rtic.application.engagements import list_programs
+
+    _run(
+        ctx,
+        list_programs,
+        lambda items: out.table(
+            ["id", "name", "created"], [[p.id, p.name, p.created_at] for p in items]
+        ),
+    )
+
+
+# ----------------------------------------------------------------------------- engagements
+
+
+@engagement_app.command("create")
+def engagement_create(
+    ctx: typer.Context,
+    program: Annotated[str, typer.Option(help="Program id or name.")],
+    name: Annotated[str, typer.Option()],
+    objective: Annotated[str, typer.Option()],
+    owner: Annotated[str, typer.Option()],
+    authorization_ref: Annotated[
+        str,
+        typer.Option(
+            help="Reference to the written authorization (contract, SOW, program policy)."
+        ),
+    ],
+    starts_on: Annotated[str | None, typer.Option(help="YYYY-MM-DD")] = None,
+    ends_on: Annotated[str | None, typer.Option(help="YYYY-MM-DD")] = None,
+) -> None:
+    """Create an engagement. The creating human becomes its first scope approver."""
+    from rtic.application.engagements import CreateEngagement, create_engagement, resolve_program
+
+    def go(s: Any) -> Any:
+        prog = resolve_program(s, program)
+        return create_engagement(
+            s,
+            CreateEngagement(
+                program_id=prog.id,
+                name=name,
+                objective=objective,
+                owner=owner,
+                authorization_ref=authorization_ref,
+                starts_on=starts_on,
+                ends_on=ends_on,
+            ),
+        )
+
+    _run(ctx, go, out.render_engagement)
+
+
+@engagement_app.command("list")
+def engagement_list(
+    ctx: typer.Context,
+    program: Annotated[str | None, typer.Option(help="Filter by program id or name.")] = None,
+) -> None:
+    """List engagements."""
+    from rtic.application.engagements import list_engagements, resolve_program
+
+    def go(s: Any) -> Any:
+        pid = resolve_program(s, program).id if program else None
+        return list_engagements(s, pid)
+
+    _run(ctx, go, out.render_engagements)
+
+
+@engagement_app.command("show")
+def engagement_show(ctx: typer.Context, engagement: Annotated[str, typer.Argument()]) -> None:
+    """Show one engagement."""
+    from rtic.application.engagements import get_engagement
+
+    _run(ctx, lambda s: get_engagement(s, engagement), out.render_engagement)
+
+
+@engagement_app.command("status")
+def engagement_status(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    status: Annotated[str, typer.Argument(help="planning | active | paused | closed")],
+    expected_version: Annotated[
+        int, typer.Option(help="row_version you last saw (optimistic concurrency).")
+    ],
+) -> None:
+    """Change engagement status."""
+    from rtic.application.engagements import set_status
+    from rtic.domain.enums import EngagementStatus
+    from rtic.errors import ValidationFailed
+
+    def go(s: Any) -> Any:
+        try:
+            st = EngagementStatus(status)
+        except ValueError as exc:
+            raise ValidationFailed(f"unknown status {status!r}") from exc
+        return set_status(s, engagement, st, expected_version)
+
+    _run(ctx, go, out.render_engagement)
+
+
+@engagement_app.command("add-approver")
+def engagement_add_approver(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    approver: Annotated[str, typer.Argument(help="human:<name>")],
+) -> None:
+    """Designate another human scope approver (approvers only)."""
+    from rtic.application.engagements import add_approver
+
+    _run(ctx, lambda s: add_approver(s, engagement, approver), out.render_engagement)
+
+
+# ----------------------------------------------------------------------------- scope
+
+_DraftOpt = Annotated[str | None, typer.Option()]
+
+
+def _draft_fields(
+    source_ref: str | None,
+    source_sha256: str | None,
+    notes: str | None,
+    effective_from: str | None,
+    expires_at: str | None,
+    permit: list[str] | None,
+    prohibit: list[str] | None,
+    constraints: str | None,
+    retention: str | None,
+) -> Any:
+    from rtic.application.scope import DraftFields
+
+    return DraftFields(
+        source_ref=source_ref,
+        source_sha256=source_sha256,
+        notes=notes,
+        effective_from=effective_from,
+        expires_at=expires_at,
+        permitted_activities=permit or None,
+        prohibited_activities=prohibit or None,
+        constraints_text=constraints,
+        retention_text=retention,
+    )
+
+
+@scope_app.command("draft")
+def scope_draft(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    source_ref: Annotated[
+        str | None, typer.Option(help="Reference to the scope document (file path, ticket, URL).")
+    ] = None,
+    source_sha256: _DraftOpt = None,
+    notes: _DraftOpt = None,
+    effective_from: Annotated[str | None, typer.Option(help="ISO date/time (UTC)")] = None,
+    expires_at: Annotated[str | None, typer.Option(help="ISO date/time (UTC)")] = None,
+    permit: Annotated[
+        list[str] | None, typer.Option(help="Permitted activity label (repeat).")
+    ] = None,
+    prohibit: Annotated[
+        list[str] | None, typer.Option(help="Prohibited activity label (repeat).")
+    ] = None,
+    constraints: Annotated[
+        str | None, typer.Option(help="Time windows and other constraints.")
+    ] = None,
+    retention: Annotated[str | None, typer.Option(help="Data retention requirements.")] = None,
+    empty: Annotated[
+        bool, typer.Option(help="Start empty instead of copying the approved version.")
+    ] = False,
+) -> None:
+    """Create a new draft scope version (copies the approved version unless --empty)."""
+    from rtic.application.scope import create_draft
+
+    fields = _draft_fields(
+        source_ref,
+        source_sha256,
+        notes,
+        effective_from,
+        expires_at,
+        permit,
+        prohibit,
+        constraints,
+        retention,
+    )
+    _run(
+        ctx, lambda s: create_draft(s, engagement, fields, copy_active=not empty), out.render_scope
+    )
+
+
+@scope_app.command("update")
+def scope_update(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    expected_version: Annotated[int, typer.Option(help="Draft row_version you last saw.")],
+    source_ref: _DraftOpt = None,
+    source_sha256: _DraftOpt = None,
+    notes: _DraftOpt = None,
+    effective_from: _DraftOpt = None,
+    expires_at: _DraftOpt = None,
+    permit: Annotated[list[str] | None, typer.Option()] = None,
+    prohibit: Annotated[list[str] | None, typer.Option()] = None,
+    constraints: _DraftOpt = None,
+    retention: _DraftOpt = None,
+) -> None:
+    """Edit fields of the current draft."""
+    from rtic.application.scope import update_draft
+
+    fields = _draft_fields(
+        source_ref,
+        source_sha256,
+        notes,
+        effective_from,
+        expires_at,
+        permit,
+        prohibit,
+        constraints,
+        retention,
+    )
+    _run(ctx, lambda s: update_draft(s, engagement, fields, expected_version), out.render_scope)
+
+
+@scope_app.command("add-rule")
+def scope_add_rule(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    effect: Annotated[str, typer.Argument(help="include | exclude")],
+    value: Annotated[
+        str,
+        typer.Argument(
+            help="host, *.domain, CIDR, scheme://host[:port]/path, or asset id with --kind asset_id"
+        ),
+    ],
+    kind: Annotated[
+        str | None,
+        typer.Option(help="host | domain_suffix | cidr | url_prefix | asset_id (default: detect)"),
+    ] = None,
+    ports: Annotated[str | None, typer.Option(help="e.g. 443,8000-8100")] = None,
+    schemes: Annotated[str | None, typer.Option(help="e.g. https,http")] = None,
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Add an include or exclude rule to the draft."""
+    from rtic.application.scope import AddRule, add_rule
+
+    def go(s: Any) -> Any:
+        return add_rule(
+            s,
+            engagement,
+            AddRule.model_validate(
+                {
+                    "effect": effect,
+                    "value": value,
+                    "kind": kind,
+                    "ports": ports,
+                    "schemes": schemes,
+                    "note": note,
+                }
+            ),
+        )
+
+    _run(
+        ctx,
+        go,
+        lambda r: out.kv(
+            [
+                ("rule", r.id),
+                ("effect", r.effect.value),
+                ("kind", r.kind.value),
+                ("normalized", r.value_norm),
+            ]
+        ),
+    )
+
+
+def _removed(fn: Callable[[Any, str, str], None], s: Any, engagement: str, rule_id: str) -> Any:
+    fn(s, engagement, rule_id)
+    return {"removed": rule_id}
+
+
+@scope_app.command("remove-rule")
+def scope_remove_rule(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    rule_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Remove a rule from the draft."""
+    from rtic.application.scope import remove_rule
+
+    _run(
+        ctx,
+        lambda s: _removed(remove_rule, s, engagement, rule_id),
+        lambda r: f"removed {r['removed']}",
+    )
+
+
+@scope_app.command("show")
+def scope_show(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    version: Annotated[str, typer.Option(help="active | draft | <number> | <id>")] = "active",
+) -> None:
+    """Show a scope version and its rules."""
+    from rtic.application.scope import get_version
+
+    _run(ctx, lambda s: get_version(s, engagement, version), out.render_scope)
+
+
+@scope_app.command("history")
+def scope_history(ctx: typer.Context, engagement: Annotated[str, typer.Argument()]) -> None:
+    """List all scope versions of an engagement."""
+    from rtic.application.scope import list_versions
+
+    _run(ctx, lambda s: list_versions(s, engagement), out.render_versions)
+
+
+@scope_app.command("approve")
+def scope_approve(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    version_id: Annotated[str, typer.Option("--version", help="Draft scope version id.")],
+    expected_version: Annotated[
+        int,
+        typer.Option(
+            help="Draft row_version you reviewed. Approval fails if the draft changed since."
+        ),
+    ],
+) -> None:
+    """Approve the draft (designated human approvers only)."""
+    from rtic.application.scope import approve
+
+    _run(ctx, lambda s: approve(s, engagement, version_id, expected_version), out.render_scope)
+
+
+@scope_app.command("withdraw")
+def scope_withdraw(ctx: typer.Context, engagement: Annotated[str, typer.Argument()]) -> None:
+    """Withdraw (abandon) the current draft. Kept for history."""
+    from rtic.application.scope import withdraw_draft
+
+    _run(ctx, lambda s: withdraw_draft(s, engagement), out.render_scope)
+
+
+@scope_app.command("classify")
+def scope_classify(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    target: Annotated[str, typer.Argument(help="host, host:port, IP, URL or asset id")],
+    activity: Annotated[str | None, typer.Option(help="Proposed activity label.")] = None,
+    asset_id: Annotated[
+        bool, typer.Option("--asset-id", help="Treat target as an opaque asset id.")
+    ] = False,
+    preview_draft: Annotated[
+        bool,
+        typer.Option("--preview-draft", help="Evaluate against the draft. Never authorizes work."),
+    ] = False,
+) -> None:
+    """Classify a proposed target: allow, deny or needs_review (deterministic, no network)."""
+    from rtic.application.scope import classify
+
+    _run(
+        ctx,
+        lambda s: classify(
+            s, engagement, target, activity=activity, asset_id=asset_id, preview_draft=preview_draft
+        ),
+        out.render_decision,
+    )
+
+
+def run() -> None:  # pragma: no cover - console entry convenience
+    app()
+    sys.exit(0)

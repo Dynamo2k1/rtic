@@ -1,0 +1,66 @@
+# RTIC: Red Team Intelligence Core
+
+> Pre-alpha (`0.1.0.dev0`). Only the foundation (Phase 1) is implemented. See [Status](docs/STATUS.md).
+
+**RTIC is a local-first system of record for authorized security assessments.** It keeps the
+scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
+human or any MCP-capable AI client can resume the work without the previous conversation.
+
+Tools collect information. People and AI interpret it. RTIC preserves the evidence, decisions and
+history that must outlive both. **RTIC performs no actions against targets.** It sends no requests, runs no
+scanners, provides no shell, and has no exploitation features.
+
+## What works today (verified)
+- A local workspace (one SQLite file, owner-only permissions) and a `doctor` health check.
+- Programs and engagements with a required authorization reference, status lifecycle and designated approvers.
+- **Versioned scope** with human-only approval. Approved versions are immutable, and history is kept.
+- **Deterministic scope classification** (`allow` / `deny` / `needs_review`) with matching rule IDs and
+  reasons. Exclusions win, and ambiguous input (alternate IP encodings, IDNA tricks, userinfo, dot segments,
+  encoded slashes) is never silently allowed. There is no DNS lookup and no network access.
+- An append-only audit trail that includes denied attempts, for example an AI agent trying to approve scope.
+
+## Roadmap (not implemented)
+Evidence and redaction, plus HAR/OpenAPI/Burp imports (Phase 2) · assessment obligations and honest coverage
+(Phase 3) · MCP server for AI clients (Phase 4) · export and restore · history and diff · local workbench UI.
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Quickstart
+Prerequisites: Python ≥ 3.12 and [uv](https://docs.astral.sh/uv/).
+```bash
+cd rtic
+uv sync
+uv run rtic init
+uv run rtic program create "Synthetic Corp"
+uv run rtic engagement create --program "Synthetic Corp" --name "Web A" \
+  --objective "Assess app A" --owner me --authorization-ref "SOW-123"
+ENG=<engagement id printed above>
+uv run rtic scope draft $ENG --source-ref "contracts/sow-123.pdf" --prohibit "denial of service"
+uv run rtic scope add-rule $ENG include '*.example.test'
+uv run rtic scope add-rule $ENG exclude admin.example.test
+uv run rtic scope show $ENG --version draft          # note the id and row_version
+uv run rtic scope approve $ENG --version <draft id> --expected-version <row_version>
+uv run rtic scope classify $ENG https://app.example.test/login     # allow
+uv run rtic scope classify $ENG admin.example.test                 # deny (explicit exclusion)
+uv run rtic audit $ENG
+```
+Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.
+
+## Privacy model
+- All data stays local: `$RTIC_HOME` or `~/.local/share/rtic/workspaces/<name>/` (directories `0700`, database `0600`).
+  RTIC makes no network calls, sends no telemetry, and needs no account or AI model.
+- To uninstall, remove the package and delete that data directory.
+
+## Limitations
+- Single local OS user. The `--actor` identity is trusted local configuration, not authentication, and
+  RTIC cannot protect against other processes running as the same user. See [THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- Scope classification describes whether proposed work is in scope. It **cannot** restrict external tools you run.
+- Linux is the only tested platform.
+
+## Documentation
+[AGENTS.md](AGENTS.md) (start here to contribute) · [Product](docs/PRODUCT.md) ·
+[Architecture](docs/ARCHITECTURE.md) · [Data model](docs/DATA_MODEL.md) ·
+[Threat model](docs/THREAT_MODEL.md) · [Requirements](docs/REQUIREMENTS.md) ·
+[Decisions](docs/decisions/) · [Testing](docs/TESTING.md) · [Benchmarks](docs/BENCHMARKS.md)
+
+## License
+Apache-2.0. See [LICENSE](LICENSE).

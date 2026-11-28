@@ -1,0 +1,73 @@
+[project]
+name = "rtic"
+version = "0.1.0.dev0"
+description = "Local-first, MCP-native system of record for authorized security assessments: scope, evidence, assessment obligations, coverage and change history."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "RTIC contributors" }]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Information Technology",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+]
+dependencies = [
+  "pydantic>=2.9,<3",
+  "typer>=0.12,<1",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
+openapi = ["pyyaml>=6,<7"]
+burp = ["defusedxml>=0.7,<1"]
+
+[project.scripts]
+rtic = "rtic.interfaces.cli.main:app"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "hypothesis>=6",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rtic"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PL"]
+ignore = ["PLR0913", "PLR0917", "PLR2004", "S101", "PLR0911", "PLR0912", "PLR0915"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR", "B011", "PLC0415"]
+# Lazy imports keep CLI cold start fast (performance budget, spec §15).
+"src/rtic/interfaces/cli/main.py" = ["PLC0415"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/rtic"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "slow: long-running tests",
+  "network_allowed: test may open sockets (only local loopback, used for none today)",
+]

@@ -1,0 +1,216 @@
+"""End-to-end: real `rtic` processes against a temporary RTIC_HOME (no mocks of our code)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+GUARDED = Path(__file__).with_name("guarded_cli.py")
+
+
+def rtic(home: Path, *args: str, actor: str = "human:alice", check: bool = True) -> Any:
+    env = {**os.environ, "RTIC_HOME": str(home), "RTIC_ACTOR": actor}
+    env.pop("RTIC_WORKSPACE", None)
+    proc = subprocess.run(
+        [sys.executable, str(GUARDED), "--json", *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert "NETWORK_ATTEMPT" not in proc.stderr, proc.stderr
+    assert proc.returncode != 97
+    payload = json.loads(proc.stdout) if proc.stdout.strip() else None
+    if check:
+        assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
+        assert payload is not None and payload["ok"] is True
+        return payload["result"]
+    return proc.returncode, payload
+
+
+def _setup(home: Path) -> tuple[str, str]:
+    rtic(home, "init")
+    rtic(home, "program", "create", "Synthetic Corp")
+    a = rtic(
+        home,
+        "engagement",
+        "create",
+        "--program",
+        "Synthetic Corp",
+        "--name",
+        "Web A",
+        "--objective",
+        "Assess app A",
+        "--owner",
+        "alice",
+        "--authorization-ref",
+        "SOW-SYN-1",
+    )["id"]
+    b = rtic(
+        home,
+        "engagement",
+        "create",
+        "--program",
+        "Synthetic Corp",
+        "--name",
+        "Web B",
+        "--objective",
+        "Assess app B",
+        "--owner",
+        "alice",
+        "--authorization-ref",
+        "SOW-SYN-2",
+    )["id"]
+    return a, b
+
+
+def _approve_scope(
+    home: Path, eng: str, includes: list[str], excludes: list[str]
+) -> dict[str, Any]:
+    rtic(
+        home,
+        "scope",
+        "draft",
+        eng,
+        "--source-ref",
+        "fixtures/scope.md",
+        "--permit",
+        "web application testing",
+        "--prohibit",
+        "denial of service",
+    )
+    for v in includes:
+        rtic(home, "scope", "add-rule", eng, "include", v)
+    for v in excludes:
+        rtic(home, "scope", "add-rule", eng, "exclude", v)
+    draft = rtic(home, "scope", "show", eng, "--version", "draft")
+    return rtic(
+        home,
+        "scope",
+        "approve",
+        eng,
+        "--version",
+        draft["id"],  # type: ignore[no-any-return]
+        "--expected-version",
+        str(draft["row_version"]),
+    )
+
+
+def test_phase1_exit_gate_workflow(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, b = _setup(home)
+    sv = _approve_scope(home, a, ["*.example.test", "192.0.2.0/24"], ["admin.example.test"])
+    assert sv["status"] == "approved" and sv["version_no"] == 1
+
+    # Each invocation below is a fresh process: state persists across restarts.
+    assert rtic(home, "scope", "classify", a, "app.example.test")["decision"] == "allow"
+    excluded = rtic(home, "scope", "classify", a, "https://admin.example.test/")
+    assert excluded["decision"] == "deny" and excluded["matched_rule_ids"]
+    assert rtic(home, "scope", "classify", a, "http://127.1/")["decision"] == "needs_review"
+    assert (
+        rtic(home, "scope", "classify", a, "app.example.test", "--activity", "denial of service")[
+            "decision"
+        ]
+        == "deny"
+    )
+    # Isolation: engagement B has no approved scope, and A's scope does not leak into it.
+    assert rtic(home, "scope", "classify", b, "app.example.test")["decision"] == "deny"
+
+    # Engagement list and audit trail.
+    assert {e["id"] for e in rtic(home, "engagement", "list")} == {a, b}
+    actions = [e["action"] for e in rtic(home, "audit", a)]
+    assert actions[0] == "engagement.create" and "scope.approve" in actions
+
+    # Doctor reports healthy and never prints rule values or targets.
+    code, report = rtic(home, "doctor", check=False)
+    assert code == 0 and report["ok"], report
+    assert "example.test" not in json.dumps(report)
+
+
+def test_agent_actor_cannot_approve_via_cli(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    rtic(home, "scope", "draft", a, "--source-ref", "doc")
+    rtic(home, "scope", "add-rule", a, "include", "app.example.test")
+    draft = rtic(home, "scope", "show", a, "--version", "draft")
+    code, payload = rtic(
+        home,
+        "scope",
+        "approve",
+        a,
+        "--version",
+        draft["id"],
+        "--expected-version",
+        str(draft["row_version"]),
+        actor="agent:claude-code",
+        check=False,
+    )
+    assert code == 4 and payload["error"]["code"] == "permission_denied"
+    code, payload = rtic(
+        home,
+        "scope",
+        "add-rule",
+        a,
+        "include",
+        "evil.example.test",
+        actor="agent:claude-code",
+        check=False,
+    )
+    assert code == 4
+    # Reads are allowed for agents.
+    assert rtic(home, "scope", "show", a, "--version", "draft", actor="agent:claude-code")
+
+
+def test_error_exit_codes(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    code, payload = rtic(home, "engagement", "list", check=False)
+    assert code == 6 and payload["error"]["code"] == "workspace_error"
+    a, _ = _setup(home)
+    code, payload = rtic(home, "scope", "add-rule", a, "include", "x.example.test", check=False)
+    assert code == 3  # no draft
+    rtic(home, "scope", "draft", a)
+    code, payload = rtic(home, "scope", "add-rule", a, "include", "app.*.example.test", check=False)
+    assert code == 2 and payload["error"]["code"] == "validation_failed"
+    code, payload = rtic(home, "scope", "show", "eng_01JDX9W3K8Q4V7T2M5N6P8R0SA", check=False)
+    assert code == 3
+
+
+def test_concurrent_processes_single_draft(tmp_path: Path) -> None:
+    """Independent processes racing to create a draft: exactly one wins, no corruption."""
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+
+    def attempt(_: int) -> int:
+        code, _payload = rtic(home, "scope", "draft", a, check=False)
+        return int(code)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        codes = list(pool.map(attempt, range(6)))
+    assert codes.count(0) == 1, codes
+    assert all(c in (0, 5) for c in codes), codes
+    versions = rtic(home, "scope", "history", a)
+    assert len(versions) == 1
+    code, report = rtic(home, "doctor", check=False)
+    assert code == 0 and report["ok"]
+
+
+@pytest.mark.parametrize("cmd", [["--help"], ["scope", "--help"], ["--version"]])
+def test_help_runs(tmp_path: Path, cmd: list[str]) -> None:
+    env = {**os.environ, "RTIC_HOME": str(tmp_path)}
+    proc = subprocess.run(
+        [sys.executable, str(GUARDED), *cmd],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
