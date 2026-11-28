@@ -1,6 +1,6 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). Only the foundation (Phase 1) is implemented. See [Status](docs/STATUS.md).
+> Pre-alpha (`0.1.0.dev0`). Phases 1–2 (foundation, evidence and web inventory) are implemented. See [Status](docs/STATUS.md).
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
@@ -18,9 +18,14 @@ scanners, provides no shell, and has no exploitation features.
   reasons. Exclusions win, and ambiguous input (alternate IP encodings, IDNA tricks, userinfo, dot segments,
   encoded slashes) is never silently allowed. There is no DNS lookup and no network access.
 - An append-only audit trail that includes denied attempts, for example an AI agent trying to approve scope.
+- **Imports** of HAR files and JSON/CSV endpoint inventories, with a `--dry-run` preview that runs the full pipeline. Secrets
+  are redacted **before** storage. Every entry is classified against the approved scope, and out-of-scope entries are
+  quarantined, never inventoried. Re-imports are idempotent.
+- **Web inventory** (host → origin → operation → parameter names, GraphQL operations kept distinct) with provenance
+  back to each source entry, redacted inert evidence, bounded relationship graph and full-text search.
 
 ## Roadmap (not implemented)
-Evidence and redaction, plus HAR/OpenAPI/Burp imports (Phase 2) · assessment obligations and honest coverage
+OpenAPI and Burp XML imports · assessment obligations and honest coverage
 (Phase 3) · MCP server for AI clients (Phase 4) · export and restore · history and diff · local workbench UI.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -41,6 +46,10 @@ uv run rtic scope show $ENG --version draft          # note the id and row_versi
 uv run rtic scope approve $ENG --version <draft id> --expected-version <row_version>
 uv run rtic scope classify $ENG https://app.example.test/login     # allow
 uv run rtic scope classify $ENG admin.example.test                 # deny (explicit exclusion)
+uv run rtic import file $ENG fixtures/synthetic/web-a.har --dry-run   # preview, writes nothing
+uv run rtic import file $ENG fixtures/synthetic/web-a.har
+uv run rtic inventory operations $ENG
+uv run rtic inventory search $ENG graphql
 uv run rtic audit $ENG
 ```
 Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.

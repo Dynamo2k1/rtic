@@ -13,6 +13,7 @@ from rtic.domain.clock import now_text
 from rtic.domain.ids import new_id
 from rtic.domain.models import Workspace
 from rtic.errors import WorkspaceError
+from rtic.evidence.redaction import KEY_FILE, load_or_create_key
 from rtic.storage import migrate as migrations
 from rtic.storage import repositories as repo
 from rtic.storage.db import connect, transaction
@@ -26,6 +27,7 @@ def init_workspace(
     ensure_private_dir(rtic_home())
     ensure_private_dir(paths.root)
     ensure_private_dir(paths.evidence)
+    load_or_create_key(paths.root)
     conn = connect(paths.db)
     try:
         migrations.migrate(conn)
@@ -87,6 +89,12 @@ def doctor(paths: WorkspacePaths) -> dict[str, Any]:
         check("workspace_dir_private", dir_mode == "0o700", dir_mode)
         db_mode = _mode(paths.db)
         check("database_file_private", db_mode == "0o600", db_mode)
+        key = paths.root / KEY_FILE
+        if key.exists():
+            key_mode = _mode(key)
+            check("redaction_key_private", key_mode == "0o600", key_mode)
+        else:
+            check("redaction_key_private", False, "missing; run: rtic init")
         conn = connect(paths.db, read_only=True)
         try:
             try:
@@ -107,7 +115,15 @@ def doctor(paths: WorkspacePaths) -> dict[str, Any]:
             check("journal_mode", jm == "wal", str(jm))
             counts = {
                 table: conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
-                for table in ("program", "engagement", "scope_version", "audit_event")
+                for table in (
+                    "program",
+                    "engagement",
+                    "scope_version",
+                    "import_batch",
+                    "operation",
+                    "evidence_artifact",
+                    "audit_event",
+                )
             }
             info["counts"] = counts
         finally:

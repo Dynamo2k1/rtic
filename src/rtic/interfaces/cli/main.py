@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import getpass
+import json
 import os
 import re
 import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -38,6 +40,14 @@ scope_app = typer.Typer(
 app.add_typer(program_app, name="program")
 app.add_typer(engagement_app, name="engagement")
 app.add_typer(scope_app, name="scope")
+import_app = typer.Typer(
+    help="Import operator-selected local files (never fetches URLs).", no_args_is_help=True
+)
+inventory_app = typer.Typer(
+    help="Observed inventory, evidence and provenance.", no_args_is_help=True
+)
+app.add_typer(import_app, name="import")
+app.add_typer(inventory_app, name="inventory")
 
 EXIT_CODES = {
     "validation_failed": 2,
@@ -635,6 +645,264 @@ def scope_classify(
             s, engagement, target, activity=activity, asset_id=asset_id, preview_draft=preview_draft
         ),
         out.render_decision,
+    )
+
+
+# ----------------------------------------------------------------------------- imports
+
+_ADAPTER_FOR_KIND = {"har": "har", "json": "inventory-json", "csv": "inventory-csv"}
+
+
+def _render_import(s: dict[str, Any]) -> str:
+    lines = []
+    if s.get("duplicate_of"):
+        lines.append(f"{s['message']} (batch {s['duplicate_of']})")
+    elif s.get("dry_run"):
+        lines.append("DRY RUN: nothing was written")
+    else:
+        lines.append(f"committed batch {s['batch_id']}")
+    lines.append(
+        out.kv(
+            [
+                (
+                    "source",
+                    f"{s['source_name']} sha256:{s['source_sha256'][:16]}..."
+                    f" ({s['source_size']} B)",
+                ),
+                ("adapter", f"{s['adapter']} v{s['adapter_version']}"),
+                ("scope", f"v{s['scope_version_no']} ({s['scope_version_id']})"),
+                ("entries", s["entries"]),
+                ("accepted", f"{s['accepted']} (needs_review: {s['needs_review']})"),
+                ("quarantined", f"{s['quarantined']} (out of scope or unparseable)"),
+                ("dropped", s["dropped"]),
+                ("rejected", s["rejected"]),
+                ("new", ", ".join(f"{k}={v}" for k, v in s["new"].items())),
+                ("already known", ", ".join(f"{k}={v}" for k, v in s["already_known"].items())),
+                ("redactions", ", ".join(f"{k}={v}" for k, v in s["redactions"].items())),
+            ]
+        )
+    )
+    lines.append("scope by origin:")
+    lines.append(
+        out.table(
+            ["origin", "decisions"],
+            [
+                [o, ", ".join(f"{k}={v}" for k, v in d.items())]
+                for o, d in s["scope_by_origin"].items()
+            ],
+        )
+    )
+    if s["warnings"]:
+        lines.append("warnings:")
+        lines.extend(f"  - {out._safe(w)}" for w in s["warnings"][:50])
+    return "\n".join(lines)
+
+
+@import_app.command("file")
+def import_file_cmd(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    path: Annotated[Path, typer.Argument(help="Local file chosen by the operator.")],
+    kind: Annotated[str, typer.Option("--format", help="har | json | csv")] = "har",
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Preview: run the full pipeline and roll back.")
+    ] = False,
+    out_of_scope: Annotated[str, typer.Option(help="quarantine | drop")] = "quarantine",
+    idempotency_key: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Import a HAR or inventory file: redact, normalize, classify scope, commit atomically."""
+    from rtic.application.imports import import_file
+    from rtic.errors import ValidationFailed
+
+    def go(s: Any) -> Any:
+        adapter = _ADAPTER_FOR_KIND.get(kind)
+        if adapter is None:
+            raise ValidationFailed("--format must be har, json or csv")
+        return import_file(
+            s,
+            engagement,
+            path,
+            adapter=adapter,
+            dry_run=dry_run,
+            out_of_scope=out_of_scope,
+            idempotency_key=idempotency_key,
+        )
+
+    _run(ctx, go, _render_import)
+
+
+@import_app.command("list")
+def import_list(ctx: typer.Context, engagement: Annotated[str, typer.Argument()]) -> None:
+    """List committed import batches."""
+    from rtic.application.imports import list_batches
+
+    _run(
+        ctx,
+        lambda s: list_batches(s, engagement),
+        lambda items: out.table(
+            ["batch", "adapter", "source", "entries", "accepted", "quarantined", "rejected", "at"],
+            [
+                [
+                    b["id"],
+                    b["adapter"],
+                    b["source_name"],
+                    b["entries"],
+                    b["accepted"],
+                    b["quarantined"],
+                    b["rejected"],
+                    b["created_at"],
+                ]
+                for b in items
+            ],
+        ),
+    )
+
+
+# ----------------------------------------------------------------------------- inventory
+
+
+@inventory_app.command("operations")
+def inventory_operations(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    host: Annotated[str | None, typer.Option()] = None,
+    method: Annotated[str | None, typer.Option()] = None,
+    decision: Annotated[str | None, typer.Option(help="allow | needs_review")] = None,
+    after: Annotated[str | None, typer.Option(help="Cursor from a previous page.")] = None,
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 50,
+) -> None:
+    """List observed operations (method, path, GraphQL operation) with scope decision."""
+    from rtic.application.inventory import list_operations
+
+    def render(page: dict[str, Any]) -> str:
+        body = out.table(
+            ["id", "method", "path", "graphql", "scope", "seen", "params", "host"],
+            [
+                [
+                    o["id"],
+                    o["method"],
+                    o["path"],
+                    f"{o['graphql_operation_type'] or '?'} {o['graphql_operation_name'] or '?'}"
+                    if o["protocol"] == "graphql"
+                    else "-",
+                    o["scope_decision"],
+                    o["observation_count"],
+                    o["parameters"],
+                    o["host"],
+                ]
+                for o in page["items"]
+            ],
+        )
+        return body + (f"\nnext: --after {page['next_cursor']}" if page["next_cursor"] else "")
+
+    _run(
+        ctx,
+        lambda s: list_operations(
+            s, engagement, host=host, method=method, decision=decision, after=after, limit=limit
+        ),
+        render,
+    )
+
+
+@inventory_app.command("assets")
+def inventory_assets(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    after: Annotated[str | None, typer.Option()] = None,
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 50,
+) -> None:
+    """List observed assets (hosts)."""
+    from rtic.application.inventory import list_assets
+
+    _run(
+        ctx,
+        lambda s: list_assets(s, engagement, after=after, limit=limit),
+        lambda page: out.table(
+            ["id", "kind", "identity", "interfaces", "last seen"],
+            [
+                [a["id"], a["kind"], a["identity_key"], a["interfaces"], a["last_seen_at"]]
+                for a in page["items"]
+            ],
+        ),
+    )
+
+
+@inventory_app.command("show")
+def inventory_show(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    record_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show any record (asset, interface, operation, parameter, evidence, source, batch)."""
+    from rtic.application.inventory import get_record
+
+    def render(r: dict[str, Any]) -> str:
+        text = json.dumps(out.to_jsonable(r), indent=2, ensure_ascii=False)
+        return out._safe_block(text)
+
+    _run(ctx, lambda s: get_record(s, engagement, record_id), render)
+
+
+@inventory_app.command("graph")
+def inventory_graph(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    record_id: Annotated[str, typer.Argument()],
+    depth: Annotated[int, typer.Option(min=1, max=3)] = 1,
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 100,
+) -> None:
+    """Bounded relationship neighborhood of a record."""
+    from rtic.application.inventory import relationships
+
+    _run(
+        ctx,
+        lambda s: relationships(s, engagement, record_id, depth=depth, limit=limit),
+        lambda g: (
+            out.table(
+                ["src", "relation", "dst"],
+                [
+                    [
+                        f"{e['src_type']}:{e['src_id']}",
+                        e["rel_type"],
+                        f"{e['dst_type']}:{e['dst_id']}",
+                    ]
+                    for e in g["edges"]
+                ],
+            )
+            + ("\n(truncated at limit)" if g["truncated"] else "")
+        ),
+    )
+
+
+@inventory_app.command("search")
+def inventory_search(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    query: Annotated[str, typer.Argument()],
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 20,
+) -> None:
+    """Full-text search over redacted records."""
+    from rtic.application.inventory import search
+
+    _run(
+        ctx,
+        lambda s: search(s, engagement, query, limit=limit),
+        lambda r: out.table(
+            ["type", "id", "match"],
+            [[i["subject_type"], i["subject_id"], i["snippet"]] for i in r["items"]],
+        ),
+    )
+
+
+@inventory_app.command("reindex")
+def inventory_reindex(ctx: typer.Context, engagement: Annotated[str, typer.Argument()]) -> None:
+    """Rebuild the search index of an engagement from canonical records."""
+    from rtic.application.inventory import rebuild_search_index
+
+    _run(
+        ctx,
+        lambda s: rebuild_search_index(s, engagement),
+        lambda c: "reindexed: " + ", ".join(f"{k}={v}" for k, v in c.items()),
     )
 
 

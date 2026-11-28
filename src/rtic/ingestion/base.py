@@ -1,0 +1,159 @@
+"""Adapter contract (spec §10).
+
+An adapter is a pure parser. It receives the bytes of an operator-selected local file and returns
+normalized observations or explicit rejections. It never fetches URLs, follows links, executes
+content or touches the database. Redaction, scope classification and persistence happen in
+``rtic.application.imports``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+DEFAULT_MAX_BYTES = 64 * 1024 * 1024
+DEFAULT_MAX_ENTRIES = 200_000
+MAX_BODY_CHARS = 1_000_000  # bodies above this are hashed but not parsed
+_GRAPHQL_HEAD = re.compile(
+    r"^\s*(?:#[^\n]*\n\s*)*(query|mutation|subscription)\b\s*([_A-Za-z][_0-9A-Za-z]*)?"
+)
+_GRAPHQL_SHORTHAND = re.compile(r"^\s*(?:#[^\n]*\n\s*)*\{")
+
+
+@dataclass(frozen=True)
+class AdapterInfo:
+    name: str
+    version: str
+    formats: tuple[str, ...]
+    supported_versions: str
+    provenance_fields: tuple[str, ...]
+    redaction: str
+    limits: str
+    limitations: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {k: list(v) if isinstance(v, tuple) else v for k, v in self.__dict__.items()}
+
+
+@dataclass(frozen=True)
+class GraphQLOp:
+    operation_type: str | None  # query | mutation | subscription | None (unknown)
+    operation_name: str | None  # None = unknown; never invented
+    variable_names: tuple[str, ...] = ()
+
+
+@dataclass
+class HttpObservation:
+    index: int
+    source_key: str
+    original_sha256: str
+    original_size: int
+    method: str
+    url: str
+    observed_at: str | None = None
+    request_headers: list[tuple[str, str]] = field(default_factory=list)
+    request_body: str | None = None
+    request_media_type: str | None = None
+    response_status: int | None = None
+    response_headers: list[tuple[str, str]] = field(default_factory=list)
+    response_media_type: str | None = None
+    response_body_size: int | None = None
+    response_body_sha256: str | None = None
+    redirect_url: str | None = None
+    graphql: tuple[GraphQLOp, ...] = ()
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class RejectedRow:
+    index: int
+    reason: str  # safe, fixed-vocabulary text; never echoes raw content
+
+
+ParseResult = HttpObservation | RejectedRow
+
+
+class Adapter(Protocol):
+    info: AdapterInfo
+
+    def parse(self, data: bytes) -> Iterator[ParseResult]: ...
+
+
+class AdapterError(ValueError):
+    """The whole file is unusable (wrong format, too large, malformed)."""
+
+
+def canonical_sha256(obj: Any) -> tuple[str, int]:
+    blob = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode(
+        "utf-8", "surrogatepass"
+    )
+    return hashlib.sha256(blob).hexdigest(), len(blob)
+
+
+_METHOD_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
+
+
+def valid_method(method: object) -> str | None:
+    if not isinstance(method, str):
+        return None
+    m = method.strip().upper()
+    return m if _METHOD_RE.match(m) else None
+
+
+def detect_graphql(
+    path: str, query_pairs: list[tuple[str, str]], body: str | None, media_type: str | None
+) -> tuple[GraphQLOp, ...]:
+    """Identify GraphQL operations from request data only. Unknown stays unknown."""
+    docs: list[dict[str, Any]] = []
+    if body and len(body) <= MAX_BODY_CHARS:
+        mt = (media_type or "").lower()
+        if "json" in mt or body.lstrip()[:1] in ("{", "["):
+            try:
+                parsed = json.loads(body)
+            except (json.JSONDecodeError, RecursionError):
+                parsed = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("query"), str):
+                docs.append(parsed)
+            elif (
+                isinstance(parsed, list)
+                and parsed
+                and all(isinstance(p, dict) and isinstance(p.get("query"), str) for p in parsed)
+            ):
+                docs.extend(parsed[:100])
+        elif "graphql" in mt:
+            docs.append({"query": body})
+    if not docs:
+        q = dict(query_pairs)
+        if "query" in q and (
+            "graphql" in path.lower()
+            or _GRAPHQL_HEAD.match(q["query"])
+            or _GRAPHQL_SHORTHAND.match(q["query"])
+        ):
+            docs.append({"query": q["query"], "operationName": q.get("operationName")})
+    ops: list[GraphQLOp] = []
+    for d in docs:
+        text = str(d.get("query", ""))
+        head = _GRAPHQL_HEAD.match(text)
+        if head:
+            op_type: str | None = head.group(1)
+            parsed_name = head.group(2)
+        elif _GRAPHQL_SHORTHAND.match(text):
+            op_type, parsed_name = "query", None
+        else:
+            op_type, parsed_name = None, None
+        declared = d.get("operationName")
+        name = declared if isinstance(declared, str) and declared else parsed_name
+        if name is not None and not re.match(r"^[_A-Za-z][_0-9A-Za-z]{0,127}$", name):
+            name = None
+        variables = d.get("variables")
+        var_names = (
+            tuple(sorted(str(k)[:128] for k in variables)[:200])
+            if isinstance(variables, dict)
+            else ()
+        )
+        ops.append(GraphQLOp(op_type, name, var_names))
+    return tuple(ops)

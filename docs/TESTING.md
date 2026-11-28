@@ -25,5 +25,5 @@ scripts/smoke.sh                 # CLI end-to-end in a temporary RTIC_HOME
 - `RTIC_HOME` is pointed at a temporary directory for every test, so tests never touch user data.
 
 ## Fixtures
-`fixtures/synthetic/` only: hosts under `.test`/`.example`, IPs from 192.0.2.0/24, 198.51.100.0/24,
+Regenerate with `python3 scripts/make_fixtures.py` (deterministic). `fixtures/synthetic/` only: hosts under `.test`/`.example`, IPs from 192.0.2.0/24, 198.51.100.0/24,
 203.0.113.0/24 and 2001:db8::/32. Planted fake secrets are prefixed `RTICFAKE` so leak scans can find them.

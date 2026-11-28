@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Statuses: `not started`, `in progress`, `implemented`, `verified` (the referenced tests ran and passed),
-`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 140 passed).
+`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 220 passed).
 
 | ID | Requirement (spec §) | Location | Tests | Status |
 |---|---|---|---|---|
@@ -28,7 +28,25 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-CLI-01 | Stable CLI with `--json`, actionable errors, exit codes, `doctor` without sensitive data (§17) | `interfaces/cli/` | `tests/e2e/test_cli.py` | verified |
 | R-CON-01 | Independent processes contend safely; one winner (§11) | `BEGIN IMMEDIATE`, unique indexes | `test_concurrent_processes_single_draft` | verified |
 | R-PERF-01 | Cold CLI start < 2 s; idle < 150 MB RSS (§15) | lazy CLI imports | measured, docs/BENCHMARKS.md | verified (single machine) |
-| R-EVD-* | Evidence, redaction, imports (Phase 2) | | | not started |
+| R-EVD-01 | Redaction before persistence: auth headers, cookies, sensitive fields, secret patterns, email; keyed fingerprints (§10) | `evidence/redaction.py` | `tests/unit/test_redaction.py`, `test_no_plaintext_secrets_anywhere` | verified |
+| R-EVD-02 | Evidence hashes: original vs derived kept separately; immutable evidence (§10) | `evidence_artifact`, `imports._evidence` | `test_evidence_hashes_and_immutability` | verified |
+| R-EVD-03 | Raw retention opt-in only; disabled until encrypted storage exists (§10) | DB `CHECK (raw_retained = 0)` | schema | implemented (raw retention deferred) |
+| R-EVD-04 | Imported content inert and labeled untrusted (§10, §11) | evidence `_notice`, `inventory.UNTRUSTED_NOTICE` | `test_prompt_injection_text_is_labeled_data` | verified |
+| R-ING-01 | Pipeline: validate → preview → redact → normalize → classify → atomic commit → summary with warnings (§10) | `application/imports.py` | `tests/integration/test_imports.py` | verified |
+| R-ING-02 | Dry run equals commit and writes nothing (§10) | `_DryRun` rollback | `test_dry_run_writes_nothing_and_matches_commit` | verified |
+| R-ING-03 | Idempotent re-import; no duplicate inventory; distinct sources traceable (§7, §14 gate 2) | idempotency key, natural-key upserts | `test_reimport_is_idempotent_and_distinct_sources_traceable` | verified |
+| R-ING-04 | Out-of-scope quarantined or dropped by policy; never inventoried (§9) | `imports.observation` | `test_out_of_scope_is_quarantined_not_inventoried`, `test_drop_policy_keeps_only_counts` | verified |
+| R-ING-05 | Malformed, oversized and non-regular files rejected without partial writes; bounded parsing (§10) | adapters, `_read_operator_file` | `test_malformed_file_rejected_atomically`, `test_size_limit_and_non_regular_files`, `test_entry_cap`, Hypothesis fuzz | verified |
+| R-ING-06 | HAR adapter (§10 MVP) | `ingestion/har.py` | `tests/unit/test_adapters.py`, import tests | verified (synthetic fixtures only) |
+| R-ING-07 | Generic JSON/CSV inventory adapter (§10 MVP) | `ingestion/inventory.py` | `test_inventory_adapters` | verified |
+| R-ING-08 | OpenAPI JSON/YAML adapter with local-only `$ref` (§10 MVP) | | | not started |
+| R-ING-09 | Burp XML export adapter (§10 MVP) | | | not started |
+| R-INV-01 | Web identity: scheme/host/port/path/method/operation type; raw aliases; parameter = name + location (§7) | migration 0002 | import tests | verified |
+| R-INV-02 | GraphQL operations distinguished on one path; unknown stays unknown (§7) | `ingestion/base.detect_graphql` | `test_graphql_operations_distinguished`, `test_graphql_detection` | verified |
+| R-INV-03 | No automatic route-template merging (§7) | exact paths | by design | implemented |
+| R-INV-04 | Typed relationships, bounded traversal; no arbitrary query language (§7) | `relationship`, `inventory.relationships` | `test_relationships_bounded` | verified |
+| R-INV-05 | FTS over redacted text only; rebuildable; operator syntax neutralized (§10) | `search_index`, `inventory.search/rebuild_search_index` | `test_search_is_bounded_and_syntax_safe`, `test_reindex_rebuilds_same_rows` | verified |
+| R-INV-06 | Cursor pagination, deterministic order, result budgets (§10) | `inventory.list_operations` | `test_pagination_cursor` | verified |
 | R-OBL-* | Obligation engine and coverage (Phase 3) | | | not started |
 | R-MCP-* | MCP server (Phase 4) | | | not started |
 | R-EXP-* | Export and restore (Phase 4b/5) | | | not started |

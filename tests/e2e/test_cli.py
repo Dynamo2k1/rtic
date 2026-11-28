@@ -214,3 +214,33 @@ def test_help_runs(tmp_path: Path, cmd: list[str]) -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_cli_import_flow(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    har = str(Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "web-a.har")
+    preview = rtic(home, "import", "file", a, har, "--dry-run")
+    assert preview["dry_run"] and preview["entries"] == 17
+    assert rtic(home, "import", "list", a) == []
+    first = rtic(home, "import", "file", a, har)
+    again = rtic(home, "import", "file", a, har)
+    assert again["duplicate_of"] == first["batch_id"]
+    ops = rtic(home, "inventory", "operations", a, "--limit", "200")["items"]
+    assert ops and all(o["scope_decision"] in ("allow", "needs_review") for o in ops)
+    rec = rtic(home, "inventory", "show", a, ops[0]["id"])
+    assert rec["type"] == "operation" and rec["provenance"]
+    assert rtic(home, "inventory", "search", a, "graphql")["items"]
+    code, _payload = rtic(
+        home,
+        "import",
+        "file",
+        a,
+        har,
+        "--idempotency-key",
+        "x",
+        actor="agent:claude-code",
+        check=False,
+    )
+    assert code == 4

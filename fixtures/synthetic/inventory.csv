@@ -1,0 +1,3 @@
+url,method,source_id,comment
+https://app.example.test/api/items,GET,csv-1,"=HYPERLINK(""http://evil.test"")"
+https://app.example.test/api/export,POST,csv-2,plain

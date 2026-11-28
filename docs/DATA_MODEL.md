@@ -34,8 +34,22 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 - `asset_id`: exact, case-sensitive opaque identifier.
 - No DNS resolution: an IP target never matches a hostname rule, and a hostname target never matches an IP rule.
 
+## Implemented (migration 0002: evidence and web inventory)
+| Table | Purpose | Key invariants |
+|---|---|---|
+| `import_batch` | One committed import: adapter and version, file basename, SHA-256, size, idempotency key, scope version, redaction policy, summary | Unique `(engagement, idempotency_key)` |
+| `source_record` | One per input entry: source key, original SHA-256, observed time, normalized origin, scope decision and matched rules, status `accepted`/`quarantined`/`rejected` | Composite FK to its batch |
+| `evidence_artifact` | Redacted, inert JSON of an accepted entry, with `original_sha256` ≠ `derived_sha256` | Immutable (trigger); `raw_retained = 0` enforced |
+| `asset` | Host (DNS name or IP literal) | Unique `(engagement, kind, identity_key)` |
+| `interface` | Web origin `scheme://host:port` | Unique per engagement; FK to asset in the same engagement |
+| `operation` | `method` + exact normalized path (+ GraphQL type and name, NULL = unknown), scope decision `allow`/`needs_review`, observation count | Unique identity key per engagement |
+| `operation_alias` | Raw observed paths (redacted) | |
+| `parameter` | Name + location (query, header, cookie, body_json, body_form, graphql_variable); never values | Unique `(operation, location, name)` |
+| `record_subject` | Provenance links: which source record supports which asset, interface, operation, parameter or evidence | |
+| `relationship` | Typed edges: `exposes`, `contains`, `has_parameter` (`redirects_to`, `supported_by` reserved) | Unique `(engagement, src, rel, dst)` |
+| `search_index` | FTS5 over redacted text only | Rebuildable (`rtic inventory reindex`) |
+
 ## Planned (later migrations, not yet implemented)
-Asset and asset version, interface/service, operation and parameter, assessment context, evidence artifact,
-observation, hypothesis/review note, control template and pack, assessment obligation, attempt/result,
+Asset versions, assessment context, observation, hypothesis/review note, control template and pack, assessment obligation, attempt/result,
 finding, change/retest record, review-task lease. See spec §7 and ROADMAP.md. Each table will carry
 `engagement_id` in composite keys in the same way as `scope_rule`.

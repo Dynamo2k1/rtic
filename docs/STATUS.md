@@ -8,16 +8,19 @@ _Last updated: 2026-11-29_
   required authorization reference, status lifecycle and designated approvers; versioned scope (draft, rules,
   human-only approval, supersession, withdrawal); deterministic scope classification; append-only audit with
   recorded denials; CLI with `--json`.
-- **Test status:** `uv run pytest -q` → 140 passed. ruff clean. mypy strict clean.
-- **Not implemented yet:** evidence and imports (Phase 2), obligations and coverage (3), MCP server (4), export and restore
-  (4b), and everything later. Nothing beyond Phase 1 should be described as available.
+- **Phase 2 (evidence and web inventory):** gate verified (docs/phases/phase-2.md). Redaction engine, HAR and JSON/CSV
+  inventory adapters, dry-run preview, idempotent imports, quarantine, web inventory (asset → interface → operation →
+  parameter), provenance links, typed relationships, FTS search, bounded graph, CLI `import` / `inventory`.
+- **Test status:** `uv run pytest -q` → 220 passed. ruff clean. mypy strict clean.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), obligations and coverage (3), MCP server (4), export and
+  restore (4b), and everything later.
 
 ## Next task
-Phase 2, first slice: the redaction engine (`rtic/evidence/redaction.py`) with a per-workspace HMAC key, then
-migration 0002 (import_batch, source_record, evidence_artifact, asset, interface, operation, parameter,
-relationship), then the HAR adapter with dry-run preview, scope classification of every observed host, and
-quarantine of out-of-scope entries. Gate: a synthetic HAR imported twice yields no duplicate inventory, and
-no `RTICFAKE` secret appears in any model-visible column.
+Phase 3: data-only `packs/web-api` control templates (versioned, with WSTG/ASVS identifiers as references only), then
+migration 0003 (control_pack, control_template, assessment_obligation with five independent dimensions, attempt,
+finding, status history), applicability rules over observed operations, a transactional transition table, and
+coverage with visible denominators. Gate: the spec's 100/60/45/20 synthetic case as an exact test.
+Alternatively, do Phase 2b (OpenAPI and Burp XML adapters) first if the owner prefers import breadth.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

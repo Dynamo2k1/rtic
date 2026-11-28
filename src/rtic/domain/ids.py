@@ -18,6 +18,14 @@ PREFIXES = frozenset(
         "scr",  # scope rule
         "aud",  # audit event
         "req",  # request id
+        "imp",  # import batch
+        "src",  # source record
+        "evd",  # evidence artifact
+        "ast",  # asset
+        "ifc",  # interface
+        "opr",  # operation
+        "prm",  # parameter
+        "rel",  # relationship
     }
 )
 

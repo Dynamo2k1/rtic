@@ -1,0 +1,20 @@
+[
+ {
+  "url": "https://app.example.test/api/items",
+  "method": "GET",
+  "source_id": "inv-1"
+ },
+ {
+  "url": "https://app.example.test/api/reports?token=RTICFAKE-inv-1",
+  "method": "GET",
+  "source_id": "inv-2"
+ },
+ {
+  "url": "https://other.test/",
+  "source_id": "inv-3"
+ },
+ {
+  "url": "not-a-url",
+  "source_id": "inv-4"
+ }
+]

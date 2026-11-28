@@ -34,6 +34,11 @@ def _safe(text: object) -> str:
     )
 
 
+def _safe_block(text: str) -> str:
+    """Like _safe, but keeps newlines (for multi-line JSON views)."""
+    return "\n".join(_safe(line) for line in text.split("\n"))
+
+
 def table(headers: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
     data = [[_safe(c) for c in r] for r in rows]
     widths = [len(h) for h in headers]
