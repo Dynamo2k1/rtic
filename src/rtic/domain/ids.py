@@ -32,6 +32,7 @@ PREFIXES = frozenset(
         "obl",  # assessment obligation
         "att",  # attempt
         "fnd",  # finding
+        "prp",  # proposal (observation, review note, obligation proposal)
     }
 )
 

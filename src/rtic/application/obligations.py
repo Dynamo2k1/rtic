@@ -693,6 +693,7 @@ class AttemptInput(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list, max_length=100)
     performed_at: str | None = None
     retest: bool = False
+    client_key: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 def _check_evidence(ctx: ServiceContext, eid: str, ids: list[str]) -> list[str]:
@@ -728,7 +729,7 @@ def _insert_attempt(
     ctx.conn.execute(
         "INSERT INTO attempt(id, engagement_id, obligation_id, status, source, outcome,"
         " performed_at, summary, conditions, limitations, accepted_from, is_retest, created_at,"
-        " created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " created_by, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             aid,
             eid,
@@ -744,6 +745,7 @@ def _insert_attempt(
             int(a.retest),
             now_text(),
             ctx.actor.id,
+            a.client_key if status == "proposed" else None,
         ),
     )
     ctx.conn.executemany(
@@ -827,6 +829,19 @@ def submit_attempt_proposal(
         engagement_id=eng.id,
     )
     ob = _load(ctx, eng.id, obligation_id)
+    if a.client_key:
+        prior = ctx.conn.execute(
+            "SELECT id FROM attempt WHERE engagement_id = ? AND created_by = ? AND client_key = ?",
+            (eng.id, ctx.actor.id, a.client_key),
+        ).fetchone()
+        if prior:
+            return {
+                "attempt_id": prior["id"],
+                "status": "proposed",
+                "obligation_id": ob["id"],
+                "duplicate": True,
+                "note": "Proposal already recorded for this client_key.",
+            }
     _check_attemptable(ob)
     source = "ai_suggestion" if ctx.actor.kind is ActorKind.AGENT else "operator"
     with ctx.write():

@@ -64,6 +64,12 @@ app.add_typer(pack_app, name="pack")
 app.add_typer(context_app, name="context")
 app.add_typer(obligation_app, name="obligation")
 app.add_typer(finding_app, name="finding")
+mcp_app = typer.Typer(help="MCP server for AI clients (stdio).", no_args_is_help=True)
+proposal_app = typer.Typer(
+    help="Draft contributions (e.g. from AI clients) awaiting a human.", no_args_is_help=True
+)
+app.add_typer(mcp_app, name="mcp")
+app.add_typer(proposal_app, name="proposal")
 
 EXIT_CODES = {
     "validation_failed": 2,
@@ -1415,6 +1421,105 @@ def finding_review(
         ctx,
         lambda s: review_finding(s, engagement, finding, decision, note, expected_version),
         lambda f: f"finding {f['id']}: {f['status']}",
+    )
+
+
+# ----------------------------------------------------------------------------- mcp / proposals
+
+
+@mcp_app.command("serve")
+def mcp_serve(
+    ctx: typer.Context,
+    actor: Annotated[
+        str,
+        typer.Option(
+            "--actor",
+            envvar="RTIC_MCP_ACTOR",
+            help="Fixed identity of the connecting client, e.g. agent:claude-code (agent only).",
+        ),
+    ],
+    engagement: Annotated[
+        list[str] | None, typer.Option(help="Restrict the server to these engagement ids (repeat).")
+    ] = None,
+) -> None:
+    """Run the MCP server on stdio (read and draft tools only; no target actions)."""
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    try:
+        from rtic.interfaces.mcp.server import serve
+    except ImportError:
+        typer.echo(
+            "error: MCP support is not installed; install with: pip install 'rtic[mcp]'", err=True
+        )
+        raise typer.Exit(6) from None
+    with _errors(opts):
+        serve(workspace_paths(opts.workspace), actor, frozenset(engagement) if engagement else None)
+
+
+@proposal_app.command("list")
+def proposal_list(
+    ctx: typer.Context,
+    engagement: _Eng,
+    status: Annotated[str | None, typer.Option(help="open | accepted | rejected | all")] = "open",
+    kind: Annotated[str | None, typer.Option(help="observation | review_note | obligation")] = None,
+) -> None:
+    """List proposals and attempt proposals awaiting a human decision."""
+    from rtic.application.proposals import list_proposals
+
+    _run(
+        ctx,
+        lambda s: list_proposals(
+            s, engagement, status=None if status == "all" else status, kind=kind
+        ),
+        lambda items: out.table(
+            ["id", "kind", "status", "source", "subject", "text"],
+            [
+                [
+                    p["id"],
+                    p["kind"],
+                    p["status"],
+                    p["source"],
+                    p["subject_id"] or "-",
+                    p["text"][:80],
+                ]
+                for p in items
+            ],
+        ),
+    )
+
+
+@proposal_app.command("accept")
+def proposal_accept(
+    ctx: typer.Context,
+    engagement: _Eng,
+    proposal: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Accept a proposal (an obligation proposal creates the obligation)."""
+    from rtic.application.proposals import decide_proposal
+
+    _run(
+        ctx,
+        lambda s: decide_proposal(s, engagement, proposal, True, note),
+        lambda p: f"{p['id']}: accepted" + (f" -> {p['result_id']}" if p["result_id"] else ""),
+    )
+
+
+@proposal_app.command("reject")
+def proposal_reject(
+    ctx: typer.Context,
+    engagement: _Eng,
+    proposal: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()],
+) -> None:
+    """Reject a proposal (a note is required)."""
+    from rtic.application.proposals import decide_proposal
+
+    _run(
+        ctx,
+        lambda s: decide_proposal(s, engagement, proposal, False, note),
+        lambda p: f"{p['id']}: rejected",
     )
 
 

@@ -5,6 +5,9 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 4 MCP server (`rtic mcp serve --actor agent:<client>`, stdio, contract v1): 11 bounded read tools and 4 draft
+  tools, an engagement brief resource, unknown-argument rejection, untrusted-content labeling, engagement
+  restriction, and idempotent attributable proposals with human decisions (`rtic proposal list|accept|reject`).
 - Phase 3 obligations: data-only versioned control packs (starter `web-api@0.1.0`, experimental), assessment
   contexts, explained plan generation, five-dimension obligation lifecycle with DB-enforced invariants, immutable
   attempts, AI proposals requiring human acceptance, review, evidence-gated findings, and coverage with explicit

@@ -1,0 +1,72 @@
+# MCP interface: contract v1
+
+**Status:** frozen for v0.1 (2026-11-29). The contract changes only through a new contract version noted here.
+Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
+`mcp` 2.3.0 (ADR-0004).
+
+## Trust model
+- The **actor is fixed at launch** (`--actor agent:<client>`), and the server refuses `human:` actors. Nothing in a
+  request can change the actor or its permissions, which are the agent permissions of ADR-0005: view, draft and claim.
+- Optional `--engagement <id>` flags restrict the server to those engagements. Others behave as not found.
+- There is no administrative capability: no scope approval, review, evidence raw access, retention, export,
+  import or deletion. There is also no SQL, shell, file, HTTP or generic execution tool.
+- Every call opens its own short transaction-scoped connection. Writes are attributed to the actor and
+  audited, and denials are audited too.
+- Imported content is **untrusted data**. Responses that carry it include `"untrusted_content": true` and a
+  notice. Permissions are enforced in services, never by instructions to the model.
+
+## Common conventions
+- Every request names `engagement_id` explicitly (except `list_engagements`).
+- **Unknown arguments are rejected** (`validation_failed`) for every tool. The SDK would otherwise drop them silently.
+- Responses are `{"request_id": "req_…", "result": …}`. List results have `items`, `next_cursor` and `limit`.
+- Bounds: `limit` ≤ 100 (default 25), graph depth ≤ 2, query and text arguments ≤ 4,000 characters, and a
+  serialized response ≤ 64 KiB. Larger lists are truncated with `"truncated": true`.
+- Errors: the tool result has `isError: true` and its text is the JSON `{"code", "message", "request_id"}`. Codes:
+  `validation_failed`, `not_found`, `permission_denied`, `conflict`, `invalid_transition`, `workspace_error`,
+  `internal_error`. Messages never include secrets or raw imported content.
+- Draft tools accept an optional `client_key` (≤ 100 chars). Repeating a call with the same key returns the
+  original record instead of creating a duplicate.
+
+## Tools
+| Tool | Class | Arguments | Result |
+|---|---|---|---|
+| `list_engagements` | read | (none) | `[{id, name, status, objective, active_scope_version}]` |
+| `get_engagement_context` | read | `engagement_id` | Bounded brief: engagement, active scope summary, latest imports, coverage, unresolved review items, blocked and stale work, quarantine counts, open proposals, with source IDs |
+| `get_scope` | read | `engagement_id`, `version`=`active` (`active`, `draft`, number or id) | Scope version with rules |
+| `classify_scope` | read | `engagement_id`, `target`, `activity`?, `asset_id`=false | allow / deny / needs_review decision with rule IDs and reasons |
+| `search_records` | read | `engagement_id`, `query`, `limit` | FTS hits over redacted text |
+| `list_operations` | read | `engagement_id`, `host`?, `method`?, `cursor`?, `limit` | Operation inventory page |
+| `get_record` | read | `engagement_id`, `record_id` | Any record (asset, interface, operation, parameter, evidence, source, batch, obligation, finding) with provenance |
+| `get_relationships` | read | `engagement_id`, `record_id`, `depth`=1, `limit` | Bounded typed edges |
+| `get_coverage` | read | `engagement_id`, `pack`?, `context`? | Coverage with denominators and definitions |
+| `list_obligations` | read | `engagement_id`, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `cursor`?, `limit` | Obligation page |
+| `get_history` | read | `engagement_id`, `subject_id`?, `after_seq`=0, `limit` | Audit events (and obligation dimension history when `subject_id` is an obligation) |
+| `propose_observation` | draft | `engagement_id`, `subject_id`, `statement`, `confidence` (low, medium, high), `evidence_ids`=[], `client_key`? | Proposal record (`status: open`, `source: ai_suggestion`) |
+| `propose_obligation` | draft | `engagement_id`, `operation_id`, `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |
+| `add_review_note` | draft | `engagement_id`, `subject_id`, `note`, `client_key`? | Note record |
+| `submit_attempt_record` | draft | `engagement_id`, `obligation_id`, `outcome`, `summary`, `conditions`?, `limitations`?, `evidence_ids`=[], `client_key`? | Proposed attempt. It changes nothing until a human accepts it |
+
+## Resources
+- `rtic://engagements/{engagement_id}/brief`: the same brief as `get_engagement_context`, for clients that read
+  resources. Critical data is always available through tools as well.
+
+## Not in v1
+- Review-task leases (`claim_review_task`, `release_review_task`, `get_task_status`) arrive with Phase 5.
+- Streamable HTTP transport (it would be loopback-only and authenticated).
+- Prompt templates.
+
+## Client compatibility matrix
+| Client | Version | Transport | Discovery | Read | Draft | Error path | Persistence across restart | Status |
+|---|---|---|---|---|---|---|---|---|
+| MCP Python SDK `Client`, in-process | 2.3.0 | memory | 15 tools, annotations, schemas | pass | pass | pass (unknown args, bounds, not found, restriction) | n/a | **passed** (`tests/contract/test_mcp.py`) |
+| MCP Python SDK `Client` → `rtic mcp serve` subprocess | 2.3.0 | stdio | pass | pass | pass (idempotent `client_key`) | pass | pass: restart, second client process, two concurrent servers | **passed** (`test_stdio_roundtrip_restart_and_cross_process`) |
+| Claude Code | 2.1.332 (installed) | stdio | | | | | | **not tested**: needs the owner's approval to add the server to client config and spend model usage |
+| Codex CLI | 0.166.0 (installed) | stdio | | | | | | **not tested** (same reason) |
+| Gemini CLI | not installed | | | | | | | not tested |
+| MCP Inspector | not installed (would need a network download) | | | | | | | not tested |
+
+## Setup (unverified per client; see docs/integrations/mcp-clients.md)
+```json
+{"mcpServers": {"rtic": {"command": "rtic",
+  "args": ["mcp", "serve", "--actor", "agent:claude-code"]}}}
+```

@@ -15,19 +15,21 @@ _Last updated: 2026-11-29_
   `web-api@0.1.0`, experimental), assessment contexts, plan generation with explained applicability, five-dimension
   lifecycle with DB-enforced invariants, immutable attempts, agent proposals that need human acceptance, review,
   findings with evidence-gated confirmation, and coverage with explicit denominators.
-- **Test status:** `uv run pytest -q` → 261 passed. ruff clean. mypy strict clean.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), MCP server (4), export and restore (4b), and everything
-  later.
+- **Phase 4 (MCP and continuity):** gate verified with the official SDK client over real stdio subprocesses
+  (docs/phases/phase-4.md). There are 15 frozen tools (11 read, 4 draft), a brief resource, and proposals that need human
+  decisions (`rtic proposal …`). Claude Code 2.1.332 and Codex CLI 0.166.0 are installed but **not tested**, because
+  that needs owner approval to edit client config and use model quota.
+- **Test status:** `uv run pytest -q` → 272 passed. ruff clean. mypy strict clean.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b), export and restore (4b), history and diff and leases (5),
+  workbench (6), release engineering (7).
 
 ## Next task
-Phase 4, MCP and continuity. First freeze the tool contracts in `docs/MCP.md`. Then inspect the installed `mcp`
-2.3.0 SDK API (`mcp.server.MCPServer`, client side). Then build `rtic mcp serve --actor agent:<client>
-[--engagement <id>...]` over stdio with read tools (list_engagements, get_engagement_context, get_scope,
-classify_scope, search_records, get_record, get_relationships, get_coverage, list_obligations, get_history) and draft
-tools (propose_observation, propose_obligation, add_review_note, submit_attempt_record), plus bounded output,
-cursors, request IDs and safe errors. Gate: a real SDK client roundtrip in tests, restart persistence,
-cross-process state, and rejection of forbidden writes.
+Phase 4b, basic export and recovery (completes the headless MVP per spec §14): a versioned JSON engagement archive
+(manifest, schema version, hashes; redacted evidence only), `rtic export` (human only, audited), `rtic restore` into
+an isolated workspace with ID, count, link and hash verification, plus consistent SQLite backup (`rtic backup`, via the
+`sqlite3` backup API) with a tested restore.
 
 ## Known blockers and risks
+- Third-party MCP client verification needs the owner's go-ahead (see docs/integrations/mcp-clients.md).
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.
 - The network to PyPI is slow and unreliable. `uv sync` may need `UV_HTTP_TIMEOUT=600`.

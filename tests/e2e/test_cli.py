@@ -319,3 +319,18 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
         actor="agent:claude-code",
     )
     assert prop["status"] == "proposed"
+    # Human side of the proposal flow, via CLI.
+    pending = rtic(home, "obligation", "show", a, ob["id"])
+    proposed = [x for x in pending["attempt_records"] if x["status"] == "proposed"]
+    assert proposed and proposed[0]["source"] == "ai_suggestion"
+    accepted = rtic(
+        home,
+        "obligation",
+        "accept-proposal",
+        a,
+        prop["attempt_id"],
+        "--expected-version",
+        str(pending["row_version"]),
+    )
+    assert accepted["outcome"] == "inconclusive" and accepted["review"] == "unreviewed"
+    assert rtic(home, "proposal", "list", a) == []

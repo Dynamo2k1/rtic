@@ -1,6 +1,6 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). Phases 1–3 (foundation, evidence and web inventory, obligations) are implemented. The MCP server is next. See [Status](docs/STATUS.md).
+> Pre-alpha (`0.1.0.dev0`). Phases 1–4 (foundation, evidence and web inventory, obligations, MCP server) are implemented. See [Status](docs/STATUS.md) for what is verified.
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
@@ -31,8 +31,13 @@ scanners, provides no shell, and has no exploitation features.
   N/A, blocked, stale and inconclusive counted separately. An empty denominator shows "not available", and there is no
   overall "security score".
 
+- **MCP server for AI clients** (`rtic mcp serve --actor agent:<client>`, stdio). Clients read bounded, redacted
+  context and submit proposals. They cannot approve, review, confirm, import or export anything. Verified with the
+  official MCP Python SDK client. Claude Code and Codex CLI are not yet verified
+  ([client setup](docs/integrations/mcp-clients.md)).
+
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · MCP server for AI clients (Phase 4) · export and restore · history and diff · local workbench UI.
+OpenAPI and Burp XML imports · export and restore · history and diff · local workbench UI.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart

@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Statuses: `not started`, `in progress`, `implemented`, `verified` (the referenced tests ran and passed),
-`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 261 passed).
+`blocked`, `deferred`. Last verified: 2026-11-29 (`uv run pytest`: 272 passed).
 
 | ID | Requirement (spec §) | Location | Tests | Status |
 |---|---|---|---|---|
@@ -58,5 +58,17 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-OBL-09 | AI submissions remain proposals until a human accepts (§5.6, §10) | `submit_attempt_proposal`, `accept_attempt_proposal` | `test_agent_proposals_need_human_acceptance` | verified |
 | R-COV-01 | Execution completion and evidence-reviewed coverage with visible denominators; unknown, N/A, blocked, stale and inconclusive shown separately; zero denominator → not available; no overall score (§8) | `obligations.coverage` | `test_spec_coverage_example`, `test_zero_denominator_is_not_available` | verified |
 | R-FND-01 | Findings require supporting evidence and reviewer confirmation; drafts vs confirmed; contradicting evidence (§8, §12) | `create_finding`, `review_finding` | `test_finding_confirmation_requires_reviewed_evidence` | verified |
-| R-MCP-* | MCP server (Phase 4) | | | not started |
+| R-MCP-01 | Frozen typed contract; small domain tool set; contracts documented before implementation (§11) | `docs/MCP.md`, `interfaces/mcp/server.py` | `test_tool_discovery_matches_frozen_contract` | verified |
+| R-MCP-02 | stdio transport, protocol-clean stdout, logs to stderr (§11) | `server.serve` | stdio subprocess tests | verified |
+| R-MCP-03 | Actor from trusted launch config only; agents only; no self-approval (§11) | `RticMCP.__init__` | `test_human_actor_refused`, `test_stdio_refuses_human_actor` | verified |
+| R-MCP-04 | Reject unrecognized fields; strict validation; bounds; cursors; request IDs; safe structured errors (§11) | middleware, `_call`, `_bound` | `test_unknown_arguments_rejected`, `test_invalid_input_and_bounds`, read roundtrip | verified |
+| R-MCP-05 | No SQL, shell, file, HTTP or execution tools (§11) | tool list | discovery test | verified |
+| R-MCP-06 | Draft contributions attributable, idempotent, never auto-applied (§10, §11) | `proposals.py`, `submit_attempt_proposal` | `test_draft_tools_never_change_assessment_state` | verified |
+| R-MCP-07 | Untrusted content labeled; prompt-injection boundary tested (§11) | `untrusted_content` flag, notices | draft and read tests | verified |
+| R-MCP-08 | Engagement restriction and cross-engagement isolation via MCP (§9) | `allowed_engagements` | `test_not_found_and_engagement_restriction`, `test_draft_with_foreign_evidence_rejected` | verified |
+| R-MCP-09 | Restart persistence and independent processes share state (§11, §14 gate 4) | SQLite WAL | `test_stdio_roundtrip_restart_and_cross_process` | verified (SDK client) |
+| R-MCP-10 | Resource representation of the engagement summary (§11) | `rtic://engagements/{id}/brief` | `test_resource_brief` | verified |
+| R-MCP-11 | Actual third-party client verification (Claude Code, Codex CLI, Gemini CLI) (§11) | docs/integrations/mcp-clients.md | none | blocked (owner approval to modify client config and use model quota) |
+| R-MCP-12 | Review-task leases (claim, release, status) (§11) | | | not started (Phase 5) |
+| R-CTX-01 | Bounded engagement brief for resumption (§5 north star, §10) | `application/briefing.py` | read roundtrip test | verified |
 | R-EXP-* | Export and restore (Phase 4b/5) | | | not started |
