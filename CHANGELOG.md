@@ -5,6 +5,8 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- MCP client verification: Claude Code 2.1.332 and Codex CLI 0.166.0 pass discovery, read, idempotent draft,
+  error-path, lease, restart and cross-client checks against a synthetic workspace (docs/integrations/mcp-clients.md).
 - Phase 5 historical intelligence: observed-state versions of assets and operations (migration 0005),
   deterministic material-change rules (ADR-0010), staleness of dependent conclusions with change records and
   reasons (also on scope changes), human triage (`rtic change confirm|dismiss`), retests as new attempts,

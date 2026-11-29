@@ -17,17 +17,18 @@ _Last updated: 2026-11-29 (Phase 5)_
   findings with evidence-gated confirmation, and coverage with explicit denominators.
 - **Phase 4 (MCP and continuity):** gate verified with the official SDK client over real stdio subprocesses
   (docs/phases/phase-4.md). There are 15 frozen tools (11 read, 4 draft), a brief resource, and proposals that need human
-  decisions (`rtic proposal …`). Claude Code 2.1.332 and Codex CLI 0.166.0 are installed but **not tested**, because
-  that needs owner approval to edit client config and use model quota.
+  decisions (`rtic proposal …`). (Contract v1.1 in Phase 5 adds 6 tools; real-client results are below.)
 - **Phase 4b (export and recovery):** verified (docs/phases/phase-4b.md): `rtic export`, `restore`, `backup` and
   `restore-backup`, with full round-trip verification. **The headless MVP (phases 1–4 plus recovery) is complete.**
+- **MCP clients:** Claude Code 2.1.332 and Codex CLI 0.166.0 **verified** in non-interactive mode, with the owner's
+  approval, against a synthetic workspace (docs/integrations/mcp-clients.md).
 - **Phase 5 (historical intelligence):** gate verified (docs/phases/phase-5.md, ADR-0010). Observed-state versions,
   explainable import diff, material-change staleness only for dependent conclusions (and scope changes),
   human triage of false alarms, retest as a new attempt, review-task leases with one winner across processes,
   MCP contract v1.1 (21 tools), archive format v2.
 - **Test status:** `uv run pytest -q` → 301 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
 - **Not implemented yet:** OpenAPI and Burp XML adapters (2b); Markdown and CSV reports; Phase 6 workbench UI;
-  Phase 7 release engineering (CI, SBOM, dependency audit). Third-party MCP clients are not verified.
+  Phase 7 release engineering (CI, SBOM, dependency audit). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
 Smaller independent tasks first, because Phase 6 and the release both need them: Markdown and CSV report export
@@ -37,6 +38,5 @@ After that, Phase 6: a local, loopback-only workbench (engagement overview, scop
 evidence viewer, timeline and diff) over the same application services.
 
 ## Known blockers and risks
-- Third-party MCP client verification needs the owner's go-ahead (see docs/integrations/mcp-clients.md).
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.
 - The network to PyPI is slow and unreliable. `uv sync` may need `UV_HTTP_TIMEOUT=600`.

@@ -33,7 +33,7 @@ scanners, provides no shell, and has no exploitation features.
 
 - **MCP server for AI clients** (`rtic mcp serve --actor agent:<client>`, stdio). Clients read bounded, redacted
   context and submit proposals. They cannot approve, review, confirm, import or export anything. Verified with the
-  official MCP Python SDK client. Claude Code and Codex CLI are not yet verified
+  official MCP Python SDK client, Claude Code 2.1.332 and Codex CLI 0.166.0
   ([client setup](docs/integrations/mcp-clients.md)).
 
 - **What changed since last time:** each import records the observed state of every operation. `rtic import diff`

@@ -69,12 +69,12 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 |---|---|---|---|---|---|---|---|---|
 | MCP Python SDK `Client`, in-process | 2.3.0 | memory | 21 tools (v1.1), annotations, schemas | pass | pass | pass (unknown args, bounds, not found, restriction) | n/a | **passed** (`tests/contract/test_mcp.py`) |
 | MCP Python SDK `Client` → `rtic mcp serve` subprocess | 2.3.0 | stdio | pass | pass | pass (idempotent `client_key`) | pass | pass: restart, second client process, two concurrent servers | **passed** (`test_stdio_roundtrip_restart_and_cross_process`) |
-| Claude Code | 2.1.332 (installed) | stdio | | | | | | **not tested**: needs the owner's approval to add the server to client config and spend model usage |
-| Codex CLI | 0.166.0 (installed) | stdio | | | | | | **not tested** (same reason) |
+| Claude Code | 2.1.332 | stdio (`-p` mode, `--mcp-config`) | 21 tools | pass | pass (idempotent `client_key`) | pass (`not_found`, unknown argument `validation_failed`, lease `conflict`) | pass: new process sees earlier state; cross-client with Codex | **passed** (2026-11-29, docs/integrations/mcp-clients.md) |
+| Codex CLI | 0.166.0 | stdio (`codex exec`, `-c mcp_servers…`) | 21 tools | pass | pass (idempotent `client_key`) | pass (`not_found`, unknown argument `validation_failed`) | pass: new process sees earlier state; cross-client with Claude Code | **passed** (2026-11-29) |
 | Gemini CLI | not installed | | | | | | | not tested |
 | MCP Inspector | not installed (would need a network download) | | | | | | | not tested |
 
-## Setup (unverified per client; see docs/integrations/mcp-clients.md)
+## Setup (tested snippets in docs/integrations/mcp-clients.md)
 ```json
 {"mcpServers": {"rtic": {"command": "rtic",
   "args": ["mcp", "serve", "--actor", "agent:claude-code"]}}}

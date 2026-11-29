@@ -68,7 +68,7 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-MCP-08 | Engagement restriction and cross-engagement isolation via MCP (§9) | `allowed_engagements` | `test_not_found_and_engagement_restriction`, `test_draft_with_foreign_evidence_rejected` | verified |
 | R-MCP-09 | Restart persistence and independent processes share state (§11, §14 gate 4) | SQLite WAL | `test_stdio_roundtrip_restart_and_cross_process` | verified (SDK client) |
 | R-MCP-10 | Resource representation of the engagement summary (§11) | `rtic://engagements/{id}/brief` | `test_resource_brief` | verified |
-| R-MCP-11 | Actual third-party client verification (Claude Code, Codex CLI, Gemini CLI) (§11) | docs/integrations/mcp-clients.md | none | blocked (owner approval to modify client config and use model quota) |
+| R-MCP-11 | Actual third-party client verification (Claude Code, Codex CLI, Gemini CLI) (§11) | docs/integrations/mcp-clients.md | manual runs, 2026-11-29, results cross-checked in the DB | verified for Claude Code 2.1.332 and Codex CLI 0.166.0 (non-interactive mode); Gemini CLI and MCP Inspector not tested (not installed) |
 | R-MCP-12 | Review-task leases (claim, release, status) (§11) | `application/tasks.py`, MCP v1.1 | `test_review_task_leases_and_import_diff_over_mcp`, `test_claim_release_and_holder_rules` | verified |
 | R-HIST-01 | Asset and operation versions with observed state per import; history preserved (§7) | `history.record_versions`, `subject_version` | `test_first_import_creates_baseline_versions_without_changes` | verified |
 | R-HIST-02 | Explainable diff from the previous snapshot (§5 step 8) | `history.import_diff`, `rtic import diff`, `get_import_diff` | `test_import_diff_is_explainable` | verified |
