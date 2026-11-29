@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import contextlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from hypothesis import given
@@ -153,3 +154,34 @@ def test_fuzzed_messages_never_crash(request: bytes, response: bytes) -> None:
     for o in parse(doc(item(request, response))):
         if isinstance(o, HttpObservation):
             assert o.url == "https://app.example.test/x"
+
+
+GENUINE = Path(__file__).resolve().parents[2] / "fixtures" / "genuine" / "burp-community-2026.3.3"
+
+
+@pytest.mark.parametrize("name", ["save-items-base64.xml", "save-items-plain.xml"])
+def test_genuine_burp_community_exports(name: str) -> None:
+    """Exports written by Burp Suite Community 2026.3.3 itself (fixtures/genuine/README.md)."""
+    out = parse((GENUINE / name).read_bytes())
+    assert all(isinstance(o, HttpObservation) for o in out) and len(out) == 9
+    by_path = {urlsplit(o.url).path: o for o in out if isinstance(o, HttpObservation)}
+    assert set(by_path) == {
+        "/api/items",
+        "/api/login",
+        "/account/settings",
+        "/graphql",
+        "/api/feedback",
+        "/old",
+        "/upload",
+        "/missing",
+    }
+    assert by_path["/graphql"].graphql[0].operation_name == "GetUser"
+    assert by_path["/old"].response_status == 302 and by_path["/old"].redirect_url
+    assert by_path["/missing"].response_status == 404
+    login = by_path["/api/login"]
+    assert login.request_media_type == "application/json" and "password" in (
+        login.request_body or ""
+    )
+    assert ("Set-Cookie", "sid=RTICFAKE-sid-1; HttpOnly") in login.response_headers
+    first = next(o for o in out if isinstance(o, HttpObservation))
+    assert first.observed_at and first.observed_at.endswith("Z")  # UTC times are converted to ISO

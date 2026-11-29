@@ -60,5 +60,5 @@ item, plus a pass over every dangerous sink in `src/`, each with evidence that c
   PyJWT transitively, even though RTIC uses stdio only. Install `rtic` without `[mcp]` if MCP is not needed.
 - **Workbench sessions** do not expire while the server runs. Stopping `rtic ui` ends them all. There is no
   rate limiting, and it is not a multi-user server (Phase 9).
-- **Burp XML** has been tested with synthetic exports only.
+- **Burp XML** is verified with Burp Suite Community 2026.3.3 exports only; other versions are untested.
 - **The parsers** depend on expat and libyaml. Bugs in those are out of RTIC's control; caps limit the impact.

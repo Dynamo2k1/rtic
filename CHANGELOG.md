@@ -31,6 +31,8 @@ once 0.1.0 is released.
 - Migration 0006 with table rebuilds checked by `PRAGMA foreign_key_check` (`-- rtic:foreign-keys-off`).
 - Fixtures: `api-a.openapi.yaml`, `api-a-common.yaml`, `api-b.swagger.json`, `api-c.openapi.yaml`,
   `web-a.burp.xml`, and OpenAPI Initiative example documents (CC BY 4.0) in `fixtures/third-party/`.
+- Genuine Burp Suite Community 2026.3.3 *Save items* exports (base64 and plain) of synthetic traffic in
+  `fixtures/genuine/`. The Burp adapter is now verified against them.
 ### Fixed
 - `src/rtic/evidence` (redaction engine) was hidden from git by an unanchored `.gitignore` pattern, so
   wheels built from the repository could not run. It is now committed, with a regression test.

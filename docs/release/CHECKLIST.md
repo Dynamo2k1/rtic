@@ -32,5 +32,5 @@ need a human decision and are never done by an agent.
 - [ ] Version: change `0.1.0.dev0` to `0.1.0` in `pyproject.toml` and `src/rtic/__init__.py`, and date the
       CHANGELOG section.
 - [ ] Tag `v0.1.0` and publish. Pushing, PyPI upload and any announcement need explicit owner approval.
-- [ ] Optional: verify the Burp adapter with a real *Save items* export of synthetic traffic.
+- [x] Burp adapter verified with genuine Burp Suite Community 2026.3.3 *Save items* exports of synthetic traffic.
 - [ ] Optional: an independent security review before wider use.

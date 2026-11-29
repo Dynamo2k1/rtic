@@ -20,8 +20,8 @@ scanners, provides no shell, and has no exploitation features.
 - An append-only audit trail that includes denied attempts, for example an AI agent trying to approve scope.
 - **Imports** of HAR files, OpenAPI 3.x and Swagger 2.0 definitions (JSON or YAML, local `$ref` only), Burp Suite
   *Save items* XML, and JSON/CSV endpoint inventories, with a `--dry-run` preview that runs the full pipeline.
-  Operations declared in a definition are counted apart from observed traffic. The Burp adapter has been tested
-  only with a synthetic export so far ([details](docs/integrations/burp.md)). Secrets
+  Operations declared in a definition are counted apart from observed traffic. The Burp adapter is verified
+  against genuine Burp Suite Community 2026.3.3 exports ([details](docs/integrations/burp.md)). Secrets
   are redacted **before** storage. Every entry is classified against the approved scope, and out-of-scope entries are
   quarantined, never inventoried. Re-imports are idempotent.
 - **Web inventory** (host → origin → operation → parameter names, GraphQL operations kept distinct) with provenance

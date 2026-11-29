@@ -22,7 +22,9 @@ fixtures and documented compatibility. This file records what that meant here an
 | OpenAPI | 5 OpenAPI Initiative example documents (CC BY 4.0, commit 43d21428): petstore 3.0, petstore-expanded 3.0, api-with-examples 3.0, petstore-with-external-docs 2.0, webhook-example 3.1. The tests assert every operation and parameter | `api-a.openapi.yaml` (3.0.3), `api-c.openapi.yaml` (3.1.0), `api-b.swagger.json` (2.0), `api-a-common.yaml` (external ref target) | All four synthetic files pass `openapi-spec-validator` 0.9.0, run in a scratch venv; it is not a dependency |
 | Burp | **none available.** Burp was not installed, PortSwigger publishes no schema, and the owner's Burp data was deliberately not read | `web-a.burp.xml`, generated from the same synthetic traffic as `web-a.har` | Element names and the base64 option were cross-checked against xnLinkFinder (MIT), an independent consumer of Burp exports. The Burp and HAR imports of the same traffic give identical operations, parameters and scope decisions |
 
-**Burp is therefore "implemented, fixture-tested", not "verified".** Next step: one *Save items* export of
+**Update (Phase 7):** Burp was later **verified** with genuine Burp Suite Community 2026.3.3 exports
+(fixtures/genuine/). The inline DTD and the `<time>` format assumed by the synthetic fixture were correct.
+**At the time of Phase 2b, Burp was "implemented, fixture-tested", not "verified".** Next step: one *Save items* export of
 synthetic local traffic from a real Burp version, run through `--dry-run`, with the version and result recorded in
 docs/integrations/burp.md.
 
@@ -62,5 +64,5 @@ loader, which was the first implementation) and 13.6 s to import. A 9.3 MB Burp 
 - No matching of path templates with concrete paths.
 - No override for absolute servers.
 - Reports and the brief do not yet distinguish declared-only operations.
-- Burp's `<time>` is converted only when it is in UTC.
+- Burp's `<time>` is converted only when it is in UTC or GMT (the export uses the local time zone).
 - Burp project files and scanner issue XML are not supported.

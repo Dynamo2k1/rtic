@@ -31,8 +31,9 @@ _Last updated: 2026-11-29 (Phase 7)_
   - **OpenAPI** (3.0/3.1, Swagger 2.0; JSON or YAML; local `$ref` only): **verified** against five OpenAPI
     Initiative example documents and synthetic fixtures that pass `openapi-spec-validator`. Declared operations
     are kept apart from observed traffic (`declared_count`, `api_definition` evidence).
-  - **Burp XML** (*Save items*, defusedxml): **implemented and fixture-tested, not verified**. No real Burp
-    export has been tested, so the format is cross-checked only against an independent open-source parser.
+  - **Burp XML** (*Save items*, defusedxml): **verified** with genuine exports from Burp Suite Community
+    2026.3.3 (base64 and plain), produced with the owner's approval in an isolated sandbox from synthetic
+    traffic. The inline DTD and the `<time>` format are confirmed.
   - Migration 0006 (checked table rebuilds), redaction policy `redaction/2` (URL-valued headers) and MCP
     contract v1.2 (additive).
 - **Phase 6 (local workbench):** gate verified (docs/phases/phase-6.md, ADR-0012). `rtic ui` is loopback-only
@@ -68,7 +69,6 @@ v0.1 is feature-complete. Remaining owner decisions are in docs/release/CHECKLIS
 version 0.1.0, tag, push and publish, and whether CI should run on GitHub. After that come the post-v0.1
 candidates:
 - show declared-only operations in reports and the brief;
-- verify Burp XML against a real export;
 - a research notebook data model;
 - Phase 8 domain packs.
 

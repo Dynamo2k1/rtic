@@ -11,8 +11,7 @@ request (ADR-0008).
 |---|---|
 | Adapter | `burp` v1 (`src/rtic/ingestion/burp.py`), optional dependency `rtic[burp]` (defusedxml) |
 | Supported input | `<items>` root with `<item>` children holding `url`, `method`, `request` and `response` (base64 or plain), plus optional `time`, `host`, `port`, `protocol`, `path`, `status` and `mimetype` |
-| Verified with | synthetic fixture `fixtures/synthetic/web-a.burp.xml`, generated from the same traffic as `web-a.har`. The Burp and HAR imports produce identical operations, parameters and scope decisions (`test_burp_import_matches_the_har_it_was_made_from`) |
-| **Not yet verified** | a file exported by a real Burp Suite installation. See "Format sources" below |
+| Verified with | **genuine exports from Burp Suite Community Edition 2026.3.3** (`fixtures/genuine/burp-community-2026.3.3/`, base64 and plain, 9 items of synthetic traffic). All 9 are accepted, parameters, GraphQL, redirect and status are extracted, and the leak scan is clean (`test_genuine_burp_community_exports`, `test_genuine_burp_export_imports_without_leaks`). There is also the synthetic fixture `fixtures/synthetic/web-a.burp.xml`, whose Burp and HAR imports match exactly. Burp Suite Professional and other versions are not tested; the export feature and format are expected to be the same, but that is unverified |
 | Provenance kept | item index, `time` (converted to ISO 8601 when it is in UTC), SHA-256 over the item fields and the request and response bytes, file SHA-256 and name |
 | Limits | 64 MiB per file, 200,000 items, 1,000 headers per message; request bodies above 1,000,000 characters are not parsed |
 | Network | none. External DTDs are not loaded, and links and redirects are never followed |
@@ -39,19 +38,23 @@ headers. **Response bodies are never stored:** only their size and SHA-256 are k
 - A request body that is not UTF-8 (an upload, for example) is hashed but not parsed, and a warning is
   recorded.
 
-## Format sources (why this is labeled "not yet verified")
-PortSwigger's documentation describes *Save items* but publishes no schema (docs/RESEARCH.md). The element
-names and the base64 option were cross-checked against an independent open-source consumer of these files,
-xnLinkFinder (MIT). It reads `url`, `request` and `response` with `base64` decoding and recommends the
-*Base64-encode* option. Its tag list also names `time`, `host`, `port`, `protocol`, `method`, `path`,
-`extension`, `status`, `responselength`, `mimetype` and `comment`.
+## Format, as confirmed by a genuine export (2026-11-29)
+PortSwigger's documentation describes *Save items* but publishes no schema (docs/RESEARCH.md). The structure
+was first cross-checked against xnLinkFinder (MIT), then confirmed with Burp Suite Community 2026.3.3 itself:
+- **Header:** `<?xml version="1.0"?>`, an **inline DTD** (`<!DOCTYPE items [...]>`, no entities), and
+  `<items burpVersion="2026.3.3" exportTime="…">`.
+- **Item children, in order:** `time, url, host (ip attribute), port, protocol, method, path, extension, request
+  (base64 attribute), status, responselength, mimetype, response (base64 attribute), comment`. `url`, `method`,
+  `path`, `request` and `response` are CDATA.
+- **`<time>`:** for example `Sun Nov 29 07:16:19 UTC 2026`, in the **exporting machine's local time zone**. UTC
+  and GMT are converted to ISO 8601; other zones (such as `PKT`) are kept as written, never guessed.
+- **Base64 option:** the *Save items* file dialog has a "Base64-encode requests and responses" checkbox, checked
+  by default. Without it, requests and responses are raw text in CDATA, and Burp alters binary bodies.
+- **`<mimetype>`:** Burp's own classification (`JSON`, `text`, or empty), not a Content-Type. It is ignored.
 
-The inline DTD in the synthetic fixture and the exact `<time>` format are assumptions. The parser therefore
-tolerates both: it ignores DTD content and keeps any time text it cannot parse as written, without guessing.
-
-To verify against a real Burp version, export a few items of **synthetic** traffic, for example from a local
-test application, and run `rtic import file … --format burp --dry-run`. Then record the Burp version and the
-result here. Never commit the export.
+To check another Burp version, export a few items of **synthetic** traffic, for example from a local test
+application, and run `rtic import file … --format burp --dry-run`. Then record the version here. Never commit
+an export of real traffic.
 
 ## Not supported
 Burp project files (`.burp`), scanner issue exports (`<issues>` XML), Burp's REST API, and live history

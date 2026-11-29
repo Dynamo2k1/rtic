@@ -221,3 +221,30 @@ def test_hostile_files_are_rejected_atomically(tmp_path: Path) -> None:
     with pytest.raises(ValidationFailed, match="expands beyond"):
         imp.import_file(c, eng.id, bomb, adapter="openapi")
     assert c.conn.execute("SELECT count(*) FROM import_batch").fetchone()[0] == before
+
+
+def test_genuine_burp_export_imports_without_leaks() -> None:
+    from rtic.application import scope as scope_svc
+
+    c = helpers.ctx(helpers.workspace("genuine"))
+    eng = helpers.engagement(c)
+    scope_svc.create_draft(
+        c, eng.id, scope_svc.DraftFields(source_ref="fixtures/genuine/README.md")
+    )
+    scope_svc.add_rule(
+        c, eng.id, scope_svc.AddRule.model_validate({"effect": "include", "value": "127.0.0.1"})
+    )
+    d = scope_svc.get_version(c, eng.id, "draft")
+    scope_svc.approve(c, eng.id, d.id, d.row_version)
+    genuine = FIXTURES.parent / "genuine" / "burp-community-2026.3.3" / "save-items-base64.xml"
+    s = imp.import_file(c, eng.id, genuine, adapter="burp")
+    assert (s["entries"], s["accepted"], s["rejected"]) == (9, 9, 0)
+    params = {
+        (r[0], r[1])
+        for r in c.conn.execute(
+            "SELECT p.location, p.name FROM parameter p JOIN operation o ON o.id = p.operation_id"
+            " WHERE o.path = '/api/items'"
+        )
+    }
+    assert {("query", "api_key"), ("header", "authorization"), ("cookie", "session")} <= params
+    assert leak_scan(c.conn) == []  # planted RTICFAKE secrets, including the Location token

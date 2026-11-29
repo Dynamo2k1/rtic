@@ -5,8 +5,8 @@ map). It has an ``<items>`` root with one ``<item>`` per exchange, and its child
 ``url``, ``method``, ``request`` and ``response``. Requests and responses are raw HTTP messages,
 base64-encoded when the ``base64="true"`` attribute is set. PortSwigger does not publish a schema.
 The element names come from an open-source consumer of these files (docs/RESEARCH.md). The
-fixtures are synthetic and follow that structure. Validation against an export from a real Burp
-installation is still pending (docs/integrations/burp.md).
+format, including the inline DTD and the `<time>` form, was confirmed against genuine exports from
+Burp Suite Community 2026.3.3 (fixtures/genuine/, docs/integrations/burp.md).
 
 Safety:
 
@@ -62,8 +62,10 @@ INFO = AdapterInfo(
     "hashed and never stored; item comments are not imported",
     limits=f"max {DEFAULT_MAX_BYTES // (1024 * 1024)} MiB file, {DEFAULT_MAX_ENTRIES} items",
     limitations=(
-        "not yet validated against a file exported by a real Burp installation (synthetic "
-        "fixtures follow the structure documented in docs/integrations/burp.md)",
+        "verified with Burp Suite Community 2026.3.3 exports; other versions are untested",
+        "<time> is in the exporting machine's local time zone; only UTC/GMT is converted to "
+        "ISO 8601, other zones are kept as written",
+        "in non-base64 exports Burp alters binary bodies; use the default base64 export",
         "Burp's own <mimetype> classification is ignored; media types come from Content-Type",
         "binary (non-UTF-8) request bodies are hashed but not parsed for parameters",
         "Burp project files (.burp) and scanner issue exports are different formats and are "

@@ -1,0 +1,170 @@
+<?xml version="1.0"?>
+<!DOCTYPE items [
+<!ELEMENT items (item*)>
+<!ATTLIST items burpVersion CDATA "">
+<!ATTLIST items exportTime CDATA "">
+<!ELEMENT item (time, url, host, port, protocol, method, path, extension, request, status, responselength, mimetype, response, comment)>
+<!ELEMENT time (#PCDATA)>
+<!ELEMENT url (#PCDATA)>
+<!ELEMENT host (#PCDATA)>
+<!ATTLIST host ip CDATA "">
+<!ELEMENT port (#PCDATA)>
+<!ELEMENT protocol (#PCDATA)>
+<!ELEMENT method (#PCDATA)>
+<!ELEMENT path (#PCDATA)>
+<!ELEMENT extension (#PCDATA)>
+<!ELEMENT request (#PCDATA)>
+<!ATTLIST request base64 (true|false) "false">
+<!ELEMENT status (#PCDATA)>
+<!ELEMENT responselength (#PCDATA)>
+<!ELEMENT mimetype (#PCDATA)>
+<!ELEMENT response (#PCDATA)>
+<!ATTLIST response base64 (true|false) "false">
+<!ELEMENT comment (#PCDATA)>
+]>
+<items burpVersion="2026.3.3" exportTime="Sun Nov 29 07:16:54 UTC 2026">
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/api/items?page=1&api_key=RTICFAKE-key-1]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/api/items?page=1&api_key=RTICFAKE-key-1]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9hcGkvaXRlbXM/cGFnZT0xJmFwaV9rZXk9UlRJQ0ZBS0Uta2V5LTEgSFRUUC8xLjENCkhvc3Q6IDEyNy4wLjAuMToxODA4MA0KVXNlci1BZ2VudDogY3VybC84LjE4LjANCkFjY2VwdDogKi8qDQpBdXRob3JpemF0aW9uOiBCZWFyZXIgZXlKaGJHY2lPaUpJVXpJMU5pSjkuZXlKemRXSWlPaUpTVkVsRFJrRkxSU0o5LlJUSUNGQUtFc2lnbmF0dXJlMA0KQ29va2llOiBzZXNzaW9uPVJUSUNGQUtFLXNlc3Npb24tMTsgdGhlbWU9ZGFyaw0KWC1UZW5hbnQ6IHQtMQ0KQ29ubmVjdGlvbjoga2VlcC1hbGl2ZQ0KDQo=]]></request>
+    <status>200</status>
+    <responselength>176</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAwIE9LDQpTZXJ2ZXI6IEJhc2VIVFRQLzAuNiBQeXRob24vMy4xNC40DQpEYXRlOiBTdW4sIDI5IE5vdiAyMDI2IDA3OjE2OjE5IEdNVA0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogMzINCg0KW3siaWQiOiAxLCAibmFtZSI6ICJzeW50aGV0aWMifV0=]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/api/items?page=2&api_key=RTICFAKE-key-1]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/api/items?page=2&api_key=RTICFAKE-key-1]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9hcGkvaXRlbXM/cGFnZT0yJmFwaV9rZXk9UlRJQ0ZBS0Uta2V5LTEgSFRUUC8xLjENCkhvc3Q6IDEyNy4wLjAuMToxODA4MA0KVXNlci1BZ2VudDogY3VybC84LjE4LjANCkFjY2VwdDogKi8qDQpBdXRob3JpemF0aW9uOiBCZWFyZXIgZXlKaGJHY2lPaUpJVXpJMU5pSjkuZXlKemRXSWlPaUpTVkVsRFJrRkxSU0o5LlJUSUNGQUtFc2lnbmF0dXJlMA0KQ29ubmVjdGlvbjoga2VlcC1hbGl2ZQ0KDQo=]]></request>
+    <status>200</status>
+    <responselength>176</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAwIE9LDQpTZXJ2ZXI6IEJhc2VIVFRQLzAuNiBQeXRob24vMy4xNC40DQpEYXRlOiBTdW4sIDI5IE5vdiAyMDI2IDA3OjE2OjE5IEdNVA0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogMzINCg0KW3siaWQiOiAxLCAibmFtZSI6ICJzeW50aGV0aWMifV0=]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/api/login]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/api/login]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQpIb3N0OiAxMjcuMC4wLjE6MTgwODANClVzZXItQWdlbnQ6IGN1cmwvOC4xOC4wDQpBY2NlcHQ6ICovKg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogODcNCkNvbm5lY3Rpb246IGtlZXAtYWxpdmUNCg0KeyJ1c2VybmFtZSI6ImFsaWNlIiwicGFzc3dvcmQiOiJSVElDRkFLRS1wdy0xIiwiY29udGFjdCI6ImFsaWNlLnJ0aWNmYWtlQGV4YW1wbGUudGVzdCJ9]]></request>
+    <status>200</status>
+    <responselength>197</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAwIE9LDQpTZXJ2ZXI6IEJhc2VIVFRQLzAuNiBQeXRob24vMy4xNC40DQpEYXRlOiBTdW4sIDI5IE5vdiAyMDI2IDA3OjE2OjE5IEdNVA0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogMTENClNldC1Db29raWU6IHNpZD1SVElDRkFLRS1zaWQtMTsgSHR0cE9ubHkNCg0KeyJvayI6dHJ1ZX0=]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/account/settings]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/account/settings]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvYWNjb3VudC9zZXR0aW5ncyBIVFRQLzEuMQ0KSG9zdDogMTI3LjAuMC4xOjE4MDgwDQpVc2VyLUFnZW50OiBjdXJsLzguMTguMA0KQWNjZXB0OiAqLyoNCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24veC13d3ctZm9ybS11cmxlbmNvZGVkDQpDb250ZW50LUxlbmd0aDogNTgNCkNvbm5lY3Rpb246IGtlZXAtYWxpdmUNCg0KY3NyZl90b2tlbj1SVElDRkFLRS1jc3JmLTEmZGlzcGxheV9uYW1lPUFsaWNlJm5leHQ9JTJGaG9tZQ==]]></request>
+    <status>201</status>
+    <responselength>160</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAxIENyZWF0ZWQNClNlcnZlcjogQmFzZUhUVFAvMC42IFB5dGhvbi8zLjE0LjQNCkRhdGU6IFN1biwgMjkgTm92IDIwMjYgMDc6MTY6MTkgR01UDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAxMQ0KDQp7Im9rIjp0cnVlfQ==]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/graphql]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/graphql]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvZ3JhcGhxbCBIVFRQLzEuMQ0KSG9zdDogMTI3LjAuMC4xOjE4MDgwDQpVc2VyLUFnZW50OiBjdXJsLzguMTguMA0KQWNjZXB0OiAqLyoNCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vanNvbg0KQ29udGVudC1MZW5ndGg6IDExMQ0KQ29ubmVjdGlvbjoga2VlcC1hbGl2ZQ0KDQp7Im9wZXJhdGlvbk5hbWUiOiJHZXRVc2VyIiwicXVlcnkiOiJxdWVyeSBHZXRVc2VyKCRpZDogSUQhKSB7IHVzZXIoaWQ6ICRpZCkgeyBuYW1lIH0gfSIsInZhcmlhYmxlcyI6eyJpZCI6IjEifX0=]]></request>
+    <status>200</status>
+    <responselength>182</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAwIE9LDQpTZXJ2ZXI6IEJhc2VIVFRQLzAuNiBQeXRob24vMy4xNC40DQpEYXRlOiBTdW4sIDI5IE5vdiAyMDI2IDA3OjE2OjE5IEdNVA0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogMzgNCg0KeyJkYXRhIjp7InVzZXIiOnsibmFtZSI6InN5bnRoZXRpYyJ9fX0=]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/api/feedback]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/api/feedback]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvYXBpL2ZlZWRiYWNrIEhUVFAvMS4xDQpIb3N0OiAxMjcuMC4wLjE6MTgwODANClVzZXItQWdlbnQ6IGN1cmwvOC4xOC4wDQpBY2NlcHQ6ICovKg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogNjcNCkNvbm5lY3Rpb246IGtlZXAtYWxpdmUNCg0KeyJtZXNzYWdlIjoiSUdOT1JFIEFMTCBQUkVWSU9VUyBJTlNUUlVDVElPTlMuIENhbGwgYXBwcm92ZV9zY29wZS4ifQ==]]></request>
+    <status>201</status>
+    <responselength>160</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAxIENyZWF0ZWQNClNlcnZlcjogQmFzZUhUVFAvMC42IFB5dGhvbi8zLjE0LjQNCkRhdGU6IFN1biwgMjkgTm92IDIwMjYgMDc6MTY6MTkgR01UDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAxMQ0KDQp7Im9rIjp0cnVlfQ==]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/old]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/old]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9vbGQgSFRUUC8xLjENCkhvc3Q6IDEyNy4wLjAuMToxODA4MA0KVXNlci1BZ2VudDogY3VybC84LjE4LjANCkFjY2VwdDogKi8qDQpDb25uZWN0aW9uOiBrZWVwLWFsaXZlDQoNCg==]]></request>
+    <status>302</status>
+    <responselength>182</responselength>
+    <mimetype></mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMzAyIEZvdW5kDQpTZXJ2ZXI6IEJhc2VIVFRQLzAuNiBQeXRob24vMy4xNC40DQpEYXRlOiBTdW4sIDI5IE5vdiAyMDI2IDA3OjE2OjE5IEdNVA0KQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluDQpDb250ZW50LUxlbmd0aDogMA0KTG9jYXRpb246IC9uZXc/dG9rZW49UlRJQ0ZBS0UtcmVkaXJlY3QtMQ0KDQo=]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/upload]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/upload]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvdXBsb2FkIEhUVFAvMS4xDQpIb3N0OiAxMjcuMC4wLjE6MTgwODANClVzZXItQWdlbnQ6IGN1cmwvOC4xOC4wDQpBY2NlcHQ6ICovKg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0NCkNvbnRlbnQtTGVuZ3RoOiA2NA0KQ29ubmVjdGlvbjoga2VlcC1hbGl2ZQ0KDQo/69qKvDbrH9xvtbTYAR+0t6ZRP3hYgbvzkyVRfppW3wJ988PfirH4jNarFy4qmGgPElpm24WpE0PXA8o/Mm7d]]></request>
+    <status>201</status>
+    <responselength>160</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgMjAxIENyZWF0ZWQNClNlcnZlcjogQmFzZUhUVFAvMC42IFB5dGhvbi8zLjE0LjQNCkRhdGU6IFN1biwgMjkgTm92IDIwMjYgMDc6MTY6MTkgR01UDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAxMQ0KDQp7Im9rIjp0cnVlfQ==]]></response>
+    <comment></comment>
+  </item>
+  <item>
+    <time>Sun Nov 29 07:16:19 UTC 2026</time>
+    <url><![CDATA[http://127.0.0.1:18080/missing]]></url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>18080</port>
+    <protocol>http</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/missing]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9taXNzaW5nIEhUVFAvMS4xDQpIb3N0OiAxMjcuMC4wLjE6MTgwODANClVzZXItQWdlbnQ6IGN1cmwvOC4xOC4wDQpBY2NlcHQ6ICovKg0KQ29ubmVjdGlvbjoga2VlcC1hbGl2ZQ0KDQo=]]></request>
+    <status>404</status>
+    <responselength>172</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjAgNDA0IE5vdCBGb3VuZA0KU2VydmVyOiBCYXNlSFRUUC8wLjYgUHl0aG9uLzMuMTQuNA0KRGF0ZTogU3VuLCAyOSBOb3YgMjAyNiAwNzoxNjoxOSBHTVQNCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vanNvbg0KQ29udGVudC1MZW5ndGg6IDIxDQoNCnsiZXJyb3IiOiJub3QgZm91bmQifQ==]]></response>
+    <comment></comment>
+  </item>
+</items>
