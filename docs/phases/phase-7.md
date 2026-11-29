@@ -47,8 +47,8 @@ security review and a completed release checklist (docs/release/CHECKLIST.md).
 | `scripts/ci.sh` on the Phase 7 commit | see STATUS.md "Test status" |
 
 ## Not done, and why
-- **The CI workflow has never run on GitHub.** Nothing has been pushed (owner rule). Its steps run locally
-  through `scripts/ci.sh`.
+- **CI on GitHub:** run after the owner approved a private repository (Dynamo2k1/rtic). The first run
+  caught a nondeterministic test that local runs had hit only rarely; it is fixed.
 - **Owner decisions are open:** security contact, project URLs, the version bump to 0.1.0, tagging and
   publishing (CHECKLIST.md).
 - **Platforms:** macOS and Windows are untested. Chrome is the only browser tested.

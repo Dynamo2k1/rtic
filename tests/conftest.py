@@ -5,7 +5,8 @@
    `network_allowed` (the loopback workbench) may reach 127.0.0.1 and ::1, and nothing else.
 2. RTIC_HOME points at a per-test temporary directory, so tests never touch user data.
 3. Hypothesis runs without per-example deadlines: wall-clock limits on a loaded machine are not a
-   correctness signal, and they caused one unreproduced suite failure during Phase 5b.
+   correctness signal. (The rare Phase 5b/2b failure turned out to be a test-selection bug in
+   test_obligations.py, not Hypothesis; see docs/STATUS.md.)
 """
 
 from __future__ import annotations

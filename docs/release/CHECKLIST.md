@@ -6,7 +6,7 @@ need a human decision and are never done by an agent.
 ## Automated (verified 2026-11-29 on the Phase 7 commit; see docs/phases/phase-7.md)
 - [x] `uv lock --check`: the lockfile matches pyproject.
 - [x] Lint, format, strict types: `ruff check`, `ruff format --check`, `mypy` (strict).
-- [x] Tests on Python 3.12, 3.13 and 3.14: `pytest` (391 each).
+- [x] Tests on Python 3.12, 3.13 and 3.14: `pytest` (392 each).
 - [x] Smoke: CLI end-to-end, plus workbench login and the DNS-rebinding refusal.
 - [x] Workbench in Chrome: 18 end-to-end tests, axe 0 violations (dark and light), screenshots at three sizes.
 - [x] Build wheel and sdist from a fresh clone (`uv build`). The wheel contains the code, static assets,
@@ -23,12 +23,12 @@ need a human decision and are never done by an agent.
 - [x] Docs agree: README, STATUS, ROADMAP, REQUIREMENTS, CHANGELOG, phase evidence.
 
 ## Not run here (needs the owner's infrastructure)
-- [ ] GitHub Actions run of `.github/workflows/ci.yml`. The workflow is written and its steps run locally
-      through `scripts/ci.sh`, but it has never run on GitHub, because the repository has not been pushed.
+- [x] GitHub Actions run of `.github/workflows/ci.yml` on the private repository Dynamo2k1/rtic, pushed with the
+      owner's approval. The first run found a nondeterministic test (fixed); see STATUS.md.
 
 ## Owner decisions (open)
 - [ ] Security contact in SECURITY.md (an e-mail address or a private advisory channel).
-- [ ] Repository URL and project URLs in `pyproject.toml` (`[project.urls]`).
+- [x] Repository URL and project URLs in `pyproject.toml` (`[project.urls]`): github.com/Dynamo2k1/rtic (private).
 - [ ] Version: change `0.1.0.dev0` to `0.1.0` in `pyproject.toml` and `src/rtic/__init__.py`, and date the
       CHANGELOG section.
 - [ ] Tag `v0.1.0` and publish. Pushing, PyPI upload and any announcement need explicit owner approval.

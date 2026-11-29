@@ -94,7 +94,7 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-UI-06 | Screenshots at 1440×900, 1280×720 and narrow; empty, loading, error, disconnected and restricted states (§12) | | browser suite (`tests/browser/artifacts/shots`) | verified |
 | R-REL-01 | Clean install from the packaged artifact (§14 Phase 7) | `scripts/install_check.sh` | INSTALL CHECK OK on 3.12, 3.13 and 3.14 from a fresh-clone wheel | verified |
 | R-REL-02 | Lockfiles, dependency and vulnerability checks, SBOM, licence review (§15, §16) | `uv.lock`, `scripts/release_audit.sh`, docs/release/THIRD_PARTY.md | 0 known vulnerabilities; CycloneDX 1.6 SBOM | verified (2026-11-29 snapshot) |
-| R-REL-03 | CI (§14 Phase 7) | `.github/workflows/ci.yml`, `scripts/ci.sh` | local `scripts/ci.sh` | implemented; **never run on GitHub** (not pushed) |
+| R-REL-03 | CI (§14 Phase 7) | `.github/workflows/ci.yml`, `scripts/ci.sh` | local `scripts/ci.sh` | verified on GitHub Actions (private repo) and locally |
 | R-REL-04 | Reproducible, clearly labeled synthetic demo with one-command reset and isolated database (§12, §14) | `scripts/demo.sh`, `scripts/seed_demo.py` | two reset builds identical; unmarked directory refused | verified |
 | R-REL-05 | Security review and release checklist (§14, §16) | docs/release/SECURITY_REVIEW.md, CHECKLIST.md | 3 issues found and fixed | verified (not independent); owner items open |
 | R-REL-06 | Every project file is committed (no git-ignored source) | `.gitignore`, `test_no_project_file_is_git_ignored` | regression test | verified |

@@ -215,7 +215,10 @@ def test_review_rules() -> None:
 
 def test_db_invariants_hold_without_the_service() -> None:
     c, eng, _ = with_plan()
-    o = first(c, eng)
+    # An applicable obligation, chosen explicitly: IDs created in the same millisecond sort
+    # randomly, and a not-applicable one may legitimately carry a review decision (see below).
+    # Picking "the first" without a filter made this test fail about 1 run in 6.
+    o = first(c, eng, applicability="applicable")
     for sql in (
         "UPDATE assessment_obligation SET execution = 'completed' WHERE id = ?",
         "UPDATE assessment_obligation SET execution = 'blocked' WHERE id = ?",
@@ -231,6 +234,9 @@ def test_db_invariants_hold_without_the_service() -> None:
         c.conn.execute("UPDATE attempt SET outcome = 'no_issue_observed' WHERE id = ?", (att,))
     with pytest.raises(sqlite3.IntegrityError, match="append-only"):
         c.conn.execute("DELETE FROM obligation_event")
+    # By design, a not-applicable decision can itself be reviewed without any execution.
+    na = first(c, eng, applicability="not_applicable")
+    c.conn.execute("UPDATE assessment_obligation SET review = 'accepted' WHERE id = ?", (na["id"],))
 
 
 # ------------------------------------------------------------------ agents and findings

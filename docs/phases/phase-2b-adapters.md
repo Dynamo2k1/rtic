@@ -52,7 +52,7 @@ loader, which was the first implementation) and 13.6 s to import. A 9.3 MB Burp 
 8.5 s. Peak RSS was 198 MB for three imports in one process.
 
 ## Gate evidence
-- `uv run pytest -q`: 373 passed, in 15 of 16 full runs. One run had a single failure whose name was not captured (STATUS.md, "Open flake"). New tests: 31 OpenAPI unit, 16 Burp unit, 9 pipeline
+- `uv run pytest -q`: 373 passed, in 15 of 16 full runs. One run had a single failure whose name was not captured. It was later identified as a test-selection bug (STATUS.md, "Flake resolved"). New tests: 31 OpenAPI unit, 16 Burp unit, 9 pipeline
   integration, 2 migration, 1 CLI end-to-end, 1 MCP contract, plus the archive round trip now including both new
   import kinds.
 - `scripts/smoke.sh` imports both new formats and checks that declared-only operations exist.

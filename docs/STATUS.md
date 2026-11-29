@@ -53,12 +53,14 @@ _Last updated: 2026-11-29 (Phase 7)_
   - **CI:** the workflow is written with SHA-pinned actions, and its steps run locally (`scripts/ci.sh`).
   - **Open owner items:** security contact, project URLs, version bump, tag and publish. The GitHub CI run is
     pending a push.
-- **Test status:** `uv run pytest -q` → 391 passed on Python 3.12, 3.13 and 3.14. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-  Browser: `cd tests/browser && npm ci && node run.mjs` → 18 passed.
-  **Open flake:** 1 of 16 full runs on 2026-11-29 had one failure. Its name was lost because only the last line
-  of output was kept. The other 15 runs passed. Together with the single unreproduced failure in Phase 5b, this
-  points to a rare timing-sensitive test, most likely among the concurrency or lease tests. When it happens
-  again, keep the full pytest output (the `-ra` summary names the test).
+- **Test status:** `uv run pytest -q` → 392 passed on Python 3.12, 3.13 and 3.14. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 18 passed. GitHub Actions runs on the private repository
+  https://github.com/Dynamo2k1/rtic.
+  **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
+  "the first" obligation, and IDs created in the same millisecond sort randomly; when that obligation was
+  not-applicable, a review UPDATE was legitimately allowed. The first GitHub CI run exposed it, and it
+  reproduced locally 10 times in 60 runs. It now selects an applicable obligation explicitly (0 failures in 60).
+  The product logic was correct.
 - **Not implemented yet:** HTML report; research notebook. Release owner items are open (docs/release/CHECKLIST.md). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task

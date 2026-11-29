@@ -20,6 +20,11 @@ dependencies = [
   "typer>=0.12,<1",
 ]
 
+[project.urls]
+Repository = "https://github.com/Dynamo2k1/rtic"
+Documentation = "https://github.com/Dynamo2k1/rtic/tree/main/docs"
+Changelog = "https://github.com/Dynamo2k1/rtic/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 mcp = ["mcp>=2.3,<3"]
 openapi = ["pyyaml>=6,<7"]
