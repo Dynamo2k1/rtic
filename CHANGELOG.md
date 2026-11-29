@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to this project are documented here. The project follows semantic versioning
-once 0.1.0 is released.
+All notable changes to this project are documented here. The project follows semantic versioning.
 
-## [Unreleased]
+## [0.1.0] - 2026-11-29
+First release. Everything below this heading up to the end of the file is included.
 ### Added
 - Workbench: tree layouts for relationships (left to right and top to bottom, plus radial) and live updates.
   Open views refresh when the engagement changes (imports, results, AI proposals, task claims), using

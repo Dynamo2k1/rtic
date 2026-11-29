@@ -39,7 +39,7 @@ adds PyYAML, `[burp]` adds defusedxml, and `[mcp]` adds the MCP SDK and its HTTP
 | referencing | 0.37.0 | MIT |
 | rich | 15.0.0 | MIT License |
 | rpds-py | 2026.9.1 | MIT |
-| rtic | 0.1.0.dev0 | Apache-2.0 |
+| rtic | 0.1.0 | Apache-2.0 |
 | shellingham | 1.5.4 | ISC License (ISCL) |
 | sse-starlette | 3.7.1 | BSD-3-Clause |
 | starlette | 1.10.0 | BSD-3-Clause |

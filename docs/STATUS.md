@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29 (Phase 7)_
+_Last updated: 2026-11-29 (v0.1.0 released)_
 
 ## Verified state
 - **Phase 0:** verified (docs/phases/phase-0.md).
@@ -65,12 +65,14 @@ _Last updated: 2026-11-29 (Phase 7)_
 - **Not implemented yet:** HTML report; research notebook. Release owner items are open (docs/release/CHECKLIST.md). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
-v0.1 is feature-complete. Remaining owner decisions are in docs/release/CHECKLIST.md: security contact, URLs,
-version 0.1.0, tag, push and publish, and whether CI should run on GitHub. After that come the post-v0.1
-candidates:
-- show declared-only operations in reports and the brief;
-- a research notebook data model;
-- Phase 8 domain packs.
+v0.1.0 is released (tag `v0.1.0`, GitHub Release, public repository). Work toward 0.2:
+1. An auto-import folder: watch a directory and import new HAR, Burp, OpenAPI and inventory files through the
+   normal pipeline.
+2. A network control pack plus an nmap XML adapter (genuine fixtures from nmap against local synthetic
+   services).
+3. Active Directory and cloud packs, only if genuine, licensed tool-output fixtures exist (BloodHound,
+   Prowler). Otherwise they are documented as blocked.
+4. Show declared-only operations in reports and the brief.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

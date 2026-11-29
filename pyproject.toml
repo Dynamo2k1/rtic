@@ -1,6 +1,6 @@
 [project]
 name = "rtic"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Local-first, MCP-native system of record for authorized security assessments: scope, evidence, assessment obligations, coverage and change history."
 readme = "README.md"
 license = "Apache-2.0"
@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "RTIC contributors" }]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Information Technology",
   "Operating System :: POSIX :: Linux",

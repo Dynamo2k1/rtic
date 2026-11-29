@@ -1,6 +1,10 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). The headless MVP (foundation, evidence and web inventory, obligations, MCP server, export and recovery) and historical intelligence (versions, diff, stale results, retests, task leases) are implemented. See [Status](docs/STATUS.md) for what is verified.
+> **v0.1.0** (alpha). Implemented: foundation, evidence and web inventory (HAR, OpenAPI, Burp, inventory),
+> obligations and honest coverage, an MCP server for AI clients, export and recovery, historical intelligence
+> (versions, diff, stale results, retests, task leases), a local browser workbench, and release engineering.
+> Not independently security-reviewed. See [Status](docs/STATUS.md) for what is verified, and
+> [CHANGELOG](CHANGELOG.md).
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
