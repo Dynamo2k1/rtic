@@ -21,11 +21,14 @@ uv run ruff format src tests  # format
 uv run mypy                   # strict type check of src/rtic
 uv run rtic --help            # CLI
 scripts/smoke.sh              # end-to-end CLI smoke test in a throwaway RTIC_HOME
+scripts/ci.sh                 # everything CI does, on a fresh clone of HEAD (commit first)
+cd tests/browser && npm ci && node run.mjs   # workbench browser tests (Chrome)
+scripts/demo.sh [--reset]     # synthetic demo in its own RTIC_HOME, then the workbench
 ```
 
 ## Architecture in one paragraph
 Modular monolith (`docs/ARCHITECTURE.md`). Dependencies point inward:
-`interfaces (cli, mcp)` → `application` (services and use cases) → `domain` (types, invariants,
+`interfaces (cli, mcp, web)` → `application` (services and use cases) → `domain` (types, invariants,
 state machines) and `authorization` (scope policy, permissions) → `storage` (SQLite, migrations).
 Transports contain **no domain logic**. They parse input, call one application service and
 render the result. All mutations go through application services, and each one checks

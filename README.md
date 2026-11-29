@@ -63,6 +63,21 @@ scanners, provides no shell, and has no exploitation features.
 HTML report · research notebook · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## Try the synthetic demo
+```bash
+scripts/demo.sh            # builds a labeled synthetic workspace in ~/.cache/rtic-demo, opens the workbench
+scripts/demo.sh --reset    # start over (only ever deletes the marked demo directory)
+```
+
+## Install from a built wheel
+```bash
+uv build                                    # dist/rtic-<version>-py3-none-any.whl
+pip install 'dist/rtic-<version>-py3-none-any.whl[openapi,burp,mcp]'   # extras are optional
+rtic --version
+```
+Tested on Linux with Python 3.12, 3.13 and 3.14 (`scripts/install_check.sh`). macOS and Windows are not
+tested yet.
+
 ## Quickstart
 Prerequisites: Python ≥ 3.12 and [uv](https://docs.astral.sh/uv/).
 ```bash

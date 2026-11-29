@@ -142,6 +142,7 @@ def test_login_sets_strict_httponly_cookie(wb: tuple[Client, str]) -> None:
     client, _ = wb
     r = client.request("GET", f"/login?token={client.server.token}")
     cookie = r.headers["set-cookie"]
+    assert cookie.startswith(f"rtic_session_{client.server.port}=")  # per-port: no cross-talk
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
     assert client.server.token not in r.headers["location"] + cookie
     client.cookie = cookie.split(";", 1)[0]

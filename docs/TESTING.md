@@ -8,6 +8,8 @@ uv run pytest -m "not slow"      # skip slow tests
 uv run ruff check src tests && uv run mypy
 scripts/smoke.sh                 # CLI end-to-end in a temporary RTIC_HOME, plus a workbench login
 cd tests/browser && npm ci && node run.mjs   # workbench in real Chrome (CHROME=/path to override)
+scripts/ci.sh                    # all of CI on a fresh clone of HEAD (3.12-3.14, wheel, audit, browser)
+scripts/install_check.sh dist/rtic-*.whl 3.12   # clean install of a built wheel
 ```
 
 ## Layers

@@ -5,6 +5,13 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 7 release engineering:
+  - GitHub Actions CI (SHA-pinned; Python 3.12–3.14; browser; package and audit) and `scripts/ci.sh` (the
+    same steps on a fresh clone);
+  - `scripts/install_check.sh` (clean install from a wheel with hash-checked locked dependencies);
+  - `scripts/release_audit.sh` (pip-audit, CycloneDX SBOM, licences, npm audit);
+  - `scripts/demo.sh` (synthetic demo with guarded reset);
+  - docs/release (checklist, security review, third-party notices).
 - Phase 6 local workbench: `rtic ui` (loopback-only, human-only, standard-library server, no-build ES-module
   frontend, ADR-0012).
   - Views: overview (exact count links), scope editor, inventory, relationships, assessment matrix with bulk
@@ -24,6 +31,11 @@ once 0.1.0 is released.
 - Migration 0006 with table rebuilds checked by `PRAGMA foreign_key_check` (`-- rtic:foreign-keys-off`).
 - Fixtures: `api-a.openapi.yaml`, `api-a-common.yaml`, `api-b.swagger.json`, `api-c.openapi.yaml`,
   `web-a.burp.xml`, and OpenAPI Initiative example documents (CC BY 4.0) in `fixtures/third-party/`.
+### Fixed
+- `src/rtic/evidence` (redaction engine) was hidden from git by an unanchored `.gitignore` pattern, so
+  wheels built from the repository could not run. It is now committed, with a regression test.
+- Two workbenches in one browser logged each other out (shared cookie name); the cookie name now includes the
+  port. Upload files are created 0600 with `O_EXCL`.
 ### Changed
 - MCP outputs (additive, contract v1.2): `get_relationships` carries node `labels`, and evidence records carry
   `subjects`, `attempts` and `findings`.

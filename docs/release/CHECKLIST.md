@@ -1,0 +1,36 @@
+# Release checklist: rtic 0.1.0
+
+Run `scripts/ci.sh` on a clean commit. It clones HEAD and runs every automated item below. Owner items
+need a human decision and are never done by an agent.
+
+## Automated (verified 2026-11-29 on the Phase 7 commit; see docs/phases/phase-7.md)
+- [x] `uv lock --check`: the lockfile matches pyproject.
+- [x] Lint, format, strict types: `ruff check`, `ruff format --check`, `mypy` (strict).
+- [x] Tests on Python 3.12, 3.13 and 3.14: `pytest` (391 each).
+- [x] Smoke: CLI end-to-end, plus workbench login and the DNS-rebinding refusal.
+- [x] Workbench in Chrome: 18 end-to-end tests, axe 0 violations (dark and light), screenshots at three sizes.
+- [x] Build wheel and sdist from a fresh clone (`uv build`). The wheel contains the code, static assets,
+      migrations and packs; the sdist contains no `node_modules`, artifacts or data.
+- [x] Clean install from the wheel into new venvs on 3.12, 3.13 and 3.14, with dependencies from the lock and
+      hashes required. The installed CLI completes a full workflow; the MCP stdio handshake lists 21 tools; the
+      workbench serves its assets and API (`scripts/install_check.sh`).
+- [x] Dependency audit: 0 known vulnerabilities (pip-audit, 37 runtime packages; npm audit of the dev packages).
+- [x] SBOM: CycloneDX 1.6, 38 components (`scripts/release_audit.sh`).
+- [x] Licence review: docs/release/THIRD_PARTY.md.
+- [x] Reproducible demo: `scripts/demo.sh --reset --seed-only` twice gives identical counts and coverage.
+      Reset refuses directories without the demo marker.
+- [x] Security review: docs/release/SECURITY_REVIEW.md, with three issues found and fixed.
+- [x] Docs agree: README, STATUS, ROADMAP, REQUIREMENTS, CHANGELOG, phase evidence.
+
+## Not run here (needs the owner's infrastructure)
+- [ ] GitHub Actions run of `.github/workflows/ci.yml`. The workflow is written and its steps run locally
+      through `scripts/ci.sh`, but it has never run on GitHub, because the repository has not been pushed.
+
+## Owner decisions (open)
+- [ ] Security contact in SECURITY.md (an e-mail address or a private advisory channel).
+- [ ] Repository URL and project URLs in `pyproject.toml` (`[project.urls]`).
+- [ ] Version: change `0.1.0.dev0` to `0.1.0` in `pyproject.toml` and `src/rtic/__init__.py`, and date the
+      CHANGELOG section.
+- [ ] Tag `v0.1.0` and publish. Pushing, PyPI upload and any announcement need explicit owner approval.
+- [ ] Optional: verify the Burp adapter with a real *Save items* export of synthetic traffic.
+- [ ] Optional: an independent security review before wider use.

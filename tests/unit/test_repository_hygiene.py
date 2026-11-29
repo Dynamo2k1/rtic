@@ -39,3 +39,12 @@ def test_no_project_file_is_git_ignored() -> None:
         check=False,
     ).stdout.split()
     assert ignored == [], f"ignored by .gitignore: {ignored}"
+
+
+def test_version_strings_agree() -> None:
+    import tomllib
+
+    import rtic
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert project["version"] == rtic.__version__

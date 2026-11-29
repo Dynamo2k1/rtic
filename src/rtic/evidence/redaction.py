@@ -84,7 +84,12 @@ _SENSITIVE_NAME_FRAGMENTS = (
 _NAME_ALLOWLIST = frozenset({"author", "authorname", "authors", "authority"})
 
 _VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S)),
+    (
+        "private_key",
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S
+        ),
+    ),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")),
     ("bearer", re.compile(r"(?i)\b(bearer|basic|digest|negotiate|ntlm)\s+[A-Za-z0-9._~+/=-]{8,}")),
     ("aws_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
@@ -222,7 +227,8 @@ class Redactor:
                 out.append(part.strip())  # attributes: Path, Secure, HttpOnly, Expires...
                 continue
             if sep:
-                out.append(f"{name.strip()}={self.marker(val.strip(), 'cookie') if val.strip() else ''}")
+                masked = self.marker(val.strip(), "cookie") if val.strip() else ""
+                out.append(f"{name.strip()}={masked}")
             else:
                 out.append(part.strip())
         return "; ".join(p for p in out if p)

@@ -213,6 +213,9 @@ class Workbench(ThreadingHTTPServer):
         literal = f"[{self.bound_host}]" if ":" in self.bound_host else self.bound_host
         self.origin = f"http://{literal}:{self.port}"
         self.allowed_hosts = {f"{literal}:{self.port}", f"localhost:{self.port}"}
+        # Cookies are scoped by host, not port: a per-port name keeps two local workbenches (for
+        # example two workspaces) from overwriting each other's session.
+        self.cookie_name = f"{COOKIE}_{self.port}"
         self.started = time.time()
 
     @property
@@ -299,7 +302,7 @@ class _Handler(BaseHTTPRequestHandler):
         raw = self.headers.get("Cookie") or ""
         for part in raw.split(";"):
             name, _, value = part.strip().partition("=")
-            if name == COOKIE:
+            if name == self.server.cookie_name:
                 return value
         return None
 
@@ -366,7 +369,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.FORBIDDEN, "permission_denied", "invalid or missing token")
             return
         sid, _ = self.server.new_session()
-        cookie = f"{COOKIE}={sid}; HttpOnly; SameSite=Strict; Path=/"
+        cookie = f"{self.server.cookie_name}={sid}; HttpOnly; SameSite=Strict; Path=/"
         self._send(HTTPStatus.SEE_OTHER, b"", "text/plain", {"Location": "/", "Set-Cookie": cookie})
 
     def _api(self, method: str, path: str, query_text: str, csrf: str | None) -> None:

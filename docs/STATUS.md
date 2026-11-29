@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29 (Phase 6)_
+_Last updated: 2026-11-29 (Phase 7)_
 
 ## Verified state
 - **Phase 0:** verified (docs/phases/phase-0.md).
@@ -43,27 +43,32 @@ _Last updated: 2026-11-29 (Phase 6)_
     Screenshots were reviewed at 1440, 1280 and 390 px wide, with no overflow.
   - **HTTP security:** 16 tests over real loopback.
   - **Not built:** research notebook (no data model yet), graph grouping or filters, export field selection.
-- **Test status:** `uv run pytest -q` → 390 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Phase 7 (release engineering):** gate verified for everything automatable (docs/phases/phase-7.md,
+  docs/release/CHECKLIST.md).
+  - **Install:** clean install from a fresh-clone wheel on Python 3.12, 3.13 and 3.14.
+  - **Audit:** 0 known vulnerabilities, a CycloneDX SBOM, and a licence review.
+  - **Demo:** reproducible, with a guarded reset.
+  - **Security review:** found and fixed a missing package in git, a cookie cross-talk issue and an upload
+    file mode.
+  - **CI:** the workflow is written with SHA-pinned actions, and its steps run locally (`scripts/ci.sh`).
+  - **Open owner items:** security contact, project URLs, version bump, tag and publish. The GitHub CI run is
+    pending a push.
+- **Test status:** `uv run pytest -q` → 391 passed on Python 3.12, 3.13 and 3.14. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
   Browser: `cd tests/browser && npm ci && node run.mjs` → 18 passed.
   **Open flake:** 1 of 16 full runs on 2026-11-29 had one failure. Its name was lost because only the last line
   of output was kept. The other 15 runs passed. Together with the single unreproduced failure in Phase 5b, this
   points to a rare timing-sensitive test, most likely among the concurrency or lease tests. When it happens
   again, keep the full pytest output (the `-ra` summary names the test).
-- **Not implemented yet:** HTML report; research notebook;
-  Phase 7 release engineering (CI, SBOM, dependency audit). Gemini CLI and MCP Inspector are not tested (not installed).
+- **Not implemented yet:** HTML report; research notebook. Release owner items are open (docs/release/CHECKLIST.md). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
-Phase 7, release engineering:
-- CI (lint, types, tests, smoke, browser tests).
-- Wheel and sdist build, then a clean install from the built artifact in a fresh venv.
-- Dependency and licence audit, and an SBOM.
-- A reproducible demo (`scripts/seed_demo.py` plus `rtic ui`).
-- A release checklist and a security review summary.
-
-Open follow-ups:
-- Verify Burp XML against a real *Save items* export.
-- Show declared-only operations in reports and the brief.
-- Identify the rare unreproduced test failure (keep full pytest output).
+v0.1 is feature-complete. Remaining owner decisions are in docs/release/CHECKLIST.md: security contact, URLs,
+version 0.1.0, tag, push and publish, and whether CI should run on GitHub. After that come the post-v0.1
+candidates:
+- show declared-only operations in reports and the brief;
+- verify Burp XML against a real export;
+- a research notebook data model;
+- Phase 8 domain packs.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

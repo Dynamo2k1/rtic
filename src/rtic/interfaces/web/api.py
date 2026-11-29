@@ -8,6 +8,7 @@ bodies are parsed with ``extra="forbid"`` models so unknown fields are rejected,
 from __future__ import annotations
 
 import base64
+import os
 import tempfile
 from pathlib import Path
 from typing import Any, Literal
@@ -553,8 +554,9 @@ def import_upload(req: Request) -> dict[str, Any]:
     tmp_root.mkdir(mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=tmp_root) as tmp:
         path = Path(tmp) / name
-        path.write_bytes(data)
-        path.chmod(0o600)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
         return imports.import_file(
             req.ctx,
             req.params["eid"],
