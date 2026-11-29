@@ -46,7 +46,27 @@ PY
 echo "== SBOM (CycloneDX JSON) of the installed runtime environment"
 uvx -q --from "$CYCLONEDX" cyclonedx-py environment --output-format JSON --output-reproducible \
   --mc-type application --output-file "$OUT/sbom.cdx.json" "$WORK/venv/bin/python"
-python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('sbom components:', len(d.get('components', [])), 'spec', d.get('specVersion'))" "$OUT/sbom.cdx.json"
+# Drop local file:// references (the wheel's path on the build machine) before the SBOM is published.
+python3 - "$OUT/sbom.cdx.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+doc = json.load(open(path))
+def scrub(node):
+    if isinstance(node, dict):
+        refs = node.get("externalReferences")
+        if isinstance(refs, list):
+            node["externalReferences"] = [r for r in refs if not str(r.get("url", "")).startswith("file://")]
+        for value in node.values():
+            scrub(value)
+    elif isinstance(node, list):
+        for value in node:
+            scrub(value)
+scrub(doc)
+with open(path, "w") as fh:
+    json.dump(doc, fh, indent=2)
+    fh.write("\n")
+print("sbom components:", len(doc.get("components", [])), "spec", doc.get("specVersion"))
+PY
 
 echo "== licences (installed metadata)"
 "$WORK/venv/bin/python" - "$OUT/licenses.md" <<'PY'
