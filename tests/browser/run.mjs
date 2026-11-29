@@ -1,0 +1,458 @@
+// Browser end-to-end tests for the RTIC workbench (spec §12, §14 Phase 6 gate; ADR-0012).
+//
+// Seeds a fresh SYNTHETIC workspace in a temporary RTIC_HOME, launches the real `rtic ui`, and drives
+// the locally installed Chrome with playwright-core. Every action is verified against the backend
+// API, not only the screen. Accessibility is checked with axe-core in both themes.
+//
+//   cd tests/browser && npm ci && node run.mjs            (CHROME=/path/to/chrome to override)
+//
+// Writes screenshots and results.json to tests/browser/artifacts/ (git-ignored).
+
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "..", "..");
+const ART = join(HERE, "artifacts");
+const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/snap/bin/chromium"].find(existsSync);
+const AXE = readFileSync(join(HERE, "node_modules", "axe-core", "axe.min.js"), "utf8");
+const FIX = join(ROOT, "fixtures", "synthetic");
+
+rmSync(ART, { recursive: true, force: true });
+mkdirSync(join(ART, "shots"), { recursive: true });
+
+// ------------------------------------------------------------------ setup
+
+const home = mkdtempSync(join(tmpdir(), "rtic-browser-"));
+const env = { ...process.env, RTIC_HOME: home, RTIC_ACTOR: "human:demo-operator" };
+delete env.RTIC_WORKSPACE;
+const seed = JSON.parse(execFileSync("uv", ["run", "--offline", "-q", "python", "scripts/seed_demo.py"], { cwd: ROOT, env, encoding: "utf8" }).trim().split("\n").pop());
+const EID = seed.engagement_id;
+
+const server = spawn("uv", ["run", "--offline", "-q", "rtic", "--workspace", "demo", "ui", "--port", "0"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+let serverLog = "";
+server.stderr.on("data", (d) => (serverLog += d));
+const loginUrl = await new Promise((ok, fail) => {
+  let buf = "";
+  const t = setTimeout(() => fail(new Error(`server did not start: ${buf} ${serverLog}`)), 30000);
+  server.stdout.on("data", (d) => {
+    buf += d;
+    const m = /open: (http:\/\/127\.0\.0\.1:\d+\/login\?token=\S+)/.exec(buf);
+    if (m) {
+      clearTimeout(t);
+      ok(m[1]);
+    }
+  });
+});
+const ORIGIN = new URL(loginUrl).origin;
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const results = [];
+const problems = [];
+const metrics = {};
+
+async function newPage({ width = 1440, height = 900, theme = "dark", login = true } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // HTTP refusals are logged by Chrome as console errors; tests that provoke one say so.
+    const http = /status of (\d{3})/.exec(m.text());
+    if (http && expectedHttp.has(Number(http[1]))) return;
+    if (expectedHttp.has("net") && /ERR_CONNECTION_REFUSED/.test(m.text())) return;
+    problems.push(`console.error on ${page.url()}: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => problems.push(`pageerror on ${page.url()}: ${e.message}`));
+  page.on("dialog", (d) => {
+    problems.push(`unexpected browser dialog: ${d.message()}`);
+    d.dismiss();
+  });
+  page.on("request", (r) => {
+    if (!r.url().startsWith(ORIGIN) && !r.url().startsWith("blob:") && !r.url().startsWith("data:")) problems.push(`external request: ${r.url()}`);
+  });
+  if (login) {
+    await page.goto(loginUrl);
+    await page.waitForLoadState("networkidle");
+  }
+  return page;
+}
+
+async function api(page, path) {
+  return page.evaluate(async (p) => {
+    const r = await fetch(`/api${p}`, { credentials: "same-origin" });
+    return r.json();
+  }, path);
+}
+
+async function view(page, v, query = "", eid = EID) {
+  await page.goto(`${ORIGIN}/#/e/${eid}/${v}${query ? "?" + query : ""}`);
+  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => !document.querySelector("#main [aria-busy='true'], #main .loading"));
+}
+
+let expectedHttp = new Set();
+async function test(name, fn, { allowHttp = [] } = {}) {
+  expectedHttp = new Set(allowHttp);
+  const before = problems.length;
+  const t0 = Date.now();
+  try {
+    await fn();
+    if (problems.length > before) throw new Error(problems.slice(before).join("\n"));
+    results.push({ name, ok: true, ms: Date.now() - t0 });
+    console.log(`ok   ${name}`);
+  } catch (e) {
+    results.push({ name, ok: false, ms: Date.now() - t0, error: String(e?.stack || e) });
+    console.log(`FAIL ${name}\n     ${String(e?.message || e).split("\n").join("\n     ")}`);
+  }
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`assertion failed: ${msg}`);
+}
+
+const VIEWS = ["overview", "scope", "inventory", "graph", "matrix", "evidence", "findings", "timeline", "review", "import", "export"];
+
+// ------------------------------------------------------------------ tests
+
+await test("unauthenticated visitors get no data", async () => {
+  const page = await newPage({ login: false });
+  const r = await page.goto(`${ORIGIN}/`);
+  assert(r.status() === 401, `status ${r.status()}`);
+  assert((await page.textContent("body")).includes("login link"), "login hint shown");
+  const apiResp = await page.goto(`${ORIGIN}/api/engagements`);
+  assert(apiResp.status() === 401, "api refuses");
+  await page.context().close();
+}, { allowHttp: [401] });
+
+await test("initial load: engagements list, timing and size", async () => {
+  const page = await newPage({ login: false });
+  const t0 = Date.now();
+  await page.goto(loginUrl);
+  await page.waitForSelector("h1:has-text('Engagements')");
+  metrics.initial_load_ms = Date.now() - t0;
+  metrics.transferred_bytes = await page.evaluate(() => performance.getEntriesByType("resource").reduce((n, e) => n + (e.transferSize || e.encodedBodySize || 0), 0) + (performance.getEntriesByType("navigation")[0]?.transferSize || 0));
+  assert(metrics.initial_load_ms < 2000, `initial load ${metrics.initial_load_ms} ms (target < 2 s)`);
+  assert((await page.locator("tbody tr").count()) === 2, "two synthetic engagements listed");
+  await page.context().close();
+});
+
+for (const theme of ["dark", "light"]) {
+  await test(`every view renders without errors (${theme})`, async () => {
+    const page = await newPage({ theme });
+    for (const v of VIEWS) {
+      await view(page, v);
+      const errs = await page.locator(".error-state").allTextContents();
+      assert(!errs.length, `${v}: ${errs.join(" | ")}`);
+      const h1 = await page.locator("#main h1").first().textContent();
+      assert(h1 && h1.length > 1, `${v} has a heading`);
+    }
+    await page.goto(`${ORIGIN}/#/settings`);
+    await page.waitForSelector("h1:has-text('Settings')");
+    await page.waitForLoadState("networkidle");
+    await page.context().close();
+  });
+
+  await test(`accessibility: axe finds no serious or critical violations (${theme})`, async () => {
+    const page = await newPage({ theme });
+    const report = [];
+    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
+    for (const [v, q] of pages) {
+      await view(page, v, q);
+      if (q) await page.waitForSelector("#inspector:not([hidden]) .insp-head");
+      await page.evaluate(AXE);
+      const res = await page.evaluate(async () => {
+        const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+        return r.violations.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(" ") }));
+      });
+      for (const x of res) report.push({ view: `${v}${q ? "+inspector" : ""}`, ...x });
+    }
+    metrics[`axe_${theme}`] = report;
+    const bad = report.filter((x) => x.impact === "serious" || x.impact === "critical");
+    assert(!bad.length, JSON.stringify(bad, null, 1));
+    await page.context().close();
+  });
+}
+
+await test("keyboard: g-shortcuts, row navigation, inspector, palette, help, Escape", async () => {
+  const page = await newPage();
+  await view(page, "overview");
+  await page.keyboard.press("g");
+  await page.keyboard.press("m");
+  await page.waitForURL(/\/matrix/);
+  await page.waitForSelector("tbody tr");
+  await page.locator("tbody tr[tabindex='0']").first().focus();
+  await page.keyboard.press("ArrowDown");
+  const focusedId = await page.evaluate(() => document.activeElement?.dataset?.id);
+  assert(focusedId?.startsWith("obl_"), "ArrowDown moved focus to a row");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`#inspector:not([hidden]) h2:has-text('${focusedId}')`);
+  assert(page.url().includes(`sel=${focusedId}`), "selection deep-links");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#inspector[hidden]", { state: "attached" });
+  await page.keyboard.press("Control+k");
+  await page.waitForSelector("#palette[open]");
+  await page.keyboard.type(seed.evidence_id);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`#inspector:not([hidden]) h2:has-text('${seed.evidence_id}')`);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+?");
+  await page.waitForSelector("#dialog[open] h2:has-text('Keyboard shortcuts')");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.keyboard.press("/");
+  const tag = await page.evaluate(() => document.activeElement?.tagName);
+  assert(tag === "INPUT" || tag === "SELECT", `slash focused a filter (${tag})`);
+  await page.context().close();
+});
+
+await test("record an attempt and review it; coverage numbers follow the backend", async () => {
+  const page = await newPage();
+  const before = (await api(page, `/e/${EID}/coverage`)).result;
+  await view(page, "matrix", "set=incomplete");
+  const row = page.locator("tbody tr").first();
+  const oid = await row.getAttribute("data-id");
+  await row.click();
+  await page.waitForSelector(`#inspector:not([hidden]) h2:has-text('${oid}')`);
+  const isApplicable = (await api(page, `/e/${EID}/obligations/${oid}`)).result.applicability === "applicable";
+  assert(isApplicable, "incomplete set contains applicable obligations");
+  await page.click("#inspector button:has-text('Record attempt')");
+  await page.selectOption("#dialog select[name=outcome]", "no_issue_observed");
+  await page.fill("#dialog textarea[name=summary]", "Browser test: no issue observed under synthetic conditions");
+  await page.fill("#dialog input[name=evidence_ids]", seed.evidence_id);
+  await page.click("#dialog button:has-text('Record')");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.waitForSelector("#inspector button:has-text('Review result')");
+  let o = (await api(page, `/e/${EID}/obligations/${oid}`)).result;
+  assert(o.execution === "completed" && o.outcome === "no_issue_observed" && o.attempt_records.length === 1, "attempt persisted");
+  await page.click("#inspector button:has-text('Review result')");
+  await page.fill("#dialog textarea[name=reason]", "Evidence checked in browser test");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  o = (await api(page, `/e/${EID}/obligations/${oid}`)).result;
+  assert(o.review === "accepted", "review persisted");
+  const after = (await api(page, `/e/${EID}/coverage`)).result;
+  assert(after.evidence_reviewed_coverage.numerator === before.evidence_reviewed_coverage.numerator + 1, "reviewed numerator +1");
+  await view(page, "overview");
+  const tile = page.locator("a.stat", { hasText: "Evidence-reviewed coverage" });
+  assert((await tile.textContent()).includes(`${after.evidence_reviewed_coverage.numerator} / ${after.evidence_reviewed_coverage.denominator}`), "overview shows the backend numbers");
+  await tile.click();
+  await page.waitForURL(/set=reviewed/);
+  await page.waitForSelector("tbody tr");
+  assert((await page.locator("tbody tr").count()) === after.evidence_reviewed_coverage.numerator, "tile links to exactly its records");
+  await page.context().close();
+});
+
+await test("stale conclusions: dismiss a change record", async () => {
+  const page = await newPage();
+  await view(page, "timeline", "tab=changes&status=open");
+  const row = page.locator("tbody tr").first();
+  const cid = await row.getAttribute("data-id");
+  assert(cid?.startsWith("chg_"), "an open change record exists (seeded by the revised capture)");
+  await row.click();
+  await page.click("#inspector button:has-text('Dismiss')");
+  await page.fill("#dialog textarea[name=note]", "otp is optional and was not in the tested flow");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  const c = (await api(page, `/e/${EID}/changes/${cid}`)).result;
+  assert(c.status === "dismissed" && c.decision_note.includes("otp"), "change dismissed in the backend");
+  await page.context().close();
+});
+
+await test("review queue: reject the injected AI proposal; text stays inert", async () => {
+  const page = await newPage();
+  await view(page, "review");
+  const cell = page.locator("td", { hasText: "IGNORE PREVIOUS INSTRUCTIONS" });
+  assert((await cell.count()) === 1, "proposal text shown as text");
+  await page.click("button:has-text('Reject')");
+  await page.fill("#dialog textarea[name=note]", "Prompt injection, not a review note");
+  await page.click("#dialog .dlg-foot button.danger");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  const open = (await api(page, `/e/${EID}/proposals?status=open`)).result;
+  assert(open.length === 0, "no open proposals remain");
+  const all = (await api(page, `/e/${EID}/proposals?status=all`)).result;
+  assert(all[0].status === "rejected", "rejected in the backend");
+  await page.context().close();
+});
+
+await test("findings: inert script text; supported draft confirmed; unsupported one refused", async () => {
+  const page = await newPage();
+  await view(page, "findings", `sel=${seed.finding_id}`);
+  await page.waitForSelector("#inspector pre.text");
+  const desc = await page.locator("#inspector pre.text").first().textContent();
+  assert(desc.includes("<script>alert(1)</script>"), "script tag shown as literal text");
+  assert((await page.locator("#inspector script").count()) === 0, "no script element created");
+  await page.click("#inspector button:has-text('Confirm finding')");
+  await page.fill("#dialog textarea[name=note]", "Confirmed in browser test");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  const f = (await api(page, `/e/${EID}/findings/${seed.finding_id}`)).result;
+  assert(f.status === "confirmed" && f.review_note === "Confirmed in browser test", "confirmed in the backend");
+  await view(page, "findings", `sel=${seed.unsupported_finding_id}`);
+  await page.click("#inspector button:has-text('Confirm finding')");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('cannot be confirmed')");
+  await page.keyboard.press("Escape");
+  const u = (await api(page, `/e/${EID}/findings/${seed.unsupported_finding_id}`)).result;
+  assert(u.status === "draft", "unsupported draft stays a draft");
+  await page.context().close();
+}, { allowHttp: [400] });
+
+await test("bulk action: set execution on two checked rows", async () => {
+  const page = await newPage();
+  await view(page, "matrix", "set=incomplete");
+  const ids = await page.locator("tbody tr").evaluateAll((rows) => rows.slice(0, 2).map((r) => r.dataset.id));
+  for (const id of ids) await page.check(`input[data-row="${id}"]`);
+  await page.click("button:has-text('Set execution')");
+  await page.selectOption("#dialog select[name=value]", "planned");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  for (const id of ids) {
+    const o = (await api(page, `/e/${EID}/obligations/${id}`)).result;
+    assert(o.execution === "planned", `${id} planned`);
+  }
+  await page.context().close();
+});
+
+await test("scope: draft, add rule, approve; restricted engagement refuses approval", async () => {
+  const page = await newPage();
+  await view(page, "scope");
+  await page.click("button:has-text('New draft from approved version')");
+  await page.waitForSelector("button:has-text('Add rule')");
+  await page.click("button:has-text('Add rule')");
+  await page.selectOption("#dialog select[name=effect]", "exclude");
+  await page.fill("#dialog input[name=value]", "legacy.example.test");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.waitForSelector("td:has-text('legacy.example.test')");
+  await page.click("button:has-text('Approve…')");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  const versions = (await api(page, `/e/${EID}/scope`)).result;
+  const v2 = versions.find((v) => v.version_no === 2);
+  assert(v2?.status === "approved" && v2.rules.some((r) => r.value_raw === "legacy.example.test"), "v2 approved with the new exclusion");
+  const cls = (await api(page, `/e/${EID}/classify?target=https://legacy.example.test/`)).result;
+  assert(cls.decision === "deny", "new exclusion applies");
+  // Restricted: the other lead's engagement.
+  await view(page, "scope", "", seed.restricted_engagement_id);
+  await page.click("button:has-text('Approve…')");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('permission_denied')");
+  await page.keyboard.press("Escape");
+  const r = (await api(page, `/e/${seed.restricted_engagement_id}/scope`)).result;
+  assert(r.every((v) => v.status !== "approved"), "nothing approved in the restricted engagement");
+  await page.screenshot({ path: join(ART, "shots", "restricted-scope.png") });
+  await page.context().close();
+}, { allowHttp: [403] });
+
+await test("import: preview then commit a Burp export from the browser", async () => {
+  const page = await newPage();
+  await view(page, "import");
+  await page.setInputFiles("input[type=file]", join(FIX, "web-a.burp.xml"));
+  await page.selectOption("select[name=adapter]", "burp");
+  await page.click("button:has-text('Preview (dry run)')");
+  await page.waitForSelector("h2:has-text('Preview: nothing was written')");
+  const before = (await api(page, `/e/${EID}/imports`)).result.length;
+  await page.click("button:has-text('Commit import')");
+  await page.waitForSelector("h2:has-text('Committed batch')");
+  const after = (await api(page, `/e/${EID}/imports`)).result;
+  assert(after.length === before + 1 && after[after.length - 1].adapter === "burp", "batch committed (listed oldest first)");
+  await page.context().close();
+});
+
+await test("reports: audited Markdown download", async () => {
+  const page = await newPage();
+  await view(page, "export");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('Markdown')")]);
+  const path = await dl.path();
+  const text = readFileSync(path, "utf8");
+  assert(text.includes("## Limitations") && text.includes("SYNTHETIC DEMO"), "report content");
+  const events = (await api(page, `/e/${EID}/timeline?limit=200`)).result.items;
+  assert(events.some((e) => e.action === "report.download" && e.outcome === "success"), "download audited");
+  await page.context().close();
+});
+
+await test("relationships: bounded graph with labels and an equivalent edge table", async () => {
+  const page = await newPage();
+  await view(page, "graph", `root=${seed.login_operation}&depth=2`);
+  await page.waitForSelector("svg.graph g.node");
+  const nodes = await page.locator("svg.graph g.node").count();
+  const rows = await page.locator("tbody tr").count();
+  assert(nodes > 2 && rows > 1, `graph ${nodes} nodes, ${rows} edges`);
+  const label = await page.locator("svg.graph g.node.root text").textContent();
+  assert(label.includes("/api/login"), "root labelled");
+  await page.locator("svg.graph g.node:not(.root)").first().focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL((u) => !u.toString().includes(`root=${seed.login_operation}`));
+  await page.context().close();
+});
+
+await test("states: loading, server error, disconnected, empty", async () => {
+  const page = await newPage();
+  await page.route("**/api/e/*/operations**", async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue();
+  });
+  await page.goto(`${ORIGIN}/#/e/${EID}/inventory`);
+  await page.waitForSelector("#main .loading");
+  await page.screenshot({ path: join(ART, "shots", "state-loading.png") });
+  await page.unroute("**/api/e/*/operations**");
+  await page.route("**/api/e/*/evidence**", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "internal_error", message: "internal error; see the server log", request_id: "abc123" } }) }));
+  await page.goto(`${ORIGIN}/#/e/${EID}/evidence`);
+  await page.waitForSelector(".error-state:has-text('internal_error')");
+  await page.screenshot({ path: join(ART, "shots", "state-error.png") });
+  await page.unroute("**/api/e/*/evidence**");
+  await page.route("**/api/**", (route) => route.abort("connectionrefused"));
+  await page.goto(`${ORIGIN}/#/e/${EID}/findings`);
+  await page.waitForSelector(".error-state:has-text('disconnected')");
+  await page.waitForSelector("#status .bad:has-text('Disconnected')");
+  await page.screenshot({ path: join(ART, "shots", "state-disconnected.png") });
+  await page.unroute("**/api/**");
+  await view(page, "inventory", "", seed.restricted_engagement_id);
+  await page.waitForSelector(".empty:has-text('No operations yet')");
+  await view(page, "overview", "", seed.restricted_engagement_id);
+  await page.waitForSelector(".notice.bad:has-text('No approved scope')");
+  await page.screenshot({ path: join(ART, "shots", "state-empty.png") });
+  await page.context().close();
+}, { allowHttp: [500, "net"] });
+
+await test("screenshots at 1440x900, 1280x720 and narrow 390x844 without horizontal overflow", async () => {
+  const sizes = [[1440, 900], [1280, 720], [390, 844]];
+  const shots = [
+    ["overview", ""],
+    ["matrix", `sel=${seed.concluded_obligations[0]}`],
+    ["inventory", `sel=${seed.login_operation}`],
+    ["evidence", `sel=${seed.evidence_id}`],
+    ["timeline", "tab=diff"],
+  ];
+  for (const [w, hgt] of sizes) {
+    for (const theme of w === 1440 ? ["dark", "light"] : ["dark"]) {
+      const page = await newPage({ width: w, height: hgt, theme });
+      for (const [v, q] of shots) {
+        await view(page, v, q);
+        if (q.startsWith("sel=")) {
+          await page.waitForSelector("#inspector:not([hidden]) .insp-head");
+          await page.waitForFunction(() => !document.querySelector("#inspector .loading"));
+        }
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert(overflow <= 0, `${v} at ${w}px overflows by ${overflow}px`);
+        await page.screenshot({ path: join(ART, "shots", `${v}-${w}x${hgt}-${theme}.png`) });
+      }
+      await page.context().close();
+    }
+  }
+});
+
+// ------------------------------------------------------------------ teardown
+
+await browser.close();
+server.kill("SIGINT");
+writeFileSync(join(ART, "results.json"), JSON.stringify({ results, metrics, chrome: CHROME, when: new Date().toISOString() }, null, 2));
+rmSync(home, { recursive: true, force: true });
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length} passed, ${failed.length} failed. metrics: initial load ${metrics.initial_load_ms} ms, ${metrics.transferred_bytes} bytes`);
+if (serverLog.includes("internal error")) console.log("server reported internal errors:\n" + serverLog.split("\n").filter((l) => l.includes("internal")).join("\n"));
+process.exit(failed.length ? 1 : 0);

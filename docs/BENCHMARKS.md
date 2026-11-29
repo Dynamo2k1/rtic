@@ -25,6 +25,12 @@ from that import.
 The large synthetic benchmark (10k assets, 50k operations, 100k obligations) depends on the Phase 2–3
 tables. The MCP read p95 depends on Phase 4. Neither has been measured, and no numbers are claimed.
 
+## Workbench (2026-11-29)
+| Measure | Target (spec §15) | Measured | Method |
+|---|---|---|---|
+| UI initial load (login → rendered engagement list) | < 2 s | **398–422 ms** over 5 runs | `tests/browser/run.mjs`, headless Chrome 157, synthetic demo workspace |
+| UI transfer size on first load | report | **148 KB** (HTML, CSS and 9 ES modules, uncompressed; no build step) | Resource Timing in the same test |
+
 ## OpenAPI and Burp imports (2026-11-29)
 In-process `import_file` with synthetic data and a throwaway `RTIC_HOME`:
 

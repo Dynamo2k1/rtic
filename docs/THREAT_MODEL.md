@@ -38,7 +38,7 @@ flowchart LR
 | T5 | Accidental cross-engagement access | A bug links records across engagements | Composite foreign keys carry `engagement_id`; service-level membership checks; isolation tests | |
 | T6 | Untrusted adapter or domain pack | A pack ships code | Packs are data-only (YAML/JSON validated by schema); no plugin code execution | |
 | T7 | Stolen local files / laptop | DB and evidence read offline | Redaction-by-default keeps secrets out of the DB; raw retention is off by default; directories are `0700`; full-disk encryption recommended in docs | Redaction is pattern-based and may miss data |
-| T8 | Malicious browser content (future UI) | Stored XSS from evidence | Inert rendering, strict CSP, no external loads (Phase 6) | |
+| T8 | Malicious browser content; other local web pages | Stored XSS from evidence; CSRF or DNS rebinding against the loopback workbench | All data rendered with DOM text APIs (never `innerHTML`); strict CSP without `unsafe-inline`; no external loads; loopback-only bind; launch token exchanged for an `HttpOnly; SameSite=Strict` cookie; Host allowlist (rebinding); writes need Origin, JSON content type and a CSRF header; tests in `tests/security/test_workbench_http.py` and `tests/browser/` (ADR-0012) | Same-user processes can read the launch token from the terminal; browser bugs |
 | T9 | Compromised dependencies | Malicious package update | Small dependency set; `uv.lock` pinning; SBOM and audit in Phase 7 | |
 
 ## Explicit limitations

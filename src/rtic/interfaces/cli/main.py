@@ -1539,6 +1539,32 @@ def mcp_serve(
         serve(workspace_paths(opts.workspace), actor, frozenset(engagement) if engagement else None)
 
 
+@app.command("ui")
+def ui(
+    ctx: typer.Context,
+    port: Annotated[int, typer.Option(help="TCP port; 0 picks a free one.", min=0, max=65535)] = 0,
+    host: Annotated[str, typer.Option(help="Loopback address only: 127.0.0.1 or ::1.")] = (
+        "127.0.0.1"
+    ),
+    open_browser: Annotated[
+        bool, typer.Option("--open", help="Open the login URL in the default browser.")
+    ] = False,
+) -> None:
+    """Run the local workbench (browser UI) as the current human actor. Loopback only."""
+    from rtic.interfaces.web.server import serve
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+    with _errors(opts):
+        serve(
+            workspace_paths(opts.workspace),
+            opts.actor,
+            host=host,
+            port=port,
+            open_browser=open_browser,
+        )
+
+
 @proposal_app.command("list")
 def proposal_list(
     ctx: typer.Context,

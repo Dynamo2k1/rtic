@@ -74,5 +74,5 @@ pythonpath = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
   "slow: long-running tests",
-  "network_allowed: test may open sockets (only local loopback, used for none today)",
+  "network_allowed: test may connect to loopback (127.0.0.1, ::1) only; used by workbench tests",
 ]

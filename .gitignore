@@ -36,3 +36,4 @@ frontend/dist/
 .env.*
 *.key
 *.pem
+tests/browser/artifacts/

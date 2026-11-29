@@ -49,12 +49,18 @@ scanners, provides no shell, and has no exploitation features.
   and limitations, and keep *no issue observed*, *not assessed* and *inconclusive* apart. CSV is safe against
   spreadsheet formula injection.
 
+- **Local workbench** (`rtic ui`): a loopback-only browser workbench for the same human actor. It has an overview
+  where every number opens its records, a scope editor, inventory, relationships, the assessment matrix with
+  bulk actions, an evidence library, findings, timeline and diff, a review queue, import, and reports and export.
+  It is keyboard-first (Ctrl+K), has dark and light themes, and renders evidence as inert text. It needs no
+  build step and no extra dependency ([details](docs/phases/phase-6.md)).
+
 - **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent
   workspace backups (`rtic backup` / `restore-backup`). Restores are checked for identical IDs, counts and evidence
   hashes.
 
 ## Roadmap (not implemented)
-HTML report · local workbench UI · CI and release packaging.
+HTML report · research notebook · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
@@ -88,6 +94,7 @@ uv run rtic import diff $ENG                    # what changed, and which conclu
 uv run rtic change list $ENG --status open      # confirm or dismiss each change
 uv run rtic report $ENG --output report.md      # Markdown report (also json, csv-obligations, csv-findings)
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
+uv run rtic ui                                  # browser workbench; open the printed login link
 uv run rtic audit $ENG
 ```
 Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.

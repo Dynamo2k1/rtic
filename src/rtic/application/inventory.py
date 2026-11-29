@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Iterable
 from typing import Any
 
 from rtic.application.context import ServiceContext
@@ -140,8 +141,35 @@ def get_record(ctx: ServiceContext, engagement_id: str, record_id: str) -> dict[
     data = dict(row)
     out: dict[str, Any] = {"type": subject_type, "record": data}
     if subject_type == "evidence":
-        data["content"] = json.loads(data["content"])
+        try:
+            data["content"] = json.loads(data["content"])
+        except json.JSONDecodeError:  # truncated at the evidence size cap: keep it as text
+            data["content_text"] = data.pop("content")
         out["notice"] = UNTRUSTED_NOTICE
+        out["subjects"] = [
+            dict(r)
+            for r in ctx.conn.execute(
+                "SELECT subject_type, subject_id FROM record_subject WHERE source_record_id = ?"
+                " AND subject_type IN ('asset', 'interface', 'operation') ORDER BY 1, 2 LIMIT 50",
+                (data["source_record_id"],),
+            )
+        ]
+        out["attempts"] = [
+            r[0]
+            for r in ctx.conn.execute(
+                "SELECT attempt_id FROM attempt_evidence WHERE evidence_id = ?"
+                " AND engagement_id = ? ORDER BY 1 LIMIT 50",
+                (record_id, eid),
+            )
+        ]
+        out["findings"] = [
+            dict(r)
+            for r in ctx.conn.execute(
+                "SELECT finding_id, link_type FROM finding_link WHERE target_id = ?"
+                " AND engagement_id = ? ORDER BY 1 LIMIT 50",
+                (record_id, eid),
+            )
+        ]
     if subject_type == "import_batch":
         data["summary"] = json.loads(data["summary"])
     if subject_type == "source_record":
@@ -184,6 +212,54 @@ def get_record(ctx: ServiceContext, engagement_id: str, record_id: str) -> dict[
             )
         ]
     return out
+
+
+def list_evidence(
+    ctx: ServiceContext,
+    engagement_id: str,
+    *,
+    kind: str | None = None,
+    batch: str | None = None,
+    after: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Evidence metadata page (no content): hashes, source, redaction policy, request summary."""
+    eid = _view(ctx, engagement_id, "inventory.evidence")
+    clauses, params = ["e.engagement_id = ?"], [eid]
+    if kind is not None:
+        if kind not in ("http_exchange", "inventory_row", "api_definition"):
+            raise ValidationFailed("unknown evidence kind", kind=kind[:40])
+        clauses.append("e.kind = ?")
+        params.append(kind)
+    if batch is not None:
+        clauses.append("e.import_batch_id = ?")
+        params.append(batch)
+    if after is not None:
+        clauses.append("e.id > ?")
+        params.append(after)
+    lim = _bound(limit)
+    where = " AND ".join(clauses)  # fixed clause strings only; values are bound
+    rows = ctx.conn.execute(
+        "SELECT e.id, e.kind, e.import_batch_id, e.source_record_id, e.original_sha256,"  # noqa: S608
+        " e.derived_sha256, e.derived_size, e.truncated, e.redaction_policy, e.created_at,"
+        " b.source_name, b.adapter,"
+        " CASE WHEN json_valid(e.content) THEN json_extract(e.content, '$.request.method') END"
+        " AS method,"
+        " CASE WHEN json_valid(e.content) THEN json_extract(e.content, '$.request.url') END"
+        " AS url,"
+        " CASE WHEN json_valid(e.content) THEN json_extract(e.content, '$.response.status') END"
+        " AS status"
+        " FROM evidence_artifact e JOIN import_batch b ON b.id = e.import_batch_id"
+        " WHERE " + where + " ORDER BY e.id LIMIT ?",
+        (*params, lim + 1),
+    ).fetchall()
+    items = [dict(r) for r in rows[:lim]]
+    return {
+        "items": items,
+        "next_cursor": items[-1]["id"] if len(rows) > lim else None,
+        "limit": lim,
+        "notice": UNTRUSTED_NOTICE,
+    }
 
 
 def relationships(
@@ -235,8 +311,38 @@ def relationships(
         "depth": depth,
         "edges": edges,
         "nodes": sorted(seen),
+        "labels": node_labels(ctx.conn, eid, seen),
         "truncated": truncated,
     }
+
+
+_LABEL_SQL = {
+    "ast": "SELECT id, identity_key AS label FROM asset WHERE engagement_id = ? AND id IN ({})",
+    "ifc": "SELECT id, identity_key AS label FROM interface WHERE engagement_id = ? AND id IN ({})",
+    "opr": "SELECT id, method || ' ' || path || CASE WHEN graphql_operation_name IS NOT NULL"
+    " THEN ' ' || graphql_operation_name ELSE '' END AS label FROM operation"
+    " WHERE engagement_id = ? AND id IN ({})",
+    "prm": "SELECT id, location || ' ' || name AS label FROM parameter"
+    " WHERE engagement_id = ? AND id IN ({})",
+}
+
+
+def node_labels(conn: sqlite3.Connection, eid: str, ids: Iterable[str]) -> dict[str, str]:
+    """Short display labels (redacted inventory text) for graph nodes; unknown ids are omitted."""
+    by_prefix: dict[str, list[str]] = {}
+    for i in ids:
+        by_prefix.setdefault(i.split("_", 1)[0], []).append(i)
+    out: dict[str, str] = {}
+    for prefix, group in by_prefix.items():
+        template = _LABEL_SQL.get(prefix)
+        if template is None:
+            continue
+        for start in range(0, len(group), 400):
+            chunk = group[start : start + 400]
+            sql = template.format(", ".join("?" * len(chunk)))
+            for row in conn.execute(sql, (eid, *chunk)):
+                out[row[0]] = str(row[1])[:200]
+    return out
 
 
 _WORD = re.compile(r"[\w.-]+", re.UNICODE)

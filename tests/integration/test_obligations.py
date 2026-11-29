@@ -438,3 +438,29 @@ def test_zero_denominator_is_not_available() -> None:
     assert cov["execution_completion"]["display"] == "not available"
     assert cov["execution_completion"]["value"] is None
     assert cov["evidence_reviewed_coverage"]["display"] == "not available"
+
+
+def test_coverage_sets_match_counts() -> None:
+    """Every displayed coverage number links to exactly the obligations it counts."""
+    import test_reports
+
+    c, eid = test_reports.engagement_with_work()
+    cov = obl.coverage(c, eid)
+
+    def size(name: str) -> int:
+        total, after = 0, None
+        while True:
+            page = obl.list_obligations(c, eid, coverage_set=name, after=after, limit=200)
+            total += len(page["items"])
+            after = page["next_cursor"]
+            if after is None:
+                return total
+
+    assert size("applicable") == cov["applicable"]
+    assert size("completed") == cov["execution_completion"]["numerator"]
+    assert size("reviewed") == cov["evidence_reviewed_coverage"]["numerator"]
+    for name, count in cov["counts"].items():
+        assert size(name) == count, name
+    assert cov["evidence_reviewed_coverage"]["numerator"] > 0  # the set is exercised
+    with pytest.raises(ValidationFailed):
+        obl.list_obligations(c, eid, coverage_set="bogus")

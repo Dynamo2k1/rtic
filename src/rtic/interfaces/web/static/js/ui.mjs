@@ -1,0 +1,242 @@
+// Shared components: data tables with keyboard navigation, filters, pager, dialogs, JSON viewer.
+import { h, clear, append, errorBox } from "./dom.mjs";
+
+// ------------------------------------------------------------------ toast
+
+export function toast(text, tone = "") {
+  const box = document.getElementById("toast");
+  const msg = h("div", { class: `msg ${tone}`, role: tone === "bad" ? "alert" : "status" }, text);
+  box.append(msg);
+  setTimeout(() => msg.remove(), tone === "bad" ? 9000 : 4500);
+}
+
+// ------------------------------------------------------------------ table
+
+/**
+ * columns: [{ label, cell: (row) => Node|string, class?, num? }]
+ * opts: { caption, rowId(row), selected, onOpen(row), empty }
+ * Rows are focusable; ArrowUp/ArrowDown (or j/k) move, Enter/Space opens, Home/End jump.
+ */
+export function table(columns, rows, opts = {}) {
+  if (!rows.length) return h("p", { class: "empty" }, opts.empty || "Nothing to show.");
+  const tbody = h("tbody");
+  const t = h(
+    "table",
+    { class: "grid" },
+    opts.caption ? h("caption", {}, opts.caption) : null,
+    h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col", class: c.num ? "num" : c.class || null }, c.label)))),
+    tbody,
+  );
+  rows.forEach((row, i) => {
+    const id = opts.rowId ? opts.rowId(row) : null;
+    const tr = h("tr", {
+      tabindex: i === 0 || id === opts.selected ? "0" : "-1",
+      "aria-selected": id && id === opts.selected ? "true" : "false",
+      dataset: id ? { id } : {},
+    });
+    for (const c of columns) {
+      const v = c.cell(row);
+      tr.append(h("td", { class: [c.num ? "num" : "", c.class || ""].join(" ").trim() || null }, v ?? ""));
+    }
+    if (opts.onOpen) {
+      tr.addEventListener("click", (ev) => {
+        if (ev.target.closest("a,button,input,select")) return;
+        opts.onOpen(row, tr);
+      });
+    }
+    tbody.append(tr);
+  });
+  tbody.addEventListener("keydown", (ev) => {
+    const tr = ev.target.closest("tr");
+    if (!tr || ev.target !== tr) return;
+    const all = [...tbody.rows];
+    let idx = all.indexOf(tr);
+    if (ev.key === "ArrowDown" || ev.key === "j") idx = Math.min(all.length - 1, idx + 1);
+    else if (ev.key === "ArrowUp" || ev.key === "k") idx = Math.max(0, idx - 1);
+    else if (ev.key === "Home") idx = 0;
+    else if (ev.key === "End") idx = all.length - 1;
+    else if ((ev.key === "Enter" || ev.key === " ") && opts.onOpen) {
+      ev.preventDefault();
+      opts.onOpen(rows[idx], tr);
+      return;
+    } else return;
+    ev.preventDefault();
+    all.forEach((r) => r.setAttribute("tabindex", "-1"));
+    all[idx].setAttribute("tabindex", "0");
+    all[idx].focus();
+  });
+  return h("div", { class: "table-wrap" }, t);
+}
+
+export function markSelected(container, id) {
+  for (const tr of container.querySelectorAll("tbody tr")) {
+    tr.setAttribute("aria-selected", tr.dataset.id === id ? "true" : "false");
+  }
+}
+
+// ------------------------------------------------------------------ filters and pager
+
+/** fields: [{ name, label, options: [[value, label]] } | { name, label, input: "text", placeholder }] */
+export function filters(fields, values, onChange) {
+  const form = h("form", { class: "filters", role: "search", "aria-label": "Filters" });
+  for (const f of fields) {
+    let control;
+    if (f.options) {
+      control = h(
+        "select",
+        { name: f.name },
+        h("option", { value: "" }, f.any || "any"),
+        f.options.map(([v, l]) => h("option", { value: v, selected: values[f.name] === v }, l ?? v)),
+      );
+      control.addEventListener("change", () => onChange(read()));
+    } else {
+      control = h("input", {
+        name: f.name,
+        type: "search",
+        value: values[f.name] || "",
+        placeholder: f.placeholder || "",
+        "data-filter-input": "",
+        size: f.size || 18,
+      });
+      control.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          onChange(read());
+        }
+      });
+    }
+    form.append(h("label", { class: "field" }, h("span", {}, f.label), control));
+  }
+  const reset = h("button", { type: "button", class: "ghost" }, "Clear filters");
+  reset.addEventListener("click", () => onChange({}));
+  form.append(reset);
+  form.addEventListener("submit", (ev) => ev.preventDefault());
+  function read() {
+    const out = {};
+    for (const el of form.elements) if (el.name && el.value) out[el.name] = el.value;
+    return out;
+  }
+  return form;
+}
+
+export function pager(page, onNext, onFirst) {
+  const box = h("div", { class: "pager" });
+  box.append(h("span", {}, `${page.items.length} shown`));
+  if (onFirst) box.append(h("button", { type: "button", onclick: onFirst }, "First page"));
+  if (page.next_cursor) box.append(h("button", { type: "button", onclick: () => onNext(page.next_cursor) }, "Next page"));
+  else box.append(h("span", { class: "muted" }, "end of list"));
+  return box;
+}
+
+// ------------------------------------------------------------------ dialogs
+
+/**
+ * Form dialog. fields: [{ name, label, type: text|textarea|select|checkbox|number|file, options,
+ * value, required, hint }]. onSubmit(values) returns a promise; errors are shown in the dialog.
+ */
+export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmit, danger = false }) {
+  const dlg = document.getElementById("dialog");
+  clear(dlg);
+  const err = h("p", { class: "form-error", role: "alert" });
+  const form = h("form", { class: "stack", method: "dialog", novalidate: true });
+  for (const f of fields) {
+    const id = `f-${f.name}`;
+    let control;
+    if (f.type === "textarea") control = h("textarea", { id, name: f.name, required: f.required, maxlength: f.max || 10000 }, f.value || "");
+    else if (f.type === "select") {
+      control = h(
+        "select",
+        { id, name: f.name, required: f.required },
+        f.options.map(([v, l]) => h("option", { value: v, selected: f.value === v }, l ?? v)),
+      );
+    } else if (f.type === "checkbox") control = h("input", { id, name: f.name, type: "checkbox", checked: f.value });
+    else control = h("input", { id, name: f.name, type: f.type || "text", value: f.value ?? "", required: f.required, placeholder: f.placeholder || "", accept: f.accept || null });
+    form.append(
+      h(
+        "label",
+        { class: "field", for: id },
+        h("span", {}, f.label, f.required ? h("span", { "aria-hidden": "true" }, " *") : null),
+        control,
+        f.hint ? h("span", { class: "hint" }, f.hint) : null,
+      ),
+    );
+  }
+  const submit = h("button", { type: "submit", class: danger ? "danger" : "primary" }, submitLabel);
+  const cancel = h("button", { type: "button", onclick: () => dlg.close() }, "Cancel");
+  dlg.append(
+    h("div", { class: "dlg-head" }, h("h2", { id: "dlg-title" }, title)),
+    h("div", { class: "dlg-body" }, intro ? h("p", { class: "sub" }, intro) : null, form, err),
+    h("div", { class: "dlg-foot" }, cancel, submit),
+  );
+  dlg.setAttribute("aria-labelledby", "dlg-title");
+  submit.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    err.textContent = "";
+    const values = {};
+    for (const f of fields) {
+      const el = form.elements[f.name];
+      if (f.type === "checkbox") values[f.name] = el.checked;
+      else if (f.type === "file") values[f.name] = el.files?.[0] || null;
+      else values[f.name] = el.value.trim();
+      if (f.required && !values[f.name]) {
+        err.textContent = `${f.label} is required.`;
+        el.focus();
+        return;
+      }
+    }
+    submit.disabled = true;
+    try {
+      await onSubmit(values);
+      dlg.close();
+    } catch (e) {
+      err.textContent = `${e.code ? e.code + ": " : ""}${e.message}`;
+      if (e.details?.errors) err.textContent += " " + e.details.errors.map((x) => `${x.field}: ${x.problem}`).join("; ");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  form.addEventListener("submit", (ev) => ev.preventDefault());
+  dlg.showModal();
+  const first = form.querySelector("input,select,textarea");
+  (first || submit).focus();
+}
+
+// ------------------------------------------------------------------ inert JSON viewer
+
+const REDACTED = /\[REDACTED:[a-z_]+:[0-9a-f]{12}\]/;
+
+export function jsonView(value, depth = 0) {
+  if (value === null || value === undefined) return h("span", { class: "z" }, "null");
+  if (typeof value === "string") {
+    return h("span", { class: REDACTED.test(value) ? "s redacted" : "s" }, JSON.stringify(value));
+  }
+  if (typeof value === "number" || typeof value === "boolean") return h("span", { class: "n" }, String(value));
+  const isArr = Array.isArray(value);
+  const entries = isArr ? value.map((v, i) => [i, v]) : Object.entries(value);
+  if (!entries.length) return h("span", { class: "z" }, isArr ? "[]" : "{}");
+  const det = h("details", { open: depth < 2 });
+  det.append(h("summary", {}, isArr ? `[${entries.length}]` : `{${entries.length}}`));
+  for (const [k, v] of entries) {
+    det.append(h("div", { class: "line" }, h("span", { class: "k" }, isArr ? `${k}: ` : `${JSON.stringify(String(k))}: `), jsonView(v, depth + 1)));
+  }
+  return det;
+}
+
+// ------------------------------------------------------------------ async view helper
+
+/** Render `load()` into `el`, with loading and error states and a retry button. */
+export async function load(el, loader, render) {
+  clear(el);
+  el.setAttribute("aria-busy", "true");
+  el.append(h("p", { class: "loading", role: "status" }, "Loading"));
+  try {
+    const data = await loader();
+    clear(el);
+    append(el, [render(data)]);
+  } catch (e) {
+    clear(el);
+    el.append(errorBox(e, () => load(el, loader, render)));
+  } finally {
+    el.removeAttribute("aria-busy");
+  }
+}

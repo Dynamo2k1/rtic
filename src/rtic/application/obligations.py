@@ -422,11 +422,39 @@ _FILTERS = {
 }
 
 
+_APPLICABLE = "o.applicability = 'applicable'"
+_COMPLETED = _APPLICABLE + " AND o.execution = 'completed'"
+_EVIDENCED = (
+    "EXISTS (SELECT 1 FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
+)
+# Named sets matching the coverage counts exactly, so every displayed number can link to the
+# records behind it. Keep in step with coverage() below (test_coverage_sets_match_counts).
+COVERAGE_SETS = {
+    "applicable": _APPLICABLE,
+    "completed": _COMPLETED,
+    "reviewed": _COMPLETED + " AND o.freshness IN ('current', 'retested')"
+    " AND o.review = 'accepted' AND o.outcome IN ('no_issue_observed', 'issue_observed')"
+    " AND " + _EVIDENCED,
+    "incomplete": _APPLICABLE + " AND o.execution != 'completed'",
+    "completed_unreviewed": _COMPLETED + " AND o.review != 'accepted'",
+    "completed_without_evidence": _COMPLETED + " AND NOT " + _EVIDENCED,
+    "blocked": _APPLICABLE + " AND o.execution = 'blocked'",
+    "cancelled": _APPLICABLE + " AND o.execution = 'cancelled'",
+    "stale": _APPLICABLE + " AND o.freshness IN ('stale', 'needs_retest')",
+    "inconclusive": _COMPLETED + " AND o.outcome = 'inconclusive'",
+    "issue_observed": _COMPLETED + " AND o.outcome = 'issue_observed'",
+    "no_issue_observed": _COMPLETED + " AND o.outcome = 'no_issue_observed'",
+    "unknown_applicability": "o.applicability = 'unknown'",
+    "not_applicable": "o.applicability = 'not_applicable'",
+}
+
+
 def list_obligations(
     ctx: ServiceContext,
     engagement_id: str,
     *,
     filters: dict[str, str] | None = None,
+    coverage_set: str | None = None,
     control_id: str | None = None,
     subject_id: str | None = None,
     freshness: str | None = None,
@@ -453,6 +481,10 @@ def list_obligations(
     if freshness:
         clauses.append("o.freshness = ?")
         params.append(freshness)
+    if coverage_set:
+        if coverage_set not in COVERAGE_SETS:
+            raise ValidationFailed("unknown coverage set", supported=sorted(COVERAGE_SETS))
+        clauses.append("(" + COVERAGE_SETS[coverage_set] + ")")
     if control_id:
         clauses.append("t.control_id = ?")
         params.append(control_id)

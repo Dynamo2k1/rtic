@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29 (Phase 2b adapters)_
+_Last updated: 2026-11-29 (Phase 6)_
 
 ## Verified state
 - **Phase 0:** verified (docs/phases/phase-0.md).
@@ -35,23 +35,35 @@ _Last updated: 2026-11-29 (Phase 2b adapters)_
     export has been tested, so the format is cross-checked only against an independent open-source parser.
   - Migration 0006 (checked table rebuilds), redaction policy `redaction/2` (URL-valued headers) and MCP
     contract v1.2 (additive).
-- **Test status:** `uv run pytest -q` → 373 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Phase 6 (local workbench):** gate verified (docs/phases/phase-6.md, ADR-0012). `rtic ui` is loopback-only
+  and human-only, uses session, CSRF, Origin and Host checks with a strict CSP, and adds no new runtime
+  dependency. 12 working views with keyboard workflows, a command palette, deep links and an inspector. Every
+  overview count links to exactly its records.
+  - **Browser end-to-end:** 18 tests pass in Chrome. axe finds 0 WCAG A/AA violations in dark and light.
+    Screenshots were reviewed at 1440, 1280 and 390 px wide, with no overflow.
+  - **HTTP security:** 16 tests over real loopback.
+  - **Not built:** research notebook (no data model yet), graph grouping or filters, export field selection.
+- **Test status:** `uv run pytest -q` → 390 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 18 passed.
   **Open flake:** 1 of 16 full runs on 2026-11-29 had one failure. Its name was lost because only the last line
   of output was kept. The other 15 runs passed. Together with the single unreproduced failure in Phase 5b, this
   points to a rare timing-sensitive test, most likely among the concurrency or lease tests. When it happens
   again, keep the full pytest output (the `-ra` summary names the test).
-- **Not implemented yet:** HTML report; Phase 6 workbench UI;
+- **Not implemented yet:** HTML report; research notebook;
   Phase 7 release engineering (CI, SBOM, dependency audit). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
-Phase 6: a local, loopback-only workbench over the same application services. It covers the engagement overview,
-scope editor, inventory (showing declared versus observed), the obligation matrix, an inert evidence viewer,
-timeline and diff. Spec §12 sets the UI acceptance rules: screenshots at three sizes, keyboard-only workflows
-and WCAG AA contrast.
+Phase 7, release engineering:
+- CI (lint, types, tests, smoke, browser tests).
+- Wheel and sdist build, then a clean install from the built artifact in a fresh venv.
+- Dependency and licence audit, and an SBOM.
+- A reproducible demo (`scripts/seed_demo.py` plus `rtic ui`).
+- A release checklist and a security review summary.
 
 Open follow-ups:
-- Verify Burp XML against one real *Save items* export of synthetic traffic.
+- Verify Burp XML against a real *Save items* export.
 - Show declared-only operations in reports and the brief.
+- Identify the rare unreproduced test failure (keep full pytest output).
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

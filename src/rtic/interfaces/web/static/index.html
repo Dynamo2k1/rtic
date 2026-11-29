@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>RTIC workbench</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/js/app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <header class="topbar">
+      <span class="brand">RTIC <small>workbench</small></span>
+      <label>
+        <span class="sr-only">Engagement</span>
+        <select id="engagement" aria-label="Engagement"></select>
+      </label>
+      <button id="palette-open" class="ghost" type="button" aria-keyshortcuts="Control+K">
+        <span class="palette-label">Jump to, search or paste an ID</span> <kbd>Ctrl K</kbd>
+      </button>
+      <span class="spacer"></span>
+      <button id="theme" class="ghost" type="button" aria-pressed="false">Light theme</button>
+      <button id="help" class="ghost" type="button" aria-keyshortcuts="Shift+?">Shortcuts <kbd>?</kbd></button>
+    </header>
+    <nav id="nav" aria-label="Sections"></nav>
+    <main id="main" tabindex="-1" aria-live="polite" aria-busy="true">
+      <p class="loading">Loading workbench</p>
+    </main>
+    <aside id="inspector" aria-label="Record inspector" hidden></aside>
+    <footer class="statusbar" id="status" role="status"></footer>
+    <dialog id="palette" aria-label="Command palette"></dialog>
+    <dialog id="dialog"></dialog>
+    <div id="toast" aria-live="assertive"></div>
+  </body>
+</html>

@@ -5,6 +5,16 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 6 local workbench: `rtic ui` (loopback-only, human-only, standard-library server, no-build ES-module
+  frontend, ADR-0012).
+  - Views: overview (exact count links), scope editor, inventory, relationships, assessment matrix with bulk
+    actions, evidence library, findings, timeline and diff, review queue, browser import, reports and archive
+    download, settings.
+  - Security: session, CSRF, Origin and Host checks, and a strict CSP.
+  - Tests: browser end-to-end and axe accessibility tests (`tests/browser/`); synthetic demo seeding
+    (`scripts/seed_demo.py`).
+- Services: `inventory.list_evidence`; evidence links (subjects, citing attempts, findings); graph node
+  `labels`; `obligations.COVERAGE_SETS` (exact coverage-count filters); `reports.render_download` (audited).
 - OpenAPI adapter (`--format openapi`, OpenAPI 3.0/3.1 and Swagger 2.0, JSON or YAML, local `$ref` only,
   `--base-url` for relative servers). Declared operations are counted apart from observed traffic
   (`declared_count`), and declared parameters include `path` (ADR-0011, docs/integrations/openapi.md).
@@ -15,6 +25,8 @@ once 0.1.0 is released.
 - Fixtures: `api-a.openapi.yaml`, `api-a-common.yaml`, `api-b.swagger.json`, `api-c.openapi.yaml`,
   `web-a.burp.xml`, and OpenAPI Initiative example documents (CC BY 4.0) in `fixtures/third-party/`.
 ### Changed
+- MCP outputs (additive, contract v1.2): `get_relationships` carries node `labels`, and evidence records carry
+  `subjects`, `attempts` and `findings`.
 - Redaction policy `redaction/2`: query values in `Location`, `Content-Location` and `Referer` headers are now
   redacted. Policy 1 stored them after free-text scrubbing only.
 - Inventory adapter evidence is stored with kind `inventory_row` instead of `http_exchange`.

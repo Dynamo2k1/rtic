@@ -399,3 +399,36 @@ def write_report(
             detail={"file": path.name, "format": fmt, "bytes": len(data)},
         )
     return {"path": str(path), "format": fmt, "bytes": len(data)}
+
+
+_MEDIA = {
+    "markdown": ("text/markdown; charset=utf-8", "md"),
+    "json": ("application/json", "json"),
+    "csv-obligations": ("text/csv; charset=utf-8", "obligations.csv"),
+    "csv-findings": ("text/csv; charset=utf-8", "findings.csv"),
+}
+
+
+def render_download(ctx: ServiceContext, engagement_id: str, fmt: str) -> tuple[bytes, str, str]:
+    """Report bytes for a browser download: the same EXPORT check and audit as write_report."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EXPORT,
+        action="report.download",
+        subject_type="engagement",
+        subject_id=eng.id,
+        engagement_id=eng.id,
+    )
+    if fmt not in FORMATS:
+        raise ValidationFailed(f"unknown report format {fmt!r}", supported=list(FORMATS))
+    data = render_report(report_data(ctx, eng.id), fmt).encode("utf-8")
+    with ctx.write():
+        ctx.audit(
+            action="report.download",
+            subject_type="engagement",
+            subject_id=eng.id,
+            engagement_id=eng.id,
+            detail={"format": fmt, "bytes": len(data)},
+        )
+    media, ext = _MEDIA[fmt]
+    return data, media, ext

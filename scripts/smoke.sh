@@ -69,4 +69,18 @@ r export "$A" --output "$RTIC_HOME/a.rticx" | head -1
 r --workspace restored init >/dev/null
 RTIC_ACTOR=human:restorer uv run --offline -q rtic --workspace restored restore "$RTIC_HOME/a.rticx" | head -1
 r doctor
+echo "--- workbench (loopback only) ---"
+UI_LOG="$RTIC_HOME/ui.log"
+uv run --offline -q rtic ui > "$UI_LOG" 2>&1 &
+UI_PID=$!
+for _ in $(seq 1 100); do grep -q "open: " "$UI_LOG" && break; sleep 0.1; done
+URL=$(grep -o 'http://127\.0\.0\.1:[0-9]*/login?token=[^ ]*' "$UI_LOG")
+ORIGIN=${URL%%/login*}
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN/api/engagements")" = "401" ] || { echo "FAIL: API answered without a session"; kill $UI_PID; exit 1; }
+[ "$(curl -s -c "$RTIC_HOME/jar" -o /dev/null -w '%{http_code}' "$URL")" = "303" ] || { echo "FAIL: login"; kill $UI_PID; exit 1; }
+curl -s -b "$RTIC_HOME/jar" "$ORIGIN/api/engagements" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] and d['result']; print('workbench API ok:', len(d['result']), 'engagements')"
+[ "$(curl -s -b "$RTIC_HOME/jar" -H 'Host: evil.test' -o /dev/null -w '%{http_code}' "$ORIGIN/api/engagements")" = "421" ] || { echo "FAIL: foreign Host accepted"; kill $UI_PID; exit 1; }
+echo "foreign Host header refused (DNS rebinding)"
+kill $UI_PID
+grep -q "token=" <(grep -v "^open: " "$UI_LOG") && { echo "FAIL: token in server log"; exit 1; }
 echo "SMOKE OK"

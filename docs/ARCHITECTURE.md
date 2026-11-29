@@ -6,7 +6,7 @@ Every interface (CLI, MCP, later an optional HTTP/UI) calls the **same applicati
 ```mermaid
 flowchart TD
   H[Human operator] --> CLI[CLI: rtic]
-  H --> UI[Optional local workbench: Phase 6]
+  H --> UI[Loopback workbench: rtic ui, ADR-0012]
   A[Authorized MCP clients] --> MCP[MCP stdio server: Phase 4]
   CLI --> S[Application services]
   UI --> S
