@@ -23,13 +23,22 @@ accessibility checks, and no dummy controls or fabricated metrics.
     overview opens exactly the records it counts (`test_coverage_sets_match_counts`).
   - `reports.render_download`: the same EXPORT check as `write_report`, audited as `report.download`.
 
+## Live updates (added after the Phase 6 gate)
+Open views refresh themselves when the engagement changes: an import from the CLI, a result recorded in
+another window, a proposal from an AI client over MCP, or a task claim. The page polls `GET /api/e/<id>/pulse`
+(the newest successful audit event) every 5 seconds while visible. It never refreshes while a dialog is open
+or you are typing; it shows "New: … Refresh view" instead. Changes by other actors raise a notice, and a
+status-bar toggle turns auto-refresh off. RTIC never discovers anything by itself: it learns only what is
+imported or recorded (ADR-0008). Tested by the browser suite: a CLI import by another person appears
+without navigation.
+
 ## Spec §12 views: what exists and what does not
 | View | Status |
 |---|---|
 | Engagement overview | **Done.** Objective, scope, coverage with denominators, unknowns, attention lists and latest imports. Every count links to exactly its records |
 | Scope editor | **Done.** Version history, draft rules (add/remove), details, human approval with a summary, withdraw, rule explanation (raw vs normalized), and a classifier with draft preview |
 | Asset explorer | **Done.** Operations (seen versus declared), assets, full-text search, and an inspector with parameters, aliases, provenance, evidence and observed-state versions. There is no tree view; tables with filters instead |
-| Relationship graph | **Done.** On-demand neighbourhood (depth 1–3, ≤ 60 edges), legend, typed edge labels, keyboard-focusable nodes and an equivalent edge table. Grouping and edge-type filters are **not** implemented |
+| Relationship graph | **Done.** Tree layouts (left to right, the default, and top to bottom) showing asset → origin → operation → parameter, plus a radial layout. Depth 1–3, ≤ 200 edges, legend, dashed non-tree links, root picker, keyboard-focusable nodes (Enter inspects, R re-roots) and an equivalent edge table. Grouping and edge-type filters are **not** implemented |
 | Assessment matrix | **Done.** A dense table of the five dimensions plus attempts, evidence count, priority and context, with filters including the exact coverage sets, keyboard navigation, and bulk "set execution" and "set applicability". Each item is updated separately with its own row version and audit entry |
 | Evidence library | **Done.** Kind (observed, declared, inventory), hashes, source, redaction policy, inert JSON viewer, supports, cited-by and findings |
 | Finding review | **Done.** Draft, confirmed and rejected; supporting and contradicting evidence; confirm or reject with the service's evidence rule enforced and its refusal shown; new draft form. Owner editing and retest-record display are **not** implemented |

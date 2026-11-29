@@ -236,72 +236,90 @@ export function inventory(main) {
 
 const NODE_NAMES = { ast: "asset", ifc: "interface", opr: "operation", prm: "parameter", evd: "evidence", src: "source record" };
 
+const LAYOUTS = [
+  ["tree-h", "Tree, left to right"],
+  ["tree-v", "Tree, top to bottom"],
+  ["radial", "Radial"],
+];
+
 export function graph(main) {
   const p = state.route.params;
   clear(main);
-  main.append(...head("Relationships", "A bounded neighbourhood around one record (depth 1 to 3, at most 60 edges). The table below lists the same edges for keyboard and screen reader use."));
-  if (!p.root) {
-    const box = h("div");
-    main.append(box);
-    load(box, () => api.get(`${E()}/assets`, { limit: 50 }), (page) => [
-      h("p", {}, "Choose a starting record. You can also open Relationships from any operation or asset in the inspector."),
-      table(
-        [
-          { label: "Asset", cell: (r) => h("a", { href: href("graph", { root: r.id }) }, r.identity_key) },
-          { label: "Interfaces", cell: (r) => r.interfaces, num: true },
-        ],
-        page.items,
-        { empty: "No assets yet." },
-      ),
-    ]);
-    return;
-  }
-  const depth = Math.max(1, Math.min(3, Number(p.depth) || 1));
-  const controls = h(
-    "div",
-    { class: "filters" },
-    h("label", { class: "field" }, h("span", {}, "Depth"), (() => {
-      const sel = h("select", { name: "depth" }, [1, 2, 3].map((d) => h("option", { value: d, selected: d === depth }, String(d))));
-      sel.addEventListener("change", () => setParams({ depth: sel.value }));
-      return sel;
-    })()),
-    h("a", { class: "btn", href: href("graph", { root: p.root, depth, sel: p.root }) }, "Inspect root"),
+  main.append(
+    ...head(
+      "Relationships",
+      "Asset → origin → operation → parameter, plus provenance links. Bounded to depth 3 and 200 edges. Click a node to inspect it; double-click it (or press R) to make it the root. The table below lists the same edges.",
+    ),
   );
-  main.append(controls);
   const box = h("div");
   main.append(box);
-  load(box, () => api.get(`${E()}/graph/${p.root}`, { depth, limit: 60 }), (g) => {
-    const labels = g.labels || {};
-    const label = (id) => labels[id] || id;
-    const out = h("div");
-    out.append(
-      h("div", { class: "legend", "aria-label": "Legend" }, Object.entries(NODE_NAMES).map(([k, v]) => h("span", {}, h("span", { class: `swatch t-${k}`, "aria-hidden": "true" }), v))),
+  load(box, () => api.get(`${E()}/assets`, { limit: 200 }), (assets) => {
+    const root = p.root || assets.items[0]?.id;
+    if (!root) return h("p", { class: "empty" }, "No assets yet. Import a HAR, OpenAPI, Burp or inventory file first.");
+    const depth = Math.max(1, Math.min(3, Number(p.depth) || 3));
+    const layout = LAYOUTS.some(([k]) => k === p.layout) ? p.layout : "tree-h";
+    const select = (name, label, options, value, onChange) => {
+      const el = h("select", { name }, options.map(([v, l]) => h("option", { value: v, selected: String(v) === String(value) }, l)));
+      el.addEventListener("change", () => onChange(el.value));
+      return h("label", { class: "field" }, h("span", {}, label), el);
+    };
+    const rootOptions = assets.items.map((a) => [a.id, a.identity_key]);
+    if (!rootOptions.some(([v]) => v === root)) rootOptions.unshift([root, "current record"]);
+    const controls = h(
+      "div",
+      { class: "filters" },
+      select("root", "Root", rootOptions, root, (v) => setParams({ root: v })),
+      select("layout", "Layout", LAYOUTS, layout, (v) => setParams({ layout: v })),
+      select("depth", "Depth", [[1, "1"], [2, "2"], [3, "3"]], depth, (v) => setParams({ depth: v })),
+      h("a", { class: "btn", href: href("graph", { ...p, root, sel: root }) }, "Inspect root"),
     );
-    out.append(drawGraph(g, label));
-    if (g.truncated) out.append(h("p", { class: "notice" }, "Neighbourhood truncated at 60 edges. Re-centre on a node to explore further."));
-    out.append(
-      h("h2", {}, `Edges (${g.edges.length})`),
-      table(
-        [
-          { label: "From", cell: (e) => h("a", { href: href("graph", { root: e.src_id, depth }) }, `${NODE_NAMES[e.src_id.slice(0, 3)] || e.src_type}: ${label(e.src_id)}`), class: "path" },
-          { label: "Relation", cell: (e) => e.rel_type.replaceAll("_", " ") },
-          { label: "To", cell: (e) => h("a", { href: href("graph", { root: e.dst_id, depth }) }, `${NODE_NAMES[e.dst_id.slice(0, 3)] || e.dst_type}: ${label(e.dst_id)}`), class: "path" },
-        ],
-        g.edges,
-        { empty: "This record has no relationships yet." },
-      ),
-    );
-    return out;
+    const body = h("div");
+    load(body, () => api.get(`${E()}/graph/${root}`, { depth, limit: 200 }), (g) => {
+      const labels = g.labels || {};
+      const label = (id) => labels[id] || id;
+      const kind = (id) => NODE_NAMES[id.slice(0, 3)] || "record";
+      const out = h("div");
+      out.append(h("div", { class: "legend", "aria-label": "Legend" }, Object.entries(NODE_NAMES).map(([k, v]) => h("span", {}, h("span", { class: `swatch t-${k}`, "aria-hidden": "true" }), v)), h("span", {}, h("span", { class: "dash", "aria-hidden": "true" }), "other link")));
+      const actions = {
+        inspect: (id) => setParams({ sel: id }),
+        reroot: (id) => setParams({ root: id, sel: id }),
+      };
+      out.append(layout === "radial" ? drawRadial(g, label, actions) : drawTree(g, label, layout === "tree-v" ? "v" : "h", actions));
+      if (g.truncated) out.append(h("p", { class: "notice" }, "Truncated at 200 edges. Re-root on a node or lower the depth to see the rest."));
+      out.append(
+        h("h2", {}, `Edges (${g.edges.length})`),
+        table(
+          [
+            { label: "From", cell: (e) => h("a", { href: href("graph", { ...p, root: e.src_id }) }, `${kind(e.src_id)}: ${label(e.src_id)}`), class: "path" },
+            { label: "Relation", cell: (e) => e.rel_type.replaceAll("_", " ") },
+            { label: "To", cell: (e) => h("a", { href: href("graph", { ...p, root: e.dst_id }) }, `${kind(e.dst_id)}: ${label(e.dst_id)}`), class: "path" },
+          ],
+          g.edges,
+          { empty: "This record has no relationships yet." },
+        ),
+      );
+      return out;
+    });
+    return [controls, body];
   });
 }
 
-function drawGraph(g, label) {
-  const W = 900;
-  const H = 460;
-  const cx = W / 2;
-  const cy = H / 2;
-  // Breadth-first rings around the root.
-  const ring = new Map([[g.root, 0]]);
+function nodeEvents(node, id, actions) {
+  node.addEventListener("click", () => actions.inspect(id));
+  node.addEventListener("dblclick", () => actions.reroot(id));
+  node.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      actions.inspect(id);
+    } else if (ev.key === "r" || ev.key === "R") {
+      ev.preventDefault();
+      actions.reroot(id);
+    }
+  });
+}
+
+/** Breadth-first spanning tree from the root; children sorted by kind, then label. */
+function spanningTree(g, label) {
   const adj = new Map();
   for (const e of g.edges) {
     for (const [a, b] of [[e.src_id, e.dst_id], [e.dst_id, e.src_id]]) {
@@ -309,18 +327,109 @@ function drawGraph(g, label) {
       adj.get(a).push(b);
     }
   }
+  const order = { ast: 0, ifc: 1, opr: 2, prm: 3, evd: 4, src: 5 };
+  const children = new Map([[g.root, []]]);
+  const depthOf = new Map([[g.root, 0]]);
+  const treeEdges = new Set();
   const queue = [g.root];
   while (queue.length) {
     const n = queue.shift();
-    for (const m of adj.get(n) || []) {
-      if (!ring.has(m)) {
-        ring.set(m, ring.get(n) + 1);
-        queue.push(m);
-      }
+    const next = (adj.get(n) || []).filter((m) => !depthOf.has(m));
+    next.sort((x, y) => (order[x.slice(0, 3)] ?? 9) - (order[y.slice(0, 3)] ?? 9) || label(x).localeCompare(label(y)));
+    for (const m of [...new Set(next)]) {
+      if (depthOf.has(m)) continue;
+      depthOf.set(m, depthOf.get(n) + 1);
+      children.get(n).push(m);
+      children.set(m, []);
+      treeEdges.add(`${n}|${m}`).add(`${m}|${n}`);
+      queue.push(m);
     }
   }
+  return { children, depthOf, treeEdges };
+}
+
+function drawTree(g, label, orient, actions) {
+  const { children, depthOf, treeEdges } = spanningTree(g, label);
+  // Tidy layout: leaves take consecutive slots; a parent sits at the middle of its children.
+  const slot = new Map();
+  let next = 0;
+  const place = (n) => {
+    const kids = children.get(n) || [];
+    if (!kids.length) slot.set(n, next++);
+    else {
+      kids.forEach(place);
+      slot.set(n, (slot.get(kids[0]) + slot.get(kids[kids.length - 1])) / 2);
+    }
+  };
+  place(g.root);
+  const maxDepth = Math.max(0, ...depthOf.values());
+  const horizontal = orient === "h";
+  const COL = horizontal ? 270 : 190; // distance between levels
+  const ROW = horizontal ? 24 : 150; // distance between siblings
+  const PAD = 24;
+  const at = (id) => {
+    const d = depthOf.get(id) ?? 0;
+    const b = slot.get(id) ?? 0;
+    return horizontal ? [PAD + d * COL, PAD + b * ROW] : [PAD + 60 + b * ROW, PAD + d * COL * 0.55];
+  };
+  const W = horizontal ? PAD * 2 + maxDepth * COL + 260 : PAD * 2 + 120 + Math.max(1, next) * ROW;
+  const H = horizontal ? PAD * 2 + Math.max(1, next) * ROW : PAD * 2 + 40 + maxDepth * COL * 0.55;
+  const svg = s("svg", {
+    class: "graph tree",
+    width: W,
+    height: H,
+    viewBox: `0 0 ${W} ${H}`,
+    role: "group",
+    "aria-label": `Relationship tree rooted at ${label(g.root)}: ${depthOf.size} records, ${g.edges.length} edges. The edge table below has the same content.`,
+  });
+  const links = s("g");
+  for (const e of g.edges) {
+    const [x1, y1] = at(e.src_id);
+    const [x2, y2] = at(e.dst_id);
+    const tree = treeEdges.has(`${e.src_id}|${e.dst_id}`);
+    // A cubic curve along the main axis keeps parent-to-child links readable.
+    const d = horizontal
+      ? `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`
+      : `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`;
+    links.append(s("path", { d, class: tree ? "link" : "link extra" }, s("title", { text: e.rel_type.replaceAll("_", " ") })));
+  }
+  svg.append(links);
+  for (const id of depthOf.keys()) {
+    const [x, y] = at(id);
+    const prefix = id.slice(0, 3);
+    const text = label(id);
+    const short = horizontal ? (text.length > 36 ? text.slice(0, 35) + "…" : text) : text.length > 22 ? text.slice(0, 21) + "…" : text;
+    const kids = (children.get(id) || []).length;
+    const node = s(
+      "g",
+      { class: `node${id === g.root ? " root" : ""}`, tabindex: "0", role: "button", "aria-label": `${NODE_NAMES[prefix] || "record"} ${text}${kids ? `, ${kids} children` : ""}. Enter inspects, R makes it the root`, transform: `translate(${x},${y})` },
+      s("circle", { r: id === g.root ? 7 : 5, class: `t-${NODE_NAMES[prefix] ? prefix : "other"}` }),
+      horizontal
+        ? s("text", { x: 10, y: 4, text: short })
+        : s("text", { x: 0, y: 20, "text-anchor": "middle", text: short }),
+      s("title", { text: `${NODE_NAMES[prefix] || ""} ${text} (${id})` }),
+    );
+    nodeEvents(node, id, actions);
+    svg.append(node);
+  }
+  const scroller = h("div", { class: "graph-scroll", tabindex: "0", role: "region", "aria-label": "Relationship tree (scrollable)" }, svg);
+  // Start with the root in view (wide top-down trees would otherwise open on their left edge).
+  const [rx, ry] = at(g.root);
+  requestAnimationFrame(() => {
+    scroller.scrollLeft = Math.max(0, rx - scroller.clientWidth / 2);
+    scroller.scrollTop = Math.max(0, ry - scroller.clientHeight / 2);
+  });
+  return scroller;
+}
+
+function drawRadial(g, label, actions) {
+  const W = 900;
+  const H = 520;
+  const cx = W / 2;
+  const cy = H / 2;
+  const { depthOf } = spanningTree(g, label);
   const byRing = new Map();
-  for (const [id, r] of ring) {
+  for (const [id, r] of depthOf) {
     if (!byRing.has(r)) byRing.set(r, []);
     byRing.get(r).push(id);
   }
@@ -330,19 +439,17 @@ function drawGraph(g, label) {
   for (const [r, ids] of byRing) {
     if (r === 0) continue;
     const radius = (maxR * r) / rings;
-    ids.sort();
     ids.forEach((id, i) => {
       const angle = (2 * Math.PI * i) / ids.length - Math.PI / 2 + r * 0.3;
       pos.set(id, [cx + radius * Math.cos(angle) * 1.6, cy + radius * Math.sin(angle)]);
     });
   }
-  const svg = s("svg", { class: "graph", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Relationship graph around ${label(g.root)}: ${g.nodes.length} records, ${g.edges.length} edges. The edge table below has the same content.` });
+  const svg = s("svg", { class: "graph", viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": `Radial relationship graph around ${label(g.root)}: ${depthOf.size} records, ${g.edges.length} edges. The edge table below has the same content.` });
   const edgeLayer = s("g");
   for (const e of g.edges) {
     const [x1, y1] = pos.get(e.src_id) || [cx, cy];
     const [x2, y2] = pos.get(e.dst_id) || [cx, cy];
     edgeLayer.append(s("line", { x1, y1, x2, y2 }, s("title", { text: e.rel_type })));
-    if (g.edges.length <= 24) edgeLayer.append(s("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 3, class: "edge-label", "text-anchor": "middle", text: e.rel_type.replaceAll("_", " ") }));
   }
   svg.append(edgeLayer);
   for (const [id, [x, y]] of pos) {
@@ -350,19 +457,12 @@ function drawGraph(g, label) {
     const text = label(id);
     const node = s(
       "g",
-      { class: `node${id === g.root ? " root" : ""}`, tabindex: "0", role: "link", "aria-label": `${NODE_NAMES[prefix] || "record"} ${text}: re-centre`, transform: `translate(${x},${y})` },
+      { class: `node${id === g.root ? " root" : ""}`, tabindex: "0", role: "button", "aria-label": `${NODE_NAMES[prefix] || "record"} ${text}. Enter inspects, R makes it the root`, transform: `translate(${x},${y})` },
       s("circle", { r: id === g.root ? 9 : 6, class: `t-${NODE_NAMES[prefix] ? prefix : "other"}` }),
-      s("text", { x: 11, y: 4, text: text.length > 34 ? text.slice(0, 33) + "…" : text }),
+      s("text", { x: 11, y: 4, text: text.length > 30 ? text.slice(0, 29) + "…" : text }),
       s("title", { text: `${NODE_NAMES[prefix] || ""} ${text}` }),
     );
-    const go = () => setParams({ root: id, sel: id });
-    node.addEventListener("click", go);
-    node.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        go();
-      }
-    });
+    nodeEvents(node, id, actions);
     svg.append(node);
   }
   return svg;

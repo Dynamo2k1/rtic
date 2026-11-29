@@ -386,3 +386,15 @@ def test_login_token_never_logged(capsys: pytest.CaptureFixture[str]) -> None:
         thread.join(5)
     err = capsys.readouterr().err
     assert "/login" in err and server.token not in err and "guess" not in err
+
+
+def test_pulse_changes_only_when_the_engagement_changes(wb: tuple[Client, str]) -> None:
+    client, eid = wb
+    client.login()
+    first = client.get(f"/e/{eid}/pulse").json()["result"]
+    again = client.get(f"/e/{eid}/pulse").json()["result"]
+    assert first["seq"] == again["seq"] > 0  # reads do not move the pulse
+    client.post(f"/e/{eid}/scope/draft", {"copy_active": True})
+    after = client.get(f"/e/{eid}/pulse").json()["result"]
+    assert after["seq"] > first["seq"]
+    assert after["latest"]["action"] == "scope.draft" and after["latest"]["actor"] == "human:tester"

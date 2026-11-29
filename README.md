@@ -52,7 +52,9 @@ scanners, provides no shell, and has no exploitation features.
 - **Local workbench** (`rtic ui`): a loopback-only browser workbench for the same human actor. It has an overview
   where every number opens its records, a scope editor, inventory, relationships, the assessment matrix with
   bulk actions, an evidence library, findings, timeline and diff, a review queue, import, and reports and export.
-  It is keyboard-first (Ctrl+K), has dark and light themes, and renders evidence as inert text. It needs no
+  It is keyboard-first (Ctrl+K), has dark and light themes, and renders evidence as inert text. The
+  relationship view draws a tree (asset → origin → operation → parameter). Open views update live when new
+  imports, results or AI proposals arrive. It needs no
   build step and no extra dependency ([details](docs/phases/phase-6.md)).
 
 - **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent

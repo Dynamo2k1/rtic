@@ -5,6 +5,9 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Workbench: tree layouts for relationships (left to right and top to bottom, plus radial) and live updates.
+  Open views refresh when the engagement changes (imports, results, AI proposals, task claims), using
+  `GET /api/e/<id>/pulse` and an on/off toggle.
 - Phase 7 release engineering:
   - GitHub Actions CI (SHA-pinned; Python 3.12–3.14; browser; package and audit) and `scripts/ci.sh` (the
     same steps on a fresh clone);

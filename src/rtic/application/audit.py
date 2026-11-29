@@ -23,3 +23,32 @@ def list_events(
         after_seq=max(0, after_seq),
         limit=max(1, min(limit, MAX_PAGE)),
     )
+
+
+def pulse(ctx: ServiceContext, engagement_id: str) -> dict[str, object]:
+    """Cheap change detector for live views: the newest successful event of the engagement.
+
+    Every committed change (imports, attempts, reviews, proposals from AI clients, task claims)
+    writes an audit event, so a different ``seq`` means something changed since the last look.
+    """
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW, action="audit.pulse", subject_type="audit_event", engagement_id=eng.id
+    )
+    row = ctx.conn.execute(
+        "SELECT e.seq, e.action, e.subject_id, e.created_at, a.kind || ':' || a.name AS actor"
+        " FROM audit_event e JOIN actor a ON a.id = e.actor_id"
+        " WHERE e.engagement_id = ? AND e.outcome = 'success' ORDER BY e.seq DESC LIMIT 1",
+        (eng.id,),
+    ).fetchone()
+    if row is None:
+        return {"seq": 0, "latest": None}
+    return {
+        "seq": int(row["seq"]),
+        "latest": {
+            "action": row["action"],
+            "subject_id": row["subject_id"],
+            "created_at": row["created_at"],
+            "actor": row["actor"],
+        },
+    }

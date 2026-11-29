@@ -902,6 +902,44 @@ pre.text {
   stroke: var(--border-strong);
 }
 
+.graph-scroll {
+  overflow: auto;
+  max-height: 72vh;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.graph.tree {
+  height: auto;
+  width: auto;
+  border: 0;
+  display: block;
+}
+
+.graph path.link {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.graph path.link.extra {
+  stroke-dasharray: 4 3;
+  stroke: var(--faint);
+}
+
+.graph g.node {
+  cursor: pointer;
+}
+
+.legend .dash {
+  display: inline-block;
+  width: 18px;
+  border-top: 2px dashed var(--faint);
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
 .graph .edge-label {
   fill: var(--faint);
 }

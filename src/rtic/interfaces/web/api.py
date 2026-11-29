@@ -18,6 +18,7 @@ from pydantic import ValidationError as PydanticError
 
 from rtic import __version__
 from rtic.application import (
+    audit,
     briefing,
     engagements,
     history,
@@ -134,6 +135,11 @@ def timeline(req: Request) -> dict[str, Any]:
         after_seq=req.qint("after_seq", 0, lo=0, hi=2**62),
         limit=req.qint("limit", 50, hi=200),
     )
+
+
+@router.get("/e/{eid}/pulse")
+def engagement_pulse(req: Request) -> dict[str, object]:
+    return audit.pulse(req.ctx, req.params["eid"])
 
 
 @router.get("/e/{eid}/imports")

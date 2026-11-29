@@ -383,18 +383,65 @@ await test("reports: audited Markdown download", async () => {
   await page.context().close();
 });
 
-await test("relationships: bounded graph with labels and an equivalent edge table", async () => {
+await test("relationships: tree layouts (horizontal and vertical), radial, inspect and re-root", async () => {
   const page = await newPage();
-  await view(page, "graph", `root=${seed.login_operation}&depth=2`);
-  await page.waitForSelector("svg.graph g.node");
-  const nodes = await page.locator("svg.graph g.node").count();
+  // Default: first asset as root, depth 3, horizontal tree.
+  await view(page, "graph");
+  await page.waitForSelector("svg.graph.tree g.node");
+  const nodes = await page.locator("svg.graph.tree g.node").count();
   const rows = await page.locator("tbody tr").count();
-  assert(nodes > 2 && rows > 1, `graph ${nodes} nodes, ${rows} edges`);
-  const label = await page.locator("svg.graph g.node.root text").textContent();
-  assert(label.includes("/api/login"), "root labelled");
-  await page.locator("svg.graph g.node:not(.root)").first().focus();
+  assert(nodes > 10 && rows >= nodes - 1, `tree ${nodes} nodes, ${rows} edges`);
+  const rootLabel = await page.locator("svg.graph g.node.root text").textContent();
+  assert(rootLabel.includes("example.test"), "asset root by default");
+  // Levels run left to right: an operation sits to the right of the asset root.
+  const [rx, ox] = await page.evaluate(() => {
+    const x = (el) => el.getBoundingClientRect().x;
+    const root = document.querySelector("svg.graph g.node.root");
+    const op = [...document.querySelectorAll("svg.graph g.node")].find((n) => /\/api\/login/.test(n.textContent));
+    return [x(root), x(op)];
+  });
+  assert(ox > rx + 300, "operations are two levels to the right of the asset");
+  await page.screenshot({ path: join(ART, "shots", "graph-tree-horizontal.png") });
+  // Click inspects; R re-roots.
+  const login = page.locator("svg.graph g.node", { hasText: "/api/login" }).first();
+  await login.focus();
   await page.keyboard.press("Enter");
-  await page.waitForURL((u) => !u.toString().includes(`root=${seed.login_operation}`));
+  await page.waitForSelector(`#inspector:not([hidden]) h2:has-text('${seed.login_operation}')`);
+  await login.focus();
+  await page.keyboard.press("r");
+  await page.waitForURL((u) => u.toString().includes(`root=${seed.login_operation}`));
+  await page.waitForSelector("svg.graph g.node.root text:has-text('/api/login')");
+  // Vertical tree: levels run top to bottom.
+  await view(page, "graph", "layout=tree-v");
+  await page.waitForSelector("svg.graph.tree g.node");
+  const [ry, oy] = await page.evaluate(() => {
+    const y = (el) => el.getBoundingClientRect().y;
+    const root = document.querySelector("svg.graph g.node.root");
+    const op = [...document.querySelectorAll("svg.graph g.node")].find((n) => /\/api\/login/.test(n.textContent));
+    return [y(root), y(op)];
+  });
+  assert(oy > ry + 100, "vertical layout puts deeper levels lower");
+  await page.screenshot({ path: join(ART, "shots", "graph-tree-vertical.png") });
+  await view(page, "graph", "layout=radial");
+  await page.waitForSelector("svg.graph:not(.tree) g.node");
+  await page.context().close();
+});
+
+await test("live updates: a CLI import by someone else appears without reloading", async () => {
+  const page = await newPage();
+  await view(page, "overview");
+  assert((await page.locator("#main td:has-text('api-b.swagger.json')").count()) === 0, "not imported yet");
+  await page.waitForTimeout(6000); // let the first pulse record the current state
+  execFileSync(
+    "uv",
+    ["run", "--offline", "-q", "rtic", "--workspace", "demo", "import", "file", EID, join(FIX, "api-b.swagger.json"), "--format", "openapi", "--base-url", "https://legacy.example.test"],
+    { cwd: ROOT, env: { ...env, RTIC_ACTOR: "human:other-lead" }, encoding: "utf8" },
+  );
+  await page.waitForSelector("#toast .msg:has-text('import.commit by human:other-lead')", { timeout: 15000 });
+  // The view refreshed itself: the new import is listed without any navigation.
+  await page.waitForSelector("#main td:has-text('api-b.swagger.json')", { timeout: 15000 });
+  const status = await page.locator("#status").textContent();
+  assert(status.includes("Live updates: on"), "live toggle shown");
   await page.context().close();
 });
 

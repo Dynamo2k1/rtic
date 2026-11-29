@@ -1,6 +1,7 @@
 // Workbench shell: navigation, engagement switcher, routing, status bar, palette, shortcuts.
 import { api, startSession, onConnection, connection } from "./api.mjs";
 import { h, clear, fmtTime, errorBox } from "./dom.mjs";
+import { toast } from "./ui.mjs";
 import { state, VIEWS, parseHash, href, go, setParams } from "./state.mjs";
 import { renderInspector, onChanged } from "./inspector.mjs";
 import * as work from "./views-work.mjs";
@@ -24,6 +25,60 @@ const RENDERERS = {
 
 const $ = (id) => document.getElementById(id);
 let lastViewKey = "";
+
+// ------------------------------------------------------------------ live updates
+// The page polls a cheap pulse (newest audit event) and refreshes itself when the engagement changes:
+// new imports, results recorded elsewhere, AI proposals over MCP, task claims. Nothing is pushed
+// from targets: RTIC only learns what is imported or recorded.
+const LIVE_MS = 5000;
+const live = { seq: null, eid: null, pending: null, auto: true, timer: null };
+try {
+  live.auto = localStorage.getItem("rtic.live.auto") !== "off";
+} catch {
+  live.auto = true;
+}
+
+function busy() {
+  return document.querySelector("dialog[open]") !== null || typing(document.activeElement || document.body);
+}
+
+async function pollPulse() {
+  if (document.visibilityState !== "visible" || !state.eid || connection === "unauthenticated") return;
+  let p;
+  try {
+    p = await api.get(`/e/${encodeURIComponent(state.eid)}/pulse`);
+  } catch {
+    return; // the status bar already shows connection problems
+  }
+  if (live.eid !== state.eid || live.seq === null) {
+    live.eid = state.eid;
+    live.seq = p.seq;
+    return;
+  }
+  if (p.seq <= live.seq) return;
+  live.seq = p.seq;
+  live.pending = p.latest;
+  const who = p.latest?.actor || "";
+  if (who && who !== state.session?.actor) toast(`New activity: ${p.latest.action} by ${who}`);
+  if (live.auto && !busy()) refreshNow();
+  else renderStatus();
+}
+
+function refreshNow() {
+  live.pending = null;
+  const main = $("main");
+  const top = main.scrollTop;
+  lastViewKey = "";
+  route().then(() => setTimeout(() => (main.scrollTop = top), 400));
+}
+
+function startLive() {
+  clearInterval(live.timer);
+  live.timer = setInterval(pollPulse, LIVE_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") pollPulse();
+  });
+}
 
 // ------------------------------------------------------------------ theme
 
@@ -96,6 +151,29 @@ async function renderStatus() {
     unauthenticated: h("span", { class: "bad" }, "Session expired: open the login link printed by rtic ui."),
   }[connection];
   bar.append(conn);
+  if (state.eid && connection === "ok") {
+    const toggle = h(
+      "button",
+      { type: "button", class: "ghost", "aria-pressed": live.auto ? "true" : "false", title: "Refresh views automatically when the engagement changes" },
+      live.auto ? "Live updates: on" : "Live updates: off",
+    );
+    toggle.addEventListener("click", () => {
+      live.auto = !live.auto;
+      try {
+        localStorage.setItem("rtic.live.auto", live.auto ? "on" : "off");
+      } catch {
+        /* not persisted */
+      }
+      renderStatus();
+    });
+    bar.append(toggle);
+    if (live.pending) {
+      bar.append(
+        h("span", {}, `New: ${live.pending.action} by ${live.pending.actor} at ${fmtTime(live.pending.created_at)}`),
+        h("button", { type: "button", class: "primary", onclick: refreshNow }, "Refresh view"),
+      );
+    }
+  }
   if (state.session) bar.append(h("span", {}, `${state.session.actor} · workspace ${state.session.workspace} · schema v${state.session.schema_version} · rtic ${state.session.rtic_version}`));
   if (state.eid && connection === "ok") {
     try {
@@ -318,6 +396,7 @@ async function start() {
   });
   document.addEventListener("keydown", onKey);
   window.addEventListener("hashchange", route);
+  startLive();
   try {
     state.session = await startSession();
     const [actors, engagements] = await Promise.all([api.get("/actors"), api.get("/engagements")]);
