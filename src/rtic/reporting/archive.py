@@ -24,7 +24,11 @@ from pathlib import Path
 from typing import Any
 
 FORMAT = "rtic-engagement-archive"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+# Tables added by each format version. Older archives are accepted: their missing tables are empty.
+# Restoring an older archive into a newer schema relies on migrations being additive (new tables
+# and nullable columns only); a non-additive migration must bump FORMAT_VERSION and convert.
+ADDED_IN = {2: frozenset({"subject_version", "change_record", "review_task"})}
 MAX_ENTRY_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 MAX_RATIO = 200  # uncompressed / compressed, against decompression bombs
@@ -102,6 +106,11 @@ TABLES: tuple[TableSpec, ...] = (
     ),
     TableSpec("relationship", "SELECT * FROM relationship WHERE engagement_id = ?", "id"),
     TableSpec(
+        "subject_version",
+        "SELECT * FROM subject_version WHERE engagement_id = ?",
+        "subject_id, version_no",
+    ),
+    TableSpec(
         "assessment_context",
         "SELECT * FROM assessment_context WHERE engagement_id = ?",
         "id",
@@ -143,16 +152,38 @@ TABLES: tuple[TableSpec, ...] = (
         ("created_by",),
     ),
     TableSpec(
+        "change_record",
+        "SELECT * FROM change_record WHERE engagement_id = ?",
+        "id",
+        ("detected_by", "decided_by"),
+    ),
+    TableSpec(
         "proposal",
         "SELECT * FROM proposal WHERE engagement_id = ?",
         "id",
         ("created_by", "decided_by"),
     ),
     TableSpec(
+        "review_task",
+        "SELECT * FROM review_task WHERE engagement_id = ?",
+        "id",
+        ("claimed_by", "created_by", "closed_by"),
+    ),
+    TableSpec(
         "audit_event", "SELECT * FROM audit_event WHERE engagement_id = ?", "seq", ("actor_id",)
     ),
 )
 TABLE_NAMES = frozenset(t.name for t in TABLES)
+
+
+def tables_for_format(version: int) -> frozenset[str]:
+    names = set(TABLE_NAMES)
+    for v, added in ADDED_IN.items():
+        if version < v:
+            names -= added
+    return frozenset(names)
+
+
 # Columns that are local surrogate keys and must not be carried across databases.
 DROP_COLUMNS = {"obligation_event": ("seq",), "audit_event": ("seq",)}
 
@@ -257,13 +288,20 @@ def read_archive(path: Path) -> tuple[dict[str, Any], dict[str, list[dict[str, A
             manifest = json.loads(zf.read("manifest.json"))
         except (KeyError, json.JSONDecodeError) as exc:
             raise ArchiveError("missing or invalid manifest.json") from exc
-        if manifest.get("format") != FORMAT or manifest.get("format_version") != FORMAT_VERSION:
+        version = manifest.get("format_version")
+        if (
+            manifest.get("format") != FORMAT
+            or not isinstance(version, int)
+            or isinstance(version, bool)
+            or not 1 <= version <= FORMAT_VERSION
+        ):
             raise ArchiveError("unsupported archive format or version")
+        expected = tables_for_format(version)
         tables = manifest.get("tables")
-        if not isinstance(tables, dict) or set(tables) != TABLE_NAMES:
+        if not isinstance(tables, dict) or set(tables) != expected:
             raise ArchiveError("manifest table list does not match this rtic version")
-        data: dict[str, list[dict[str, Any]]] = {}
-        for name in TABLE_NAMES:
+        data: dict[str, list[dict[str, Any]]] = {n: [] for n in TABLE_NAMES - expected}
+        for name in sorted(expected):
             blob = zf.read(f"data/{name}.jsonl")
             if hashlib.sha256(blob).hexdigest() != tables[name].get("sha256"):
                 raise ArchiveError(f"hash mismatch for {name}")

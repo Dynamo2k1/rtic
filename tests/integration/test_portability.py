@@ -14,7 +14,7 @@ from rtic.application import imports as imp
 from rtic.application import inventory as inv
 from rtic.application import obligations as obl
 from rtic.application import portability as port
-from rtic.application import proposals
+from rtic.application import proposals, tasks
 from rtic.application import scope as scope_svc
 from rtic.application.context import ServiceContext
 from rtic.errors import Conflict, PermissionDenied, ValidationFailed
@@ -77,6 +77,11 @@ def rich_engagement() -> tuple[ServiceContext, str]:
         eng.id,
         proposals.ProposalInput(kind="review_note", subject_id=other["id"], text="check again"),
     )
+    # Phase 5 history: a revised capture creates versions, change records and triage tasks.
+    revised = imp.import_file(c, eng.id, FIXTURES / "web-a-revised.har")
+    assert revised["history"]["change_records"] > 0
+    t = tasks.list_tasks(c, eng.id, kind="triage_change")["items"][0]
+    tasks.claim(agent, eng.id, t["id"])
     return c, eng.id
 
 
@@ -180,7 +185,7 @@ def test_malicious_archives_rejected(tmp_path: Path, case: str) -> None:
             bad,
             lambda n, d: (
                 n,
-                d.replace(b'"format_version": 1', b'"format_version": 9')
+                d.replace(b'"format_version": 2', b'"format_version": 9')
                 if n == "manifest.json"
                 else d,
             ),
@@ -246,3 +251,37 @@ def test_backup_and_restore_backup(tmp_path: Path) -> None:
     (bdir / "rtic.db").write_bytes((bdir / "rtic.db").read_bytes() + b"x")
     with pytest.raises(ValidationFailed, match="hash mismatch"):
         port.restore_backup(bdir, helpers.workspace_paths_only("other"))
+
+
+def test_format_v1_archive_still_restores(tmp_path: Path) -> None:
+    """Archives written before the history tables existed restore with those tables empty."""
+    c = helpers.ctx(helpers.workspace("v1src"))
+    eng = helpers.engagement(c)
+    helpers.approved_scope(c, eng, includes=("*.example.test",))
+    imp.import_file(c, eng.id, FIXTURES / "web-a.har")
+    good = tmp_path / "v2.rticx"
+    port.export_engagement(c, eng.id, good)
+    old = tmp_path / "v1.rticx"
+    dropped = {f"data/{n}.jsonl" for n in archive.ADDED_IN[2]}
+
+    def to_v1(name: str, data: bytes) -> tuple[str, bytes] | None:
+        if name in dropped:
+            return None
+        if name == "data/subject_version.jsonl":
+            return None
+        if name == "manifest.json":
+            m = json.loads(data)
+            m["format_version"] = 1
+            m["schema_version"] = 4
+            for n in archive.ADDED_IN[2]:
+                m["tables"].pop(n)
+            return name, json.dumps(m).encode()
+        return name, data
+
+    # A v1 archive has no subject versions, so obligations/attempts cannot reference them.
+    _rewrite(good, old, to_v1)
+    target = helpers.ctx(helpers.workspace("v1dst"))
+    report = port.restore_archive(target, old)
+    assert report["verified"], report
+    assert target.conn.execute("SELECT count(*) FROM subject_version").fetchone()[0] == 0
+    assert target.conn.execute("SELECT count(*) FROM operation").fetchone()[0] > 0

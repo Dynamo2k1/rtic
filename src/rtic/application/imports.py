@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
+from rtic.application import history
 from rtic.application.context import ServiceContext
 from rtic.authorization import scope_policy
 from rtic.authorization.targets import AmbiguousTarget, Target, parse_target
@@ -167,6 +168,7 @@ class _Importer:
         scope: ScopeVersion,
         redactor: Redactor,
         out_of_scope: str,
+        observes_exchanges: bool = False,
     ) -> None:
         self.ctx = ctx
         self.conn: sqlite3.Connection = ctx.conn
@@ -182,6 +184,9 @@ class _Importer:
         self._ids: dict[tuple[str, tuple[Any, ...]], str] = {}
         self._edges: set[tuple[str, str, str]] = set()
         self.op_observations: Counter[str] = Counter()
+        self.observes_exchanges = observes_exchanges
+        self.op_states: dict[str, history.OperationState] = {}
+        self.asset_states: dict[str, set[str]] = {}
 
     # -------------------------------------------------------------- helpers
 
@@ -418,6 +423,7 @@ class _Importer:
         if ifc_new:
             self._index("interface", ifc_id, ifc_key)
         self._edge("asset", asset_id, "exposes", "interface", ifc_id)
+        self.asset_states.setdefault(asset_id, set()).add(ifc_key)
         self._link(rid, "asset", asset_id)
         self._link(rid, "interface", ifc_id)
 
@@ -426,6 +432,8 @@ class _Importer:
         gql_ops: tuple[GraphQLOp | None, ...] = obs.graphql or (None,)
         query_pairs = parse_qsl(urlsplit(obs.url).query, keep_blank_values=True)
         params = self._param_names(obs, query_pairs)
+        auth = history.auth_pattern(obs.request_headers, (k for k, _ in query_pairs))
+        media = (obs.response_media_type or "").split(";", 1)[0].strip().lower()[:100]
         if t.path_ambiguous:
             self.stats.warn(f"entry {obs.index}: ambiguous path encoding kept as observed")
         for op in gql_ops:
@@ -484,7 +492,16 @@ class _Importer:
             op_params = list(params)
             if op is not None:
                 op_params += [("graphql_variable", v) for v in op.variable_names]
+            state = self.op_states.setdefault(op_id, history.OperationState())
+            if self.observes_exchanges:
+                state.exchanges = True
+                state.auth_patterns.add(auth)
+                if obs.response_status is not None:
+                    state.statuses.add(obs.response_status)
+                if media:
+                    state.media_types.add(media)
             for location, name in op_params[:MAX_PARAMS_PER_OPERATION]:
+                state.parameters.add((location, name))
                 prm_id, prm_new = self._upsert(
                     "parameter",
                     "prm",
@@ -691,13 +708,31 @@ def import_file(
                     ctx.actor.id,
                 ),
             )
-            imp = _Importer(ctx, eng.id, batch_id, scope, redactor, out_of_scope)
+            imp = _Importer(
+                ctx,
+                eng.id,
+                batch_id,
+                scope,
+                redactor,
+                out_of_scope,
+                observes_exchanges=ad.info.observes_exchanges,
+            )
             for item in parsed:
                 if isinstance(item, RejectedRow):
                     imp.rejected(item)
                 else:
                     imp.observation(item)
             imp.flush()
+            material, version_counts = history.record_versions(
+                conn, eng.id, batch_id, imp.op_states, imp.asset_states
+            )
+            stale = history.mark_stale(
+                ctx,
+                eng.id,
+                cause_type="subject_version",
+                changes=[(m.subject_id, m.version_id, "; ".join(m.reasons)) for m in material],
+                import_batch_id=batch_id,
+            )
             s = imp.stats
             summary = {
                 "batch_id": batch_id,
@@ -723,6 +758,13 @@ def import_file(
                 "redactions": redactor.summary(),
                 "scope_by_origin": {k: dict(v) for k, v in sorted(s.decisions.items())},
                 "warnings": s.warnings,
+                "history": {
+                    **version_counts,
+                    "material_changes": len(material),
+                    "change_records": stale["change_records"],
+                    "obligations_marked_stale": stale["obligations_marked_stale"],
+                    "affected_without_conclusion": stale["affected_without_conclusion"],
+                },
             }
             conn.execute(
                 "UPDATE import_batch SET summary = ? WHERE id = ?",
@@ -744,6 +786,7 @@ def import_file(
                         "quarantined",
                         "rejected",
                         "new",
+                        "history",
                     )
                 },
             )

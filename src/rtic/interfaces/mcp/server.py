@@ -22,7 +22,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field, ValidationError
 
 from rtic import __version__
-from rtic.application import briefing, engagements, inventory, proposals, scope
+from rtic.application import briefing, engagements, history, inventory, proposals, scope, tasks
 from rtic.application import obligations as obl
 from rtic.application.context import ServiceContext, open_context, parse_actor_label
 from rtic.domain.enums import ActorKind, ScopeStatus
@@ -34,7 +34,7 @@ log = logging.getLogger("rtic.mcp")
 
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_LIMIT = 100
-CONTRACT_VERSION = "rtic-mcp/1"
+CONTRACT_VERSION = "rtic-mcp/1.1"
 
 INSTRUCTIONS = f"""RTIC ({CONTRACT_VERSION}) is the system of record for an authorized security
 assessment. Start with list_engagements, then get_engagement_context for a concise brief.
@@ -44,6 +44,10 @@ assessment. Start with list_engagements, then get_engagement_context for a conci
 - You can read and you can propose (propose_observation, propose_obligation, add_review_note,
   submit_attempt_record). Proposals change nothing until a human accepts them. You cannot
   approve scope, review results, or confirm findings.
+- Coordinate with other clients through review tasks: list_review_tasks, claim_review_task
+  (a bounded lease; one winner), release_review_task. A claim grants no extra permission.
+- get_import_diff and list_changes explain what changed between imports and why conclusions
+  became stale. Only a human can confirm or dismiss a change, or accept a retest.
 - classify_scope tells you whether proposed work is in scope. It does not authorize running tools
   outside the operator's control.
 - 'no_issue_observed' means no issue was observed under recorded conditions, not that something
@@ -61,6 +65,9 @@ _READ = ToolAnnotations(
 )
 _DRAFT = ToolAnnotations(
     readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
+)
+_COORD = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
 )
 
 
@@ -458,6 +465,84 @@ class RticMCP:
                 untrusted=False,
             )
 
+        async def get_import_diff(
+            engagement_id: Id,
+            batch_id: Annotated[str | None, Field(max_length=64)] = None,
+            limit: Limit = 50,
+        ) -> dict[str, Any]:
+            """What an import changed (default: latest): new, changed, not re-observed records,
+            material-change reasons, and the conclusions it made stale."""
+            return await call(
+                lambda c: history.import_diff(c, engagement_id, batch_id, limit=limit),
+                untrusted=True,
+            )
+
+        async def list_changes(
+            engagement_id: Id,
+            status: Literal["open", "confirmed", "dismissed", "resolved"] | None = None,
+            obligation_id: Annotated[str | None, Field(max_length=64)] = None,
+            cursor: Annotated[str | None, Field(max_length=64)] = None,
+            limit: Limit = 25,
+        ) -> dict[str, Any]:
+            """Change records: why an obligation became stale and how a human triaged it."""
+            return await call(
+                lambda c: history.list_changes(
+                    c,
+                    engagement_id,
+                    status=status,
+                    obligation_id=obligation_id,
+                    after=cursor,
+                    limit=limit,
+                ),
+                untrusted=True,
+            )
+
+        async def list_review_tasks(
+            engagement_id: Id,
+            status: Literal["available", "open", "claimed", "done", "cancelled"] | None = None,
+            kind: Literal[
+                "triage_change",
+                "review_obligation",
+                "review_proposal",
+                "review_finding",
+                "documentation",
+            ]
+            | None = None,
+            cursor: Annotated[str | None, Field(max_length=64)] = None,
+            limit: Limit = 25,
+        ) -> dict[str, Any]:
+            """Review/documentation tasks. 'available' = open or with an expired lease."""
+            return await call(
+                lambda c: tasks.list_tasks(
+                    c, engagement_id, status=status, kind=kind, after=cursor, limit=limit
+                ),
+                untrusted=True,
+            )
+
+        async def get_task_status(engagement_id: Id, task_id: Id) -> dict[str, Any]:
+            """One task with its holder, lease expiry and effective status."""
+            return await call(lambda c: tasks.get_task(c, engagement_id, task_id), untrusted=True)
+
+        async def claim_review_task(
+            engagement_id: Id,
+            task_id: Id,
+            lease_seconds: Annotated[
+                int, Field(ge=tasks.MIN_LEASE_SECONDS, le=tasks.MAX_LEASE_SECONDS)
+            ] = tasks.DEFAULT_LEASE_SECONDS,
+        ) -> dict[str, Any]:
+            """Atomically claim a task (or renew your claim). Fails with conflict if held."""
+            return await call(
+                lambda c: tasks.claim(c, engagement_id, task_id, lease_seconds), untrusted=True
+            )
+
+        async def release_review_task(
+            engagement_id: Id, task_id: Id, note: OptText = ""
+        ) -> dict[str, Any]:
+            """Give back a task you hold, optionally with a note for the next person."""
+            return await call(
+                lambda c: tasks.release(c, engagement_id, task_id, note), untrusted=True
+            )
+
         for fn in (
             list_engagements,
             get_engagement_context,
@@ -470,8 +555,14 @@ class RticMCP:
             get_coverage,
             list_obligations,
             get_history,
+            get_import_diff,
+            list_changes,
+            list_review_tasks,
+            get_task_status,
         ):
             self._tool(fn, _READ)
+        for coord_fn in (claim_review_task, release_review_task):
+            self._tool(coord_fn, _COORD)
         drafts: tuple[Callable[..., Any], ...] = (
             propose_observation,
             propose_obligation,

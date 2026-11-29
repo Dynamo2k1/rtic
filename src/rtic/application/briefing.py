@@ -143,6 +143,14 @@ def engagement_brief(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
                 "SELECT id, kind, source FROM proposal WHERE engagement_id = ?"
                 " AND status = 'open' ORDER BY id LIMIT ?"
             ),
+            "open_changes": ids(
+                "SELECT id, obligation_id, status, reason FROM change_record"
+                " WHERE engagement_id = ? AND status IN ('open', 'confirmed') ORDER BY id LIMIT ?"
+            ),
+            "available_tasks": ids(
+                "SELECT id, kind, subject_id, status, lease_expires_at FROM review_task"
+                " WHERE engagement_id = ? AND status IN ('open', 'claimed') ORDER BY id LIMIT ?"
+            ),
             "proposed_attempts": ids(
                 "SELECT a.id, a.obligation_id, a.outcome FROM attempt a WHERE a.engagement_id = ?"
                 " AND a.status = 'proposed' AND NOT EXISTS (SELECT 1 FROM attempt b"

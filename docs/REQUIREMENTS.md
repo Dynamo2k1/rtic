@@ -69,7 +69,15 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-MCP-09 | Restart persistence and independent processes share state (§11, §14 gate 4) | SQLite WAL | `test_stdio_roundtrip_restart_and_cross_process` | verified (SDK client) |
 | R-MCP-10 | Resource representation of the engagement summary (§11) | `rtic://engagements/{id}/brief` | `test_resource_brief` | verified |
 | R-MCP-11 | Actual third-party client verification (Claude Code, Codex CLI, Gemini CLI) (§11) | docs/integrations/mcp-clients.md | none | blocked (owner approval to modify client config and use model quota) |
-| R-MCP-12 | Review-task leases (claim, release, status) (§11) | | | not started (Phase 5) |
+| R-MCP-12 | Review-task leases (claim, release, status) (§11) | `application/tasks.py`, MCP v1.1 | `test_review_task_leases_and_import_diff_over_mcp`, `test_claim_release_and_holder_rules` | verified |
+| R-HIST-01 | Asset and operation versions with observed state per import; history preserved (§7) | `history.record_versions`, `subject_version` | `test_first_import_creates_baseline_versions_without_changes` | verified |
+| R-HIST-02 | Explainable diff from the previous snapshot (§5 step 8) | `history.import_diff`, `rtic import diff`, `get_import_diff` | `test_import_diff_is_explainable` | verified |
+| R-HIST-03 | Material evidence marks only dependent conclusions stale, with a visible reason; prior conclusions preserved (§8, §14 gate 5) | `history.mark_stale`, ADR-0010 | `test_revised_fixture_flags_only_dependent_records` | verified |
+| R-HIST-04 | Scope-version dependency (§8) | `history.mark_stale_for_scope` in `scope.approve` | `test_scope_change_marks_only_now_out_of_scope_subjects` | verified |
+| R-HIST-05 | Review of false alarms in change detection; decisions preserved (§8) | `history.decide_change` | `test_false_alarm_dismissal_restores_freshness` | verified |
+| R-HIST-06 | Retest is a new attempt, not a rewrite; retest record (§8) | `obligations._apply_attempt`, `_as_retest_if_stale` | `test_confirm_then_retest_is_a_new_attempt` | verified |
+| R-HIST-07 | Concurrent claims produce one winner; bounded leases, expiry, explicit release (§12) | `tasks.claim` | `test_concurrent_process_claims_have_one_winner`, `test_concurrent_thread_claims_have_one_winner`, `test_expired_lease_can_be_taken_over` | verified |
+| R-HIST-08 | Archive restores on a clean workspace including history; older archives accepted (§14 gate 5) | archive format v2 | `test_export_restore_roundtrip_is_identical`, `test_format_v1_archive_still_restores` | verified |
 | R-CTX-01 | Bounded engagement brief for resumption (§5 north star, §10) | `application/briefing.py` | read roundtrip test | verified |
 | R-EXP-01 | Versioned redacted engagement archive with manifest and hashes (§13) | `reporting/archive.py`, `portability.export_engagement` | `test_export_restore_roundtrip_is_identical` | verified |
 | R-EXP-02 | Restore into an isolated workspace; same IDs, links, counts, hashes; FTS rebuilt (§13, §19) | `portability.restore_archive`, `verify_restore` | round-trip and CLI tests | verified |

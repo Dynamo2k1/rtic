@@ -172,6 +172,80 @@ def web_a() -> list[Any]:
     ]
 
 
+def web_a_revised() -> list[Any]:
+    """The same application one week later (Phase 5 change-detection fixture).
+
+    Expected, deterministic differences from web-a.har:
+    - GET /api/items: re-observed authenticated, plus one request with NO authentication
+      indicators (material: new authentication pattern) and a new query parameter 'sort'
+      (material: new parameter).
+    - POST /api/login: new JSON body field 'otp' (material: new parameter).
+    - POST /api/feedback: same inputs, new status 201 (NOT material: informational).
+    - GraphQL GetUser: identical (unchanged).
+    - GET /api/v2/items: new operation (no earlier conclusions).
+    - Everything else from web-a.har is not re-observed (absence is not removal).
+    """
+    auth = h(
+        Authorization=f"Bearer {JWT}",
+        Cookie="session=RTICFAKE-session-2; theme=dark",
+        User_Agent="synthetic",
+        X_Tenant="t-1",
+    )
+    return [
+        entry(
+            "GET",
+            "https://app.example.test/api/items?page=1&api_key=RTICFAKE-key-2",
+            t="2026-11-08T10:00:00.000Z",
+            headers=auth,
+        ),
+        entry(
+            "GET",
+            "https://app.example.test/api/items?page=1&sort=name",
+            t="2026-11-08T10:00:01.000Z",
+            headers=h(User_Agent="synthetic", X_Tenant="t-1"),
+        ),
+        entry(
+            "POST",
+            "https://app.example.test/api/login",
+            t="2026-11-08T10:00:02.000Z",
+            headers=h(Content_Type="application/json"),
+            body=json.dumps(
+                {
+                    "username": "alice",
+                    "password": "RTICFAKE-pw-2",
+                    "contact": "alice.rticfake@example.test",
+                    "otp": "RTICFAKE-otp-2",
+                }
+            ),
+        ),
+        entry(
+            "POST",
+            "https://app.example.test/api/feedback",
+            t="2026-11-08T10:02:00.000Z",
+            body=json.dumps({"message": "Thanks, works again."}),
+            status=201,
+        ),
+        entry(
+            "POST",
+            "https://api.example.test/graphql",
+            t="2026-11-08T10:01:00.000Z",
+            body=json.dumps(
+                {
+                    "operationName": "GetUser",
+                    "query": "query GetUser($id: ID!) { user(id: $id) { name } }",
+                    "variables": {"id": "2"},
+                }
+            ),
+        ),
+        entry(
+            "GET",
+            "https://app.example.test/api/v2/items?page=1",
+            t="2026-11-08T10:03:00.000Z",
+            headers=auth,
+        ),
+    ]
+
+
 def har(entries: list[Any]) -> dict[str, Any]:
     return {
         "log": {
@@ -186,6 +260,7 @@ def har(entries: list[Any]) -> dict[str, Any]:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "web-a.har").write_text(json.dumps(har(web_a()), indent=1) + "\n")
+    (OUT / "web-a-revised.har").write_text(json.dumps(har(web_a_revised()), indent=1) + "\n")
     inventory = [
         {"url": "https://app.example.test/api/items", "method": "GET", "source_id": "inv-1"},
         {

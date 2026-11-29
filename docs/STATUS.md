@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-11-29 (Phase 5)_
 
 ## Verified state
 - **Phase 0:** verified (docs/phases/phase-0.md).
@@ -21,19 +21,20 @@ _Last updated: 2026-11-29_
   that needs owner approval to edit client config and use model quota.
 - **Phase 4b (export and recovery):** verified (docs/phases/phase-4b.md): `rtic export`, `restore`, `backup` and
   `restore-backup`, with full round-trip verification. **The headless MVP (phases 1–4 plus recovery) is complete.**
-- **Test status:** `uv run pytest -q` → 284 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); Markdown and CSV reports; Phase 5 (asset versions, diff,
-  staleness, retest flow, review-task leases); Phase 6 workbench UI; Phase 7 release engineering (CI, SBOM,
-  dependency audit). Third-party MCP clients are not verified.
+- **Phase 5 (historical intelligence):** gate verified (docs/phases/phase-5.md, ADR-0010). Observed-state versions,
+  explainable import diff, material-change staleness only for dependent conclusions (and scope changes),
+  human triage of false alarms, retest as a new attempt, review-task leases with one winner across processes,
+  MCP contract v1.1 (21 tools), archive format v2.
+- **Test status:** `uv run pytest -q` → 301 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); Markdown and CSV reports; Phase 6 workbench UI;
+  Phase 7 release engineering (CI, SBOM, dependency audit). Third-party MCP clients are not verified.
 
 ## Next task
-Phase 5, historical intelligence: asset and operation versions per import batch, an import diff (new, changed and
-missing operations and parameters), dependency tracking that marks dependent obligations `stale` with a visible reason
-when material evidence changes (`revised` fixture), reviewable false-alarm dismissal, a retest as a new attempt (the
-`retested` freshness already exists), and review-task leases (claim, release, expiry; MCP tools
-`claim_review_task`, `release_review_task`, `get_task_status`). Gate: the changed fixture flags only dependent
-records, and concurrent claims produce one winner.
-Smaller independent tasks: Markdown and CSV report export (formula-injection-safe CSV), and the OpenAPI and Burp XML adapters.
+Smaller independent tasks first, because Phase 6 and the release both need them: Markdown and CSV report export
+(formula-injection-safe CSV; states scope, sources, exclusions, unknowns, denominators, definitions, date and
+limitations), then the OpenAPI (local `$ref` only) and Burp XML (defusedxml) adapters with genuine-format fixtures.
+After that, Phase 6: a local, loopback-only workbench (engagement overview, scope editor, inventory, matrix,
+evidence viewer, timeline and diff) over the same application services.
 
 ## Known blockers and risks
 - Third-party MCP client verification needs the owner's go-ahead (see docs/integrations/mcp-clients.md).

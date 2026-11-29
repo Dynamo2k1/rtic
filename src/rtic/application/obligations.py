@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from rtic.application import tasks
 from rtic.application.context import ServiceContext
 from rtic.authorization import scope_policy
 from rtic.domain.clock import now_text, parse_text, parse_user_datetime, to_text, utcnow
@@ -347,6 +348,7 @@ def generate_plan(
                         stamp,
                         ctx.actor.id,
                         stamp,
+                        _latest_version(ctx, op["id"]),
                     )
                 )
                 events.append(
@@ -370,8 +372,8 @@ def generate_plan(
         conn.executemany(
             "INSERT INTO assessment_obligation(id, engagement_id, template_id, subject_type,"
             " subject_id, context_id, applicability, applicability_rationale, na_reason,"
-            " scope_version_id, created_at, created_by, updated_at)"
-            " VALUES (?, ?, ?, 'operation', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " scope_version_id, created_at, created_by, updated_at, subject_version_id)"
+            " VALUES (?, ?, ?, 'operation', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             created_rows,
         )
         conn.executemany(
@@ -512,8 +514,17 @@ def get_obligation(ctx: ServiceContext, engagement_id: str, obligation_id: str) 
         }
         for r in ctx.conn.execute(
             "SELECT id, status, source, outcome, performed_at, summary, conditions, limitations,"
-            " accepted_from, is_retest, created_at, created_by FROM attempt"
+            " accepted_from, is_retest, subject_version_id, created_at, created_by FROM attempt"
             " WHERE obligation_id = ? ORDER BY created_at, id",
+            (ob["id"],),
+        )
+    ]
+    ob["change_records"] = [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT id, cause_type, cause_id, reason, status, detected_at, decided_at,"
+            " decision_note, resolved_by_attempt FROM change_record WHERE obligation_id = ?"
+            " ORDER BY detected_at, id LIMIT 100",
             (ob["id"],),
         )
     ]
@@ -729,7 +740,8 @@ def _insert_attempt(
     ctx.conn.execute(
         "INSERT INTO attempt(id, engagement_id, obligation_id, status, source, outcome,"
         " performed_at, summary, conditions, limitations, accepted_from, is_retest, created_at,"
-        " created_by, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " created_by, client_key, subject_version_id)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             aid,
             eid,
@@ -746,6 +758,7 @@ def _insert_attempt(
             now_text(),
             ctx.actor.id,
             a.client_key if status == "proposed" else None,
+            _latest_version(ctx, _subject_of(ctx, oid)),
         ),
     )
     ctx.conn.executemany(
@@ -773,6 +786,7 @@ def record_attempt(
     )
     ob = _load(ctx, eng.id, obligation_id)
     _check_attemptable(ob)
+    a = _as_retest_if_stale(ob, a)
     with ctx.write():
         aid = _insert_attempt(ctx, eng.id, ob["id"], a, status="recorded", source="operator")
         _apply_attempt(ctx, ob, aid, a, expected_row_version)
@@ -809,11 +823,55 @@ def _apply_attempt(
         "blocker": "",
         "next_review_at": None,
     }
+    version = _latest_version(ctx, ob["subject_id"])
+    if version is not None:
+        changes["subject_version_id"] = version
     if a.retest:
         changes["freshness"] = "retested"
     _update(
         ctx, ob, expected_row_version, changes, f"attempt {aid}: {a.outcome.value}", attempt_id=aid
     )
+    if a.retest:
+        _resolve_changes(ctx, ob["engagement_id"], ob["id"], aid)
+
+
+STALE_FRESHNESS = frozenset({"stale", "needs_retest"})
+
+
+def _as_retest_if_stale(ob: dict[str, Any], a: AttemptInput) -> AttemptInput:
+    """An attempt on a stale conclusion is a retest by definition: a new attempt, not a rewrite."""
+    if ob["freshness"] in STALE_FRESHNESS and not a.retest:
+        return a.model_copy(update={"retest": True})
+    return a
+
+
+def _latest_version(ctx: ServiceContext, subject_id: str) -> str | None:
+    row = ctx.conn.execute(
+        "SELECT id FROM subject_version WHERE subject_id = ? ORDER BY version_no DESC LIMIT 1",
+        (subject_id,),
+    ).fetchone()
+    return str(row[0]) if row else None
+
+
+def _subject_of(ctx: ServiceContext, obligation_id: str) -> str:
+    row = ctx.conn.execute(
+        "SELECT subject_id FROM assessment_obligation WHERE id = ?", (obligation_id,)
+    ).fetchone()
+    return str(row[0]) if row else ""
+
+
+def _resolve_changes(ctx: ServiceContext, eid: str, obligation_id: str, attempt_id: str) -> int:
+    """A retest attempt resolves every outstanding change record (inside a transaction)."""
+    cur = ctx.conn.execute(
+        "UPDATE change_record SET status = 'resolved', resolved_by_attempt = ?, decided_at = ?,"
+        " decided_by = ?, row_version = row_version + 1"
+        " WHERE engagement_id = ? AND obligation_id = ? AND status IN ('open', 'confirmed')",
+        (attempt_id, now_text(), ctx.actor.id, eid, obligation_id),
+    )
+    tasks.close_for_subject(
+        ctx, eid, kind="triage_change", subject_id=obligation_id, note=f"resolved by {attempt_id}"
+    )
+    return int(cur.rowcount)
 
 
 def submit_attempt_proposal(
@@ -895,6 +953,7 @@ def accept_attempt_proposal(
         ],
         retest=bool(row["is_retest"]),
     )
+    a = _as_retest_if_stale(ob, a)
     with ctx.write():
         aid = _insert_attempt(
             ctx,

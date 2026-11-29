@@ -34,6 +34,9 @@ class AdapterInfo:
     redaction: str
     limits: str
     limitations: tuple[str, ...]
+    # True when entries are real request/response exchanges (headers, status, media types), so
+    # change detection may compare authentication patterns and response types between imports.
+    observes_exchanges: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {k: list(v) if isinstance(v, tuple) else v for k, v in self.__dict__.items()}

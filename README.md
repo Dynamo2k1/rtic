@@ -1,6 +1,6 @@
 # RTIC: Red Team Intelligence Core
 
-> Pre-alpha (`0.1.0.dev0`). The headless MVP (foundation, evidence and web inventory, obligations, MCP server, export and recovery) is implemented. See [Status](docs/STATUS.md) for what is verified.
+> Pre-alpha (`0.1.0.dev0`). The headless MVP (foundation, evidence and web inventory, obligations, MCP server, export and recovery) and historical intelligence (versions, diff, stale results, retests, task leases) are implemented. See [Status](docs/STATUS.md) for what is verified.
 
 **RTIC is a local-first system of record for authorized security assessments.** It keeps the
 scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
@@ -36,13 +36,18 @@ scanners, provides no shell, and has no exploitation features.
   official MCP Python SDK client. Claude Code and Codex CLI are not yet verified
   ([client setup](docs/integrations/mcp-clients.md)).
 
+- **What changed since last time:** each import records the observed state of every operation. `rtic import diff`
+  explains what is new, changed or not re-observed. Conclusions on materially changed operations (a new parameter,
+  a new authentication pattern such as an unauthenticated request, a new response type) become **stale** with a
+  reason. A human confirms (retest needed) or dismisses the change as a false alarm, and a retest is a new attempt.
+  Review tasks have bounded claim leases, so concurrent clients get exactly one winner.
+
 - **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent
   workspace backups (`rtic backup` / `restore-backup`). Restores are checked for identical IDs, counts and evidence
   hashes.
 
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · Markdown and CSV reports · history, diff and stale-result tracking · review-task leases ·
-local workbench UI · CI and release packaging.
+OpenAPI and Burp XML imports · Markdown and CSV reports · local workbench UI · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
@@ -69,6 +74,9 @@ uv run rtic inventory search $ENG graphql
 uv run rtic pack install web-api && uv run rtic plan $ENG
 uv run rtic obligation list $ENG --applicability applicable
 uv run rtic coverage $ENG
+uv run rtic import file $ENG fixtures/synthetic/web-a-revised.har   # one week later
+uv run rtic import diff $ENG                    # what changed, and which conclusions are stale
+uv run rtic change list $ENG --status open      # confirm or dismiss each change
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
 uv run rtic audit $ENG
 ```

@@ -24,3 +24,7 @@ from that import.
 ## Not yet measured
 The large synthetic benchmark (10k assets, 50k operations, 100k obligations) depends on the Phase 2–3
 tables. The MCP read p95 depends on Phase 4. Neither has been measured, and no numbers are claimed.
+
+## Phase 5 re-check (2026-11-29)
+`scripts/bench_import.py` with subject versions and change detection: 10,000 HAR entries, 800 operations, 4,800
+parameters → 9.66 s, 80 MB peak RSS (Phase 2: about 9.5 s, 78 MB). Version recording adds about 2%.

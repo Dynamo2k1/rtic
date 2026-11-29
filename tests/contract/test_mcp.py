@@ -42,8 +42,17 @@ CONTRACT_TOOLS = {
     "propose_obligation",
     "add_review_note",
     "submit_attempt_record",
+    # contract v1.1 (Phase 5)
+    "get_import_diff",
+    "list_changes",
+    "list_review_tasks",
+    "get_task_status",
+    "claim_review_task",
+    "release_review_task",
 }
-DRAFT_TOOLS = {
+WRITE_TOOLS = {
+    "claim_review_task",
+    "release_review_task",
     "propose_observation",
     "propose_obligation",
     "add_review_note",
@@ -101,7 +110,7 @@ def test_tool_discovery_matches_frozen_contract() -> None:
     assert proto == "2026-07-28"
     for t in tools.tools:
         assert t.description
-        assert t.annotations.read_only_hint is (t.name not in DRAFT_TOOLS)
+        assert t.annotations.read_only_hint is (t.name not in WRITE_TOOLS)
         assert t.annotations.open_world_hint is False
     # No administrative or execution capability is discoverable.
     verbs = (
@@ -466,3 +475,92 @@ def test_stdio_refuses_human_actor(rtic_home: Path) -> None:
 
     with pytest.raises(Exception):  # noqa: B017 - the server process exits before handshake
         run(go())
+
+
+# ------------------------------------------------------------------ contract v1.1 (Phase 5)
+
+
+def test_review_task_leases_and_import_diff_over_mcp() -> None:
+    from rtic.application import tasks
+
+    paths, eid, _ = seeded()
+    c = helpers.ctx(paths)
+    op = c.conn.execute(
+        "SELECT id FROM operation WHERE method = 'POST' AND path = '/api/login'"
+    ).fetchone()[0]
+    for o in obl.list_obligations(c, eid, subject_id=op, limit=100)["items"]:
+        if o["applicability"] == "applicable":
+            obl.record_attempt(
+                c,
+                eid,
+                o["id"],
+                obl.AttemptInput.model_validate({"outcome": "no_issue_observed", "summary": "ok"}),
+                o["row_version"],
+            )
+    imp.import_file(c, eid, FIXTURES / "web-a-revised.har")
+    task = tasks.list_tasks(c, eid, kind="triage_change")["items"][0]
+    one = RticMCP(paths, "agent:claude-code")
+    two = RticMCP(paths, "agent:codex")
+
+    a = run(
+        session(
+            one,
+            [
+                ("list_review_tasks", {"engagement_id": eid, "status": "available"}),
+                ("claim_review_task", {"engagement_id": eid, "task_id": task["id"]}),
+                ("get_import_diff", {"engagement_id": eid}),
+                ("list_changes", {"engagement_id": eid, "status": "open"}),
+            ],
+        )
+    )
+    listed = payload(a[0])["result"]["items"]
+    assert task["id"] in {t["id"] for t in listed}
+    claimed = payload(a[1])["result"]
+    assert claimed["claimed_by_label"] == "agent:claude-code" and claimed["lease_active"]
+    diff = payload(a[2])
+    assert diff["untrusted_content"] is True
+    reasons = [
+        r for ch in diff["result"]["operations"]["changed"]["items"] for r in ch["material_reasons"]
+    ]
+    assert "new parameter body_json:otp" in reasons
+    assert payload(a[3])["result"]["items"]
+
+    b = run(
+        session(
+            two,
+            [
+                ("claim_review_task", {"engagement_id": eid, "task_id": task["id"]}),
+                ("release_review_task", {"engagement_id": eid, "task_id": task["id"]}),
+                (
+                    "claim_review_task",
+                    {"engagement_id": eid, "task_id": task["id"], "lease_seconds": 5},
+                ),
+            ],
+        )
+    )
+    assert error(b[0])["code"] == "conflict"
+    assert error(b[1])["code"] == "conflict"
+    assert b[2].is_error  # schema bound (lease_seconds >= 60) enforced before the service
+    c2 = run(
+        session(
+            one,
+            [
+                (
+                    "release_review_task",
+                    {"engagement_id": eid, "task_id": task["id"], "note": "notes drafted"},
+                ),
+                ("get_task_status", {"engagement_id": eid, "task_id": task["id"]}),
+            ],
+        )
+    )
+    assert payload(c2[1])["result"]["status"] == "open"
+    # Holding a triage task grants no authority over the change itself: there is no tool for it,
+    # and the service refuses agents.
+    from rtic.application import history
+
+    agent = helpers.ctx(paths, "agent:claude-code")
+    ch = history.list_changes(agent, eid)["items"][0]
+    from rtic.errors import PermissionDenied
+
+    with pytest.raises(PermissionDenied):
+        history.decide_change(agent, eid, ch["id"], "dismiss", "x", ch["row_version"])

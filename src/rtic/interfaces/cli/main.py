@@ -70,6 +70,14 @@ proposal_app = typer.Typer(
 )
 app.add_typer(mcp_app, name="mcp")
 app.add_typer(proposal_app, name="proposal")
+change_app = typer.Typer(
+    help="Change records: why conclusions became stale; human triage.", no_args_is_help=True
+)
+task_app = typer.Typer(
+    help="Review/documentation tasks with bounded claim leases.", no_args_is_help=True
+)
+app.add_typer(change_app, name="change")
+app.add_typer(task_app, name="task")
 
 EXIT_CODES = {
     "validation_failed": 2,
@@ -714,10 +722,68 @@ def _render_import(s: dict[str, Any]) -> str:
             ],
         )
     )
+    h = s.get("history")
+    if h:
+        lines.append(
+            "history: "
+            + ", ".join(f"{k}={v}" for k, v in h.items())
+            + ("  (see: rtic import diff)" if h.get("material_changes") else "")
+        )
     if s["warnings"]:
         lines.append("warnings:")
         lines.extend(f"  - {out._safe(w)}" for w in s["warnings"][:50])
     return "\n".join(lines)
+
+
+def _render_diff(d: dict[str, Any]) -> str:
+    ops = d["operations"]
+
+    def label(o: dict[str, Any]) -> str:
+        gql = f" [{o['graphql_operation_name']}]" if o.get("graphql_operation_name") else ""
+        return out._safe(f"{o.get('method', '?')} {o.get('origin', '')}{o.get('path', '')}{gql}")
+
+    prev = d["previous_batch"]
+    lines = [
+        f"import {d['batch']['id']} ({out._safe(d['batch']['source_name'])})"
+        + (f" vs previous {prev['id']}" if prev else " (first import)"),
+        f"operations: new={ops['new']['total']} changed={ops['changed']['total']}"
+        f" unchanged={ops['reobserved_unchanged']['total']}"
+        f" not_reobserved={ops['not_reobserved']['total']}",
+    ]
+    for o in ops["new"]["items"]:
+        lines.append(f"  + {o['id']} {label(o)}")
+    for o in ops["changed"]["items"]:
+        tag = "MATERIAL" if o["material"] else "info"
+        lines.append(f"  ~ {o['id']} {label(o)} v{o['version_no']} [{tag}]")
+        for r in o["material_reasons"]:
+            lines.append(f"      - {out._safe(r)}")
+        extra = {k: v for k, v in o["changes"].items() if k not in ("new_parameters",)}
+        if extra:
+            lines.append(f"      {out._safe(json.dumps(extra, sort_keys=True))}")
+    st = d["staleness"]
+    lines.append(
+        f"stale: change_records={st['change_records']['total']}"
+        f" affected_without_conclusion={st['affected_without_conclusion']}"
+    )
+    for ch in st["change_records"]["items"]:
+        lines.append(
+            f"  ! {ch['id']} {ch['obligation_id']} [{ch['status']}] {out._safe(ch['reason'])[:120]}"
+        )
+    lines.append("note: " + d["definitions"]["not_reobserved"])
+    return "\n".join(lines)
+
+
+@import_app.command("diff")
+def import_diff_cmd(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    batch: Annotated[str | None, typer.Option(help="Import batch id (default: latest).")] = None,
+    limit: Annotated[int, typer.Option()] = 50,
+) -> None:
+    """Explain what an import changed and which conclusions it made stale."""
+    from rtic.application.history import import_diff
+
+    _run(ctx, lambda s: import_diff(s, engagement, batch, limit=limit), _render_diff)
 
 
 @import_app.command("file")
@@ -1521,6 +1587,255 @@ def proposal_reject(
         lambda s: decide_proposal(s, engagement, proposal, False, note),
         lambda p: f"{p['id']}: rejected",
     )
+
+
+# ----------------------------------------------------------------------------- history
+
+
+@inventory_app.command("versions")
+def inventory_versions(
+    ctx: typer.Context, engagement: _Eng, record: Annotated[str, typer.Argument()]
+) -> None:
+    """Observed-state versions of an asset or operation (newest first)."""
+    from rtic.application.history import list_versions
+
+    _run(
+        ctx,
+        lambda s: list_versions(s, engagement, record),
+        lambda r: out.table(
+            ["version", "id", "batch", "material", "changes"],
+            [
+                [
+                    v["version_no"],
+                    v["id"],
+                    v["import_batch_id"],
+                    "yes" if v["material"] else "no",
+                    out._safe(json.dumps(v["changes"], sort_keys=True))[:100],
+                ]
+                for v in r["items"]
+            ],
+        ),
+    )
+
+
+def _render_change(c: dict[str, Any]) -> str:
+    return out.kv(
+        [
+            ("id", c["id"]),
+            ("obligation", c["obligation_id"]),
+            ("status", c["status"]),
+            ("cause", f"{c['cause_type']} {c['cause_id']}"),
+            ("reason", out._safe(c["reason"])),
+            ("freshness before", c["freshness_before"]),
+            ("detected", c["detected_at"]),
+            ("decided", c["decided_at"] or "-"),
+            ("note", out._safe(c["decision_note"]) or "-"),
+            ("resolved by", c["resolved_by_attempt"] or "-"),
+            ("row_version", c["row_version"]),
+        ]
+    )
+
+
+@change_app.command("list")
+def change_list(
+    ctx: typer.Context,
+    engagement: _Eng,
+    status: Annotated[
+        str | None, typer.Option(help="open | confirmed | dismissed | resolved")
+    ] = None,
+    obligation: Annotated[str | None, typer.Option()] = None,
+    limit: Annotated[int, typer.Option()] = 50,
+) -> None:
+    """List change records (why obligations became stale)."""
+    from rtic.application.history import list_changes
+
+    _run(
+        ctx,
+        lambda s: list_changes(s, engagement, status=status, obligation_id=obligation, limit=limit),
+        lambda r: out.table(
+            ["id", "obligation", "status", "reason"],
+            [
+                [c["id"], c["obligation_id"], c["status"], out._safe(c["reason"])[:90]]
+                for c in r["items"]
+            ],
+        ),
+    )
+
+
+@change_app.command("show")
+def change_show(
+    ctx: typer.Context, engagement: _Eng, change: Annotated[str, typer.Argument()]
+) -> None:
+    """Show one change record."""
+    from rtic.application.history import get_change
+
+    _run(ctx, lambda s: get_change(s, engagement, change), _render_change)
+
+
+@change_app.command("confirm")
+def change_confirm(
+    ctx: typer.Context,
+    engagement: _Eng,
+    change: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()],
+    expected: _Expected,
+) -> None:
+    """Confirm that a change matters: the obligation needs a retest (human reviewers only)."""
+    from rtic.application.history import decide_change
+
+    _run(
+        ctx,
+        lambda s: decide_change(s, engagement, change, "confirm", note, expected),
+        _render_change,
+    )
+
+
+@change_app.command("dismiss")
+def change_dismiss(
+    ctx: typer.Context,
+    engagement: _Eng,
+    change: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()],
+    expected: _Expected,
+) -> None:
+    """Dismiss a change as a false alarm; the prior conclusion becomes current again."""
+    from rtic.application.history import decide_change
+
+    _run(
+        ctx,
+        lambda s: decide_change(s, engagement, change, "dismiss", note, expected),
+        _render_change,
+    )
+
+
+def _render_task(t: dict[str, Any]) -> str:
+    return out.kv(
+        [
+            ("id", t["id"]),
+            ("kind", t["kind"]),
+            ("title", out._safe(t["title"])),
+            ("subject", t["subject_id"] or "-"),
+            ("status", t["effective_status"]),
+            ("holder", t["claimed_by_label"] or "-"),
+            ("lease expires", t["lease_expires_at"] or "-"),
+            ("claims", t["claim_count"]),
+            ("note", out._safe(t["note"]) or "-"),
+        ]
+    )
+
+
+@task_app.command("list")
+def task_list(
+    ctx: typer.Context,
+    engagement: _Eng,
+    status: Annotated[
+        str | None, typer.Option(help="available | open | claimed | done | cancelled")
+    ] = None,
+    kind: Annotated[str | None, typer.Option()] = None,
+    limit: Annotated[int, typer.Option()] = 50,
+) -> None:
+    """List review tasks."""
+    from rtic.application.tasks import list_tasks
+
+    _run(
+        ctx,
+        lambda s: list_tasks(s, engagement, status=status, kind=kind, limit=limit),
+        lambda r: out.table(
+            ["id", "kind", "status", "holder", "lease expires", "title"],
+            [
+                [
+                    t["id"],
+                    t["kind"],
+                    t["effective_status"],
+                    t["claimed_by_label"] or "-",
+                    t["lease_expires_at"] or "-",
+                    out._safe(t["title"])[:60],
+                ]
+                for t in r["items"]
+            ],
+        ),
+    )
+
+
+@task_app.command("show")
+def task_show(ctx: typer.Context, engagement: _Eng, task: Annotated[str, typer.Argument()]) -> None:
+    """Show one task and its lease."""
+    from rtic.application.tasks import get_task
+
+    _run(ctx, lambda s: get_task(s, engagement, task), _render_task)
+
+
+@task_app.command("create")
+def task_create(
+    ctx: typer.Context,
+    engagement: _Eng,
+    title: Annotated[str, typer.Option()],
+    kind: Annotated[str, typer.Option()] = "documentation",
+    subject: Annotated[str | None, typer.Option()] = None,
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Create a review or documentation task."""
+    from rtic.application.tasks import CreateTask, create_task
+
+    _run(
+        ctx,
+        lambda s: create_task(
+            s, engagement, CreateTask(kind=kind, title=title, subject_id=subject, note=note)
+        ),
+        _render_task,
+    )
+
+
+@task_app.command("claim")
+def task_claim(
+    ctx: typer.Context,
+    engagement: _Eng,
+    task: Annotated[str, typer.Argument()],
+    lease_seconds: Annotated[int, typer.Option()] = 900,
+) -> None:
+    """Claim a task (bounded lease; renews your own claim)."""
+    from rtic.application.tasks import claim
+
+    _run(ctx, lambda s: claim(s, engagement, task, lease_seconds), _render_task)
+
+
+@task_app.command("release")
+def task_release(
+    ctx: typer.Context,
+    engagement: _Eng,
+    task: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Release a task you hold."""
+    from rtic.application.tasks import release
+
+    _run(ctx, lambda s: release(s, engagement, task, note), _render_task)
+
+
+@task_app.command("done")
+def task_done(
+    ctx: typer.Context,
+    engagement: _Eng,
+    task: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()] = "",
+) -> None:
+    """Mark a task done (humans)."""
+    from rtic.application.tasks import close
+
+    _run(ctx, lambda s: close(s, engagement, task, "done", note), _render_task)
+
+
+@task_app.command("cancel")
+def task_cancel(
+    ctx: typer.Context,
+    engagement: _Eng,
+    task: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option()],
+) -> None:
+    """Cancel a task (humans; a note is required)."""
+    from rtic.application.tasks import close
+
+    _run(ctx, lambda s: close(s, engagement, task, "cancelled", note), _render_task)
 
 
 # ----------------------------------------------------------------------------- portability

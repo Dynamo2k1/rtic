@@ -42,6 +42,7 @@ INFO = AdapterInfo(
         "paths are kept exactly as observed; no automatic route templating",
         "HAR 1.2 specification text not re-verified (see docs/RESEARCH.md)",
     ),
+    observes_exchanges=True,
 )
 
 

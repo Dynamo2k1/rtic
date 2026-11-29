@@ -110,10 +110,13 @@ def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
         raise ValidationFailed(f"archive rejected: {exc}") from exc
     conn = ctx.conn
     schema = migrations.current_version(conn)
-    if manifest.get("schema_version") != schema:
+    archived_schema = manifest.get("schema_version")
+    if not isinstance(archived_schema, int) or isinstance(archived_schema, bool):
+        raise ValidationFailed("archive manifest has no valid schema_version")
+    if archived_schema > schema:
         raise ValidationFailed(
-            f"archive schema {manifest.get('schema_version')} does not match "
-            f"workspace schema {schema}; migrate first"
+            f"archive schema {archived_schema} is newer than workspace schema {schema}; "
+            "upgrade rtic and migrate the workspace first"
         )
     eng_rows = data["engagement"]
     if len(eng_rows) != 1 or eng_rows[0]["id"] != manifest.get("engagement_id"):
@@ -170,6 +173,7 @@ def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
                 "parameter",
                 "record_subject",
                 "relationship",
+                "subject_version",
                 "assessment_context",
                 "assessment_obligation",
                 "attempt",
@@ -177,7 +181,9 @@ def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
                 "obligation_event",
                 "finding",
                 "finding_link",
+                "change_record",
                 "proposal",
+                "review_task",
                 "audit_event",
             ):
                 for row in data[table]:

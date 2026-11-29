@@ -39,6 +39,22 @@ r import file "$A" fixtures/synthetic/web-a.har | head -1
 r pack install web-api
 r plan "$A" | grep -E "created|applicability"
 r coverage "$A" | grep -E "execution completion|evidence-reviewed"
+echo "--- phase 5: conclude, import a revised capture, triage, retest, task lease ---"
+LOGIN_OP=$(j inventory operations "$A" --method POST | python3 -c "import json,sys; print([o['id'] for o in json.load(sys.stdin)['result']['items'] if o['path']=='/api/login'][0])")
+for O in $(j obligation list "$A" --subject "$LOGIN_OP" --applicability applicable | python3 -c "import json,sys; print(' '.join(o['id'] for o in json.load(sys.stdin)['result']['items']))"); do
+  V=$(j obligation show "$A" "$O" | field "['row_version']")
+  r obligation attempt "$A" "$O" no_issue_observed --summary "smoke" --expected-version "$V" >/dev/null
+done
+r import file "$A" fixtures/synthetic/web-a-revised.har | grep -E "^history"
+r import diff "$A" | grep -E "operations:|MATERIAL|stale:"
+CHG=$(j change list "$A" --status open | field "['items'][0]['id']")
+r change dismiss "$A" "$CHG" --note "otp optional; not in tested flow" --expected-version 1 | grep -E "^status"
+TSK=$(j task list "$A" --status available | field "['items'][0]['id']")
+RTIC_ACTOR=agent:smoke-a uv run --offline -q rtic task claim "$A" "$TSK" | grep -E "^holder"
+if RTIC_ACTOR=agent:smoke-b uv run --offline -q rtic task claim "$A" "$TSK" 2>/dev/null; then
+  echo "FAIL: second claim won"; exit 1
+fi
+echo "second claim refused (one winner)"
 echo "--- export and restore into an isolated workspace ---"
 r export "$A" --output "$RTIC_HOME/a.rticx" | head -1
 r --workspace restored init >/dev/null

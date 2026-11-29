@@ -1,6 +1,8 @@
-# MCP interface: contract v1
+# MCP interface: contract v1.1
 
 **Status:** frozen for v0.1 (2026-11-29). The contract changes only through a new contract version noted here.
+**v1.1** (Phase 5, additive): `get_import_diff`, `list_changes`, `list_review_tasks`, `get_task_status`,
+`claim_review_task` and `release_review_task`. Nothing from v1 changed.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
 
@@ -8,6 +10,8 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 - The **actor is fixed at launch** (`--actor agent:<client>`), and the server refuses `human:` actors. Nothing in a
   request can change the actor or its permissions, which are the agent permissions of ADR-0005: view, draft and claim.
 - Optional `--engagement <id>` flags restrict the server to those engagements. Others behave as not found.
+- Review-task claims are coordination only: holding a task grants no permission. Only humans triage
+  change records, close tasks or accept retests.
 - There is no administrative capability: no scope approval, review, evidence raw access, retention, export,
   import or deletion. There is also no SQL, shell, file, HTTP or generic execution tool.
 - Every call opens its own short transaction-scoped connection. Writes are attributed to the actor and
@@ -44,21 +48,26 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `propose_observation` | draft | `engagement_id`, `subject_id`, `statement`, `confidence` (low, medium, high), `evidence_ids`=[], `client_key`? | Proposal record (`status: open`, `source: ai_suggestion`) |
 | `propose_obligation` | draft | `engagement_id`, `operation_id`, `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |
 | `add_review_note` | draft | `engagement_id`, `subject_id`, `note`, `client_key`? | Note record |
+| `get_import_diff` | read (v1.1) | `engagement_id`, `batch_id`? (default latest), `limit`=50 | New, changed (with material-change reasons), re-observed and not re-observed operations, new parameters, assets and interfaces, change records created by the import, definitions |
+| `list_changes` | read (v1.1) | `engagement_id`, `status`? (open, confirmed, dismissed, resolved), `obligation_id`?, `cursor`?, `limit` | Change records: cause, reason, freshness before, triage decision |
+| `list_review_tasks` | read (v1.1) | `engagement_id`, `status`? (`available`, open, claimed, done, cancelled), `kind`?, `cursor`?, `limit` | Task page with holder, lease expiry and `effective_status` (`lease_expired` when the lease has run out). Notes may come from other clients, so responses are marked untrusted |
+| `get_task_status` | read (v1.1) | `engagement_id`, `task_id` | One task |
+| `claim_review_task` | coordination (v1.1) | `engagement_id`, `task_id`, `lease_seconds`=900 (60–7200) | Claimed task. Atomic: concurrent claims produce one winner, the others get `conflict`. The holder may renew, and an expired lease can be taken over |
+| `release_review_task` | coordination (v1.1) | `engagement_id`, `task_id`, `note`="" | Task open again; holder only (`conflict` otherwise) |
 | `submit_attempt_record` | draft | `engagement_id`, `obligation_id`, `outcome`, `summary`, `conditions`?, `limitations`?, `evidence_ids`=[], `client_key`? | Proposed attempt. It changes nothing until a human accepts it |
 
 ## Resources
 - `rtic://engagements/{engagement_id}/brief`: the same brief as `get_engagement_context`, for clients that read
   resources. Critical data is always available through tools as well.
 
-## Not in v1
-- Review-task leases (`claim_review_task`, `release_review_task`, `get_task_status`) arrive with Phase 5.
+## Not in v1.1
 - Streamable HTTP transport (it would be loopback-only and authenticated).
 - Prompt templates.
 
 ## Client compatibility matrix
 | Client | Version | Transport | Discovery | Read | Draft | Error path | Persistence across restart | Status |
 |---|---|---|---|---|---|---|---|---|
-| MCP Python SDK `Client`, in-process | 2.3.0 | memory | 15 tools, annotations, schemas | pass | pass | pass (unknown args, bounds, not found, restriction) | n/a | **passed** (`tests/contract/test_mcp.py`) |
+| MCP Python SDK `Client`, in-process | 2.3.0 | memory | 21 tools (v1.1), annotations, schemas | pass | pass | pass (unknown args, bounds, not found, restriction) | n/a | **passed** (`tests/contract/test_mcp.py`) |
 | MCP Python SDK `Client` → `rtic mcp serve` subprocess | 2.3.0 | stdio | pass | pass | pass (idempotent `client_key`) | pass | pass: restart, second client process, two concurrent servers | **passed** (`test_stdio_roundtrip_restart_and_cross_process`) |
 | Claude Code | 2.1.332 (installed) | stdio | | | | | | **not tested**: needs the owner's approval to add the server to client config and spend model usage |
 | Codex CLI | 0.166.0 (installed) | stdio | | | | | | **not tested** (same reason) |

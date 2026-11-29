@@ -8,6 +8,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from rtic.application import history
 from rtic.application.context import ServiceContext
 from rtic.authorization import scope_policy
 from rtic.authorization.targets import parse_ports, parse_rule, parse_schemes
@@ -455,6 +456,9 @@ def approve(
         )
         if cur.rowcount != 1:
             raise Conflict("draft was modified concurrently; review again")
+        approved = repo.get_scope_version(conn, eng.id, sv.id)
+        assert approved is not None
+        stale = history.mark_stale_for_scope(ctx, eng.id, approved)
         ctx.audit(
             action=action,
             subject_type="scope_version",
@@ -465,6 +469,8 @@ def approve(
                 "rules": len(sv.rules),
                 "superseded": previous.id if previous else None,
                 "source_ref": sv.source_ref,
+                "obligations_marked_stale": stale["obligations_marked_stale"],
+                "change_records": stale["change_records"],
             },
         )
     return repo.get_scope_version(ctx.conn, eng.id, sv.id)  # type: ignore[return-value]

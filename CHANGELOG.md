@@ -5,6 +5,11 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Phase 5 historical intelligence: observed-state versions of assets and operations (migration 0005),
+  deterministic material-change rules (ADR-0010), staleness of dependent conclusions with change records and
+  reasons (also on scope changes), human triage (`rtic change confirm|dismiss`), retests as new attempts,
+  `rtic import diff`, `rtic inventory versions`, review-task leases (`rtic task …`), MCP contract v1.1 (+6 tools),
+  archive format v2 (v1 still restores), and the `web-a-revised.har` fixture.
 - Phase 4b export and recovery: `rtic export` (redacted `.rticx` archive with manifest and hashes), `rtic restore`
   (validated, collision-aware, verified restore into an isolated workspace), `rtic backup` and
   `rtic restore-backup` (SQLite online backup plus key and manifest, verified restore).

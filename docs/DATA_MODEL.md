@@ -59,6 +59,18 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 | `obligation_event` | Append-only history of every dimension change, with reason and attempt | No UPDATE or DELETE |
 | `finding` / `finding_link` | Draft, confirmed or rejected findings linked to attempts and supporting or contradicting evidence | Confirmed or rejected ⇔ reviewer set |
 
+## Implemented (migration 0004: proposals)
+| Table | Purpose | Key invariants |
+|---|---|---|
+| `proposal` | Draft observations, review notes and obligation proposals (AI or operator) awaiting a human decision | Open ⇔ undecided; unique `client_key` per actor |
+
+## Implemented (migration 0005: history, ADR-0010)
+| Table | Purpose | Key invariants |
+|---|---|---|
+| `subject_version` | Observed state of an asset or operation per import, written only when it differs from the previous version; `changes` against all earlier versions, `material` flag and reasons | Immutable (trigger); unique `(subject, version_no)` and `(subject, batch)` |
+| `assessment_obligation.subject_version_id`, `attempt.subject_version_id` | The version a plan or attempt was based on | |
+| `change_record` | Why a concluded obligation became stale (cause: subject version or scope version), freshness before, and human triage (`open` → `confirmed`/`dismissed`, `resolved` by a retest) | Cause columns immutable (trigger), no DELETE; unique `(obligation, cause)`; confirm or dismiss ⇒ note; resolved ⇒ attempt |
+| `review_task` | Coordination record with a bounded claim lease (`open`, `claimed`, `done`, `cancelled`) | claimed ⇔ holder and expiry; closed ⇔ closer; one active task per `(kind, subject)` |
+
 ## Planned (later migrations, not yet implemented)
-Asset versions, observation, hypothesis/review note, change/retest record, review-task lease. See spec §7 and ROADMAP.md. Each table will carry
-`engagement_id` in composite keys in the same way as `scope_rule`.
+Hypotheses as a separate type, retention and purge workflows. See spec §7 and ROADMAP.md.

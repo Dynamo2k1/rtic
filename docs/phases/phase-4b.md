@@ -20,6 +20,6 @@ scripts/smoke.sh → SMOKE OK (now covers import, plan, coverage, export and ver
 ```
 
 ## Limitations
-- The archive's schema version must equal the target's schema version (no cross-version restore yet).
+- Phase 5 update: archives from an older schema restore into a newer one (format v2 accepts v1), relying on additive migrations. Archives from a newer schema are refused.
 - Archives are not encrypted. They contain only redacted data, but still treat them as sensitive.
 - Interrupted backups delete their partial directory. Disk-full errors surface as errors. Neither was fault-injected.
