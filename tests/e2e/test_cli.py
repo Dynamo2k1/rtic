@@ -409,3 +409,44 @@ def test_cli_openapi_and_burp_imports(tmp_path: Path) -> None:
         check=False,
     )
     assert code != 0
+
+
+def test_cli_watch_once(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    fx = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic"
+    folder = tmp_path / "drop"
+    folder.mkdir()
+    for name in ("web-a.har", "web-a.burp.xml", "api-a.openapi.yaml"):
+        (folder / name).write_bytes((fx / name).read_bytes())
+    (folder / "readme.txt").write_text("ignored")
+    env = {**os.environ, "RTIC_HOME": str(home), "RTIC_ACTOR": "human:alice"}
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(GUARDED),
+            "--json",
+            "watch",
+            a,
+            str(folder),
+            "--once",
+            "--settle",
+            "0",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    lines = [json.loads(x) for x in proc.stdout.splitlines() if x.strip()]
+    status = {x["file"]: x["status"] for x in lines}
+    assert status == {
+        "api-a.openapi.yaml": "imported",
+        "readme.txt": "skipped",
+        "web-a.burp.xml": "imported",
+        "web-a.har": "imported",
+    }
+    assert len(rtic(home, "import", "list", a)) == 3

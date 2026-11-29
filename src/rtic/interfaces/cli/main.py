@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
@@ -1537,6 +1537,64 @@ def mcp_serve(
         raise typer.Exit(6) from None
     with _errors(opts):
         serve(workspace_paths(opts.workspace), actor, frozenset(engagement) if engagement else None)
+
+
+@app.command("watch")
+def watch_cmd(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    folder: Annotated[Path, typer.Argument(help="Folder to watch for new exports.")],
+    interval: Annotated[float, typer.Option(help="Seconds between scans.", min=1, max=3600)] = 5,
+    once: Annotated[
+        bool, typer.Option("--once", help="Scan once (with settling) and exit.")
+    ] = False,
+    base_url: Annotated[
+        str | None, typer.Option(help="For OpenAPI files with relative servers.")
+    ] = None,
+    settle: Annotated[
+        float, typer.Option(help="A file must be unchanged this long before import.", min=0)
+    ] = 2.0,
+) -> None:
+    """Auto-import: watch a folder and import new HAR, Burp XML, OpenAPI and inventory files.
+
+    Each file goes through the normal import pipeline as you. Files are never moved or deleted,
+    symlinks and subfolders are ignored, and identical content is imported only once."""
+    from rtic.application.context import open_context
+    from rtic.application.watch import Watcher, WatchResult
+    from rtic.storage.paths import workspace_paths
+
+    opts = _opts(ctx)
+
+    def show(r: WatchResult) -> None:
+        if opts.as_json:
+            typer.echo(json.dumps(r.as_dict(), sort_keys=True))
+            return
+        s = r.summary
+        if r.status == "imported":
+            typer.echo(
+                f"imported   {r.path} ({r.adapter}): {s.get('entries')} entries, "
+                f"{s.get('accepted')} accepted, {s.get('quarantined')} quarantined, "
+                f"{s.get('rejected')} rejected -> {s.get('batch_id')}"
+            )
+        else:
+            typer.echo(f"{r.status:<10} {r.path}" + (f": {r.detail}" if r.detail else ""))
+
+    with _errors(opts):
+        sctx = open_context(workspace_paths(opts.workspace), opts.actor)
+        try:
+            w = Watcher(sctx, engagement, folder, base_url=base_url, settle_seconds=settle)
+            if once:
+                for r in w.scan_settled():
+                    show(r)
+                return
+            if not opts.as_json:
+                typer.echo(
+                    f"watching {w.folder} for engagement {w.eid} every {interval:g}s; Ctrl+C stops"
+                )
+            with suppress(KeyboardInterrupt):
+                w.run(show, interval=interval)
+        finally:
+            sctx.close()
 
 
 @app.command("ui")

@@ -116,6 +116,7 @@ uv run rtic change list $ENG --status open      # confirm or dismiss each change
 uv run rtic report $ENG --output report.md      # Markdown report (also json, csv-obligations, csv-findings)
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
 uv run rtic ui                                  # browser workbench; open the printed login link
+uv run rtic watch $ENG ~/drop                   # auto-import new Burp/HAR/OpenAPI exports saved into ~/drop
 uv run rtic audit $ENG
 ```
 Add `--json` to any command for machine-readable output. `scripts/smoke.sh` runs this flow end to end.

@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The project follows semantic versioning.
 
+## [Unreleased]
+### Added
+- Auto-import folder: `rtic watch <engagement> <folder> [--once]` imports new HAR, Burp XML, OpenAPI and
+  inventory files through the normal pipeline. It waits for files to settle, deduplicates content, keeps
+  state across restarts, and never modifies files, follows symlinks or reads subfolders
+  (docs/integrations/auto-import.md).
+
 ## [0.1.0] - 2026-11-29
 First release. Everything below this heading up to the end of the file is included.
 ### Added

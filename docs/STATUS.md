@@ -66,8 +66,7 @@ _Last updated: 2026-11-29 (v0.1.0 released)_
 
 ## Next task
 v0.1.0 is released (tag `v0.1.0`, GitHub Release, public repository). Work toward 0.2:
-1. An auto-import folder: watch a directory and import new HAR, Burp, OpenAPI and inventory files through the
-   normal pipeline.
+1. ~~Auto-import folder~~: done (`rtic watch`, docs/integrations/auto-import.md).
 2. A network control pack plus an nmap XML adapter (genuine fixtures from nmap against local synthetic
    services).
 3. Active Directory and cloud packs, only if genuine, licensed tool-output fixtures exist (BloodHound,
