@@ -54,7 +54,7 @@ _Last updated: 2026-11-29 (Phase 7)_
   - **CI:** the workflow is written with SHA-pinned actions, and its steps run locally (`scripts/ci.sh`).
   - **Open owner items:** security contact, project URLs, version bump, tag and publish. The GitHub CI run is
     pending a push.
-- **Test status:** `uv run pytest -q` → 392 passed on Python 3.12, 3.13 and 3.14. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Test status:** `uv run pytest -q` → 395 passed on Python 3.12, 3.13 and 3.14 (locally and on GitHub Actions). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
   Browser: `cd tests/browser && npm ci && node run.mjs` → 18 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
