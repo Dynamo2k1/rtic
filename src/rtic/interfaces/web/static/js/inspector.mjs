@@ -114,7 +114,12 @@ async function obligation(id) {
     h("p", {}, h("strong", {}, o.control_id), " ", o.control_title),
     h("p", { class: "muted" }, o.objective || ""),
     kv([
-      ["Subject", h("span", {}, method(o.method), " ", h("span", { class: "mono" }, o.path || ""), " ", idLink(o.subject_id, "open"))],
+      [
+        "Subject",
+        o.subject_type === "interface"
+          ? h("span", {}, h("span", { class: "mono" }, o.interface_key || o.subject_id), o.service_name ? ` ${[o.service_name, o.service_product, o.service_version].filter(Boolean).join(" ")}` : "", " ", idLink(o.subject_id, "open"))
+          : h("span", {}, method(o.method), " ", h("span", { class: "mono" }, o.path || ""), " ", idLink(o.subject_id, "open")),
+      ],
       ["Context", o.context],
       ["Applicability", h("span", {}, pill(o.applicability, "applicability"), " ", h("span", { class: "muted" }, o.applicability_rationale || o.na_reason || ""))],
       ["Execution", h("span", {}, pill(o.execution, "execution"), o.blocker ? h("span", { class: "muted" }, ` blocker: ${o.blocker}`) : null)],
@@ -278,6 +283,24 @@ async function inventoryRecord(id) {
       ["Last seen", fmtTime(rec.last_seen_at)],
       ["Identity", h("span", { class: "mono" }, rec.identity_key)],
     );
+  } else if (r.type === "interface") {
+    const service = rec.kind === "network_service";
+    pairs.push(
+      ["Interface", h("span", { class: "mono" }, rec.identity_key)],
+      ["Kind", service ? "network service (from a scanner)" : "web origin"],
+      ...(service
+        ? [
+            ["Service", rec.service_name || h("span", { class: "muted" }, "not identified by the scanner")],
+            ["Product", rec.product || null],
+            ["Version", rec.version || null],
+            ["Transport", rec.transport],
+            ["Observed in scans", `${rec.observation_count} time(s)`],
+          ]
+        : []),
+      ["TLS", rec.tls ? "yes" : "no"],
+      ["First seen", fmtTime(rec.first_seen_at)],
+      ["Last seen", fmtTime(rec.last_seen_at)],
+    );
   } else if (r.type === "import_batch") {
     pairs.push(["Source", rec.source_name], ["Adapter", `${rec.adapter} v${rec.adapter_version}`], ["SHA-256", h("span", { class: "mono" }, rec.source_sha256)], ["Imported", fmtTime(rec.created_at)]);
   } else {
@@ -310,7 +333,7 @@ async function inventoryRecord(id) {
       h("ul", { class: "plain" }, r.provenance.map((p) => h("li", {}, idLink(p.id), ` ${p.adapter} ${p.source_name} · entry ${p.source_key} · observed ${fmtTime(p.observed_at) || "?"}`))),
     );
   }
-  if (r.type === "operation" || r.type === "asset") {
+  if (r.type === "operation" || r.type === "asset" || r.type === "interface") {
     const versions = await api.get(`${E()}/versions/${id}`);
     wrap.append(h("h3", {}, `Observed-state versions (${versions.items.length})`));
     wrap.append(

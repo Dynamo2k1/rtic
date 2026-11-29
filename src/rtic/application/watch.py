@@ -45,6 +45,8 @@ def detect_format(path: Path, head: bytes) -> str | None:
     if name.endswith(".har"):
         return "har"
     if name.endswith(".xml"):
+        if "<nmaprun" in text:
+            return "nmap"
         return "burp" if "<items" in text else None
     if name.endswith(".csv"):
         first = text.splitlines()[0].lower() if text else ""

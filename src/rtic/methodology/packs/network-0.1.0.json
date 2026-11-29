@@ -1,0 +1,501 @@
+{
+  "schema_version": 1,
+  "pack_id": "network",
+  "version": "0.1.0",
+  "title": "Network service assessment obligations (starter pack)",
+  "maturity": "experimental",
+  "description": "Control-level assessment objectives for network services observed by a scanner (nmap XML) and for TLS on web origins. Objectives describe what must be assessed and what evidence is expected, not how to attack. A service the scanner could not identify stays unknown; it is never guessed from its port number. References are identifiers only; a mapping never means the control was assessed.",
+  "reference_note": "CWE and MITRE ATT&CK identifiers only; re-verify against the published catalogues before a stable release.",
+  "controls": [
+    {
+      "control_id": "NET-SERVICE-EXPOSURE",
+      "title": "Exposed service is expected and owned",
+      "objective": "Confirm that each reachable network service is expected for this host, has an owner, and is reachable only from the networks it is meant to serve.",
+      "subject": "interface",
+      "expected_evidence": [
+        "service inventory reviewed with the system owner",
+        "observed reachability from the tested network position"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1046"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-1327"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "web origins are assessed by the web-api pack"
+        },
+        "rules": [
+          {
+            "when": {
+              "interface_kind": "network_service"
+            },
+            "result": "applicable",
+            "because": "an open network service was observed"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-REMOTE-ADMIN",
+      "title": "Remote administration access is restricted",
+      "objective": "Confirm that the remote administration service accepts connections only from intended management networks and requires strong, individual authentication.",
+      "subject": "interface",
+      "expected_evidence": [
+        "observed access controls or source restrictions",
+        "authentication methods offered by the service"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1021"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-284"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "the identified service is not a remote administration service"
+        },
+        "rules": [
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_in": [
+                    "ssh",
+                    "telnet",
+                    "ms-wbt-server",
+                    "vnc",
+                    "rdp",
+                    "wsman",
+                    "winrm",
+                    "rlogin",
+                    "rsh",
+                    "rexec",
+                    "x11"
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "the scanner identified a remote administration service"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_identified": false
+                }
+              ]
+            },
+            "result": "unknown",
+            "because": "the scanner could not identify the service, so this cannot be ruled out"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-CLEARTEXT-PROTOCOL",
+      "title": "No sensitive data over cleartext protocols",
+      "objective": "Confirm that credentials and sensitive data are not exchanged with this service over an unencrypted protocol, or that the exposure is accepted and documented.",
+      "subject": "interface",
+      "expected_evidence": [
+        "protocol and encryption observed for the service",
+        "whether credentials or sensitive data cross the connection"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-319"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1040"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "the identified protocol is not cleartext in this pack's list"
+        },
+        "rules": [
+          {
+            "when": {
+              "tls": true
+            },
+            "result": "not_applicable",
+            "because": "the service is wrapped in TLS"
+          },
+          {
+            "when": {
+              "service_in": [
+                "telnet",
+                "ftp",
+                "http",
+                "pop3",
+                "imap",
+                "smtp",
+                "ldap",
+                "snmp",
+                "rlogin",
+                "rsh",
+                "rexec",
+                "tftp",
+                "vnc",
+                "x11"
+              ]
+            },
+            "result": "applicable",
+            "because": "the identified protocol is cleartext by default"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_identified": false
+                }
+              ]
+            },
+            "result": "unknown",
+            "because": "the scanner could not identify the service, so this cannot be ruled out"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-TLS-CONFIG",
+      "title": "TLS configuration and certificate",
+      "objective": "Confirm that the TLS service offers only current protocol versions and strong cipher suites, and presents a valid certificate for its name.",
+      "subject": "interface",
+      "expected_evidence": [
+        "offered protocol versions and cipher suites",
+        "certificate subject, issuer and validity period"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-326"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-295"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "no TLS was observed on this interface"
+        },
+        "rules": [
+          {
+            "when": {
+              "tls": true
+            },
+            "result": "applicable",
+            "because": "the interface uses TLS"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-DEFAULT-CREDENTIALS",
+      "title": "No default or shared credentials",
+      "objective": "Confirm that the service does not accept vendor default, blank or widely shared credentials, within the authorized testing method.",
+      "subject": "interface",
+      "expected_evidence": [
+        "the credential policy for the service",
+        "the outcome of the authorized default-credential check"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-1392"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1078.001"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "the identified service does not authenticate users in this pack's list"
+        },
+        "rules": [
+          {
+            "when": {
+              "interface_kind": "web_origin"
+            },
+            "result": "not_applicable",
+            "because": "web authentication is assessed by the web-api pack"
+          },
+          {
+            "when": {
+              "service_in": [
+                "ssh",
+                "ftp",
+                "telnet",
+                "vnc",
+                "ms-wbt-server",
+                "rdp",
+                "snmp",
+                "smtp",
+                "pop3",
+                "imap",
+                "ldap",
+                "http",
+                "https",
+                "wsman",
+                "mysql",
+                "postgresql",
+                "ms-sql-s",
+                "oracle-tns",
+                "mongodb",
+                "mongod",
+                "redis",
+                "memcached",
+                "elasticsearch",
+                "cassandra",
+                "couchdb",
+                "amqp",
+                "kafka",
+                "zookeeper",
+                "nosql"
+              ]
+            },
+            "result": "applicable",
+            "because": "the identified service authenticates users"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_identified": false
+                }
+              ]
+            },
+            "result": "unknown",
+            "because": "the scanner could not identify the service, so this cannot be ruled out"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-DATASTORE-EXPOSURE",
+      "title": "Datastore requires authentication and is not broadly reachable",
+      "objective": "Confirm that the database, cache or message broker requires authentication and is reachable only by the systems that need it.",
+      "subject": "interface",
+      "expected_evidence": [
+        "authentication requirement observed",
+        "reachability compared with the intended clients"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-306"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1190"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "the identified service is not a datastore"
+        },
+        "rules": [
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_in": [
+                    "mysql",
+                    "postgresql",
+                    "ms-sql-s",
+                    "oracle-tns",
+                    "mongodb",
+                    "mongod",
+                    "redis",
+                    "memcached",
+                    "elasticsearch",
+                    "cassandra",
+                    "couchdb",
+                    "amqp",
+                    "kafka",
+                    "zookeeper",
+                    "nosql"
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "the scanner identified a datastore service"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_identified": false
+                }
+              ]
+            },
+            "result": "unknown",
+            "because": "the scanner could not identify the service, so this cannot be ruled out"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-SOFTWARE-CURRENCY",
+      "title": "Service software is supported and patched",
+      "objective": "Confirm that the identified product and version is vendor-supported and has no unaddressed published vulnerabilities relevant to this exposure.",
+      "subject": "interface",
+      "expected_evidence": [
+        "product and version as identified",
+        "the vendor support status and advisories reviewed"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-1104"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1190"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the product version was not identified"
+        },
+        "rules": [
+          {
+            "when": {
+              "interface_kind": "web_origin"
+            },
+            "result": "not_applicable",
+            "because": "web origins are assessed by the web-api pack"
+          },
+          {
+            "when": {
+              "version_known": true
+            },
+            "result": "applicable",
+            "because": "a product version was identified"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "NET-FILE-SHARING",
+      "title": "File sharing access is restricted",
+      "objective": "Confirm that file sharing services do not allow anonymous or overly broad access and enforce message signing or encryption where supported.",
+      "subject": "interface",
+      "expected_evidence": [
+        "share or export permissions observed",
+        "signing or encryption settings observed"
+      ],
+      "references": [
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-284"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1021.002"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "the identified service is not a file sharing service"
+        },
+        "rules": [
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_in": [
+                    "microsoft-ds",
+                    "netbios-ssn",
+                    "nfs",
+                    "rpcbind",
+                    "smb",
+                    "afp",
+                    "rsync",
+                    "iscsi"
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "the scanner identified a file sharing service"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "interface_kind": "network_service"
+                },
+                {
+                  "service_identified": false
+                }
+              ]
+            },
+            "result": "unknown",
+            "because": "the scanner could not identify the service, so this cannot be ruled out"
+          }
+        ]
+      }
+    }
+  ]
+}

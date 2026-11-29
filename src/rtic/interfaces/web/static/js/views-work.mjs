@@ -135,20 +135,45 @@ const OP_KEYS = ["host", "method", "decision"];
 
 export function inventory(main) {
   const p = state.route.params;
-  const tab = p.tab === "assets" ? "assets" : p.tab === "search" ? "search" : "operations";
+  const tab = ["assets", "services", "search"].includes(p.tab) ? p.tab : "operations";
   clear(main);
   main.append(
     ...head("Inventory", "Hosts, origins, operations and parameter names from imported sources. Parameter values are never inventory."),
     h(
       "div",
       { class: "row", role: "tablist", "aria-label": "Inventory views" },
-      ["operations", "assets", "search"].map((t) =>
+      ["operations", "services", "assets", "search"].map((t) =>
         h("a", { class: `btn ${t === tab ? "primary" : ""}`, role: "tab", "aria-selected": t === tab ? "true" : "false", href: href("inventory", { tab: t === "operations" ? null : t, sel: p.sel }) }, t === "search" ? "Full-text search" : t[0].toUpperCase() + t.slice(1)),
       ),
     ),
   );
   const body = h("div");
   main.append(body);
+  if (tab === "services") {
+    load(body, () => api.get(`${E()}/interfaces`, { kind: "network_service", after: p.after, limit: 100 }), (page) => [
+      table(
+        [
+          { label: "Service", cell: (r) => h("span", { class: "mono" }, r.identity_key) },
+          { label: "Name", cell: (r) => r.service_name || h("span", { class: "muted" }, "not identified") },
+          { label: "Product", cell: (r) => r.product || "" },
+          { label: "Version", cell: (r) => r.version || "", class: "path" },
+          { label: "TLS", cell: (r) => (r.tls ? "yes" : "no") },
+          { label: "Seen", cell: (r) => r.observation_count, num: true },
+          { label: "Last seen", cell: (r) => fmtTime(r.last_seen_at) },
+        ],
+        page.items,
+        {
+          caption: "Network services from scanner imports (nmap XML). Only open ports are imported.",
+          rowId: (r) => r.id,
+          selected: p.sel,
+          onOpen: (r) => setParams({ sel: r.id }),
+          empty: "No network services yet. Import an nmap XML scan (nmap -oX).",
+        },
+      ),
+      pager(page, (after) => setParams({ after }), p.after ? () => setParams({ after: null }) : null),
+    ]);
+    return;
+  }
   if (tab === "assets") {
     load(body, () => api.get(`${E()}/assets`, { after: p.after, limit: 100 }), (page) => [
       table(
@@ -544,7 +569,7 @@ export function matrix(main) {
         {
           label: all,
           cell: (r) => {
-            const cb = h("input", { type: "checkbox", "data-row": r.id, "aria-label": `Check ${r.control_id} ${r.method || ""} ${r.path || ""}` });
+            const cb = h("input", { type: "checkbox", "data-row": r.id, "aria-label": `Check ${r.control_id} ${r.subject_label || r.subject_id}` });
             cb.addEventListener("change", () => {
               if (cb.checked) selected.add(r.id);
               else selected.delete(r.id);
@@ -554,7 +579,14 @@ export function matrix(main) {
           },
         },
         { label: "Control", cell: (r) => h("span", { title: r.control_title }, r.control_id) },
-        { label: "Subject", cell: (r) => h("span", {}, method(r.method), " ", r.path || r.subject_id, r.graphql_operation_name ? ` ${r.graphql_operation_name}` : ""), class: "path" },
+        {
+          label: "Subject",
+          cell: (r) =>
+            r.subject_type === "interface"
+              ? h("span", { title: r.interface_key }, r.interface_key, r.service_name || r.service_product ? h("span", { class: "muted" }, ` ${[r.service_name, r.service_product, r.service_version].filter(Boolean).join(" ")}`) : null)
+              : h("span", {}, method(r.method), " ", r.path || r.subject_id, r.graphql_operation_name ? ` ${r.graphql_operation_name}` : ""),
+          class: "path",
+        },
         { label: "Context", cell: (r) => r.context },
         { label: "Applicability", cell: (r) => pill(r.applicability, "applicability") },
         { label: "Execution", cell: (r) => pill(r.execution, "execution") },
@@ -587,7 +619,7 @@ async function runBulk(items, selected, label, call) {
       await call(r);
       ok += 1;
     } catch (e) {
-      failed.push(`${r.control_id} ${r.path || r.subject_id}: ${e.message}`);
+      failed.push(`${r.control_id} ${r.subject_label || r.subject_id}: ${e.message}`);
     }
   }
   toast(`${label}: ${ok} updated${failed.length ? `, ${failed.length} refused` : ""}`, failed.length ? "bad" : "");

@@ -304,7 +304,11 @@ def render_markdown(d: dict[str, Any]) -> str:
                     [
                         md_code(o["id"]),
                         md_code(o["control_id"]),
-                        md_code(f"{o['method']} {o['path']}"),
+                        md_code(
+                            f"{o['method']} {o['path']}"
+                            if o.get("subject_type", "operation") == "operation"
+                            else f"{o['origin']} {o.get('service') or ''}".strip()
+                        ),
                         md_cell(o["context"]),
                         md_cell(o["review"]),
                         md_code(o["note"]) if o["note"] else "",

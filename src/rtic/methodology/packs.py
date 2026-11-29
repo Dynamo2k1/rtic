@@ -20,7 +20,7 @@ PACK_SCHEMA_VERSION = 1
 Applicability = Literal["unknown", "applicable", "not_applicable"]
 _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
-_PREDICATES = frozenset(
+_OPERATION_PREDICATES = frozenset(
     {
         "method_in",
         "protocol",
@@ -29,10 +29,26 @@ _PREDICATES = frozenset(
         "path_has_numeric_or_uuid_segment",
         "path_keyword",
         "has_parameter_location",
-        "all",
-        "any",
     }
 )
+# Interfaces are web origins (from HAR, Burp, OpenAPI) and network services (from nmap).
+_INTERFACE_PREDICATES = frozenset(
+    {
+        "interface_kind",
+        "service_in",
+        "port_in",
+        "transport",
+        "tls",
+        "service_identified",
+        "version_known",
+    }
+)
+_COMBINATORS = frozenset({"all", "any"})
+_PREDICATES = _OPERATION_PREDICATES | _INTERFACE_PREDICATES | _COMBINATORS
+_BOOL_PREDICATES = frozenset(
+    {"path_has_numeric_or_uuid_segment", "tls", "service_identified", "version_known"}
+)
+_STR_PREDICATES = frozenset({"protocol", "graphql_operation_type", "interface_kind", "transport"})
 
 
 class Strict(BaseModel):
@@ -69,10 +85,22 @@ class ControlSpec(Strict):
     control_id: str = Field(pattern=r"^[A-Z0-9][A-Z0-9_.-]{1,99}$")
     title: str = Field(min_length=1, max_length=200)
     objective: str = Field(min_length=1, max_length=2000)
-    subject: Literal["operation"]
+    subject: Literal["operation", "interface"]
     expected_evidence: list[str] = Field(default_factory=list, max_length=20)
     references: list[Reference] = Field(default_factory=list, max_length=20)
     applicability: ApplicabilitySpec
+
+    @model_validator(mode="after")
+    def _predicates_fit_subject(self) -> ControlSpec:
+        allowed = _OPERATION_PREDICATES if self.subject == "operation" else _INTERFACE_PREDICATES
+        for rule in self.applicability.rules:
+            wrong = sorted(_predicate_names(rule.when) - allowed - _COMBINATORS)
+            if wrong:
+                raise ValueError(
+                    f"control {self.control_id}: predicate(s) {wrong} do not apply to "
+                    f"{self.subject} subjects"
+                )
+        return self
 
 
 class PackSpec(Strict):
@@ -108,14 +136,21 @@ def _validate_predicate(p: Any, depth: int = 0) -> None:
             raise ValueError(f"{key} needs a non-empty list")
         for item in val:
             _validate_predicate(item, depth + 1)
-    elif key == "path_has_numeric_or_uuid_segment":
+    elif key in _BOOL_PREDICATES:
         if not isinstance(val, bool):
             raise ValueError(f"{key} must be a boolean")
-    elif key in ("protocol", "graphql_operation_type"):
+    elif key in _STR_PREDICATES:
         if not isinstance(val, str):
             raise ValueError(f"{key} must be a string")
     elif not isinstance(val, list) or not all(isinstance(x, str) for x in val):
         raise ValueError(f"{key} must be a list of strings")
+
+
+def _predicate_names(p: dict[str, Any]) -> set[str]:
+    ((key, val),) = p.items()
+    if key in _COMBINATORS:
+        return set().union(*(_predicate_names(x) for x in val))
+    return {key}
 
 
 # ------------------------------------------------------------------ evaluation
@@ -130,16 +165,46 @@ class OperationFacts:
     parameters: tuple[tuple[str, str], ...]  # (location, name)
 
 
+@dataclass(frozen=True)
+class InterfaceFacts:
+    kind: str  # web_origin | network_service
+    transport: str  # tcp for web origins
+    port: int | None
+    service_name: str | None  # None = unknown; web origins: http or https
+    tls: bool
+    version_known: bool
+
+
 def _tokens(text: str) -> list[str]:
     return [t.lower() for t in _TOKEN_SPLIT.split(text) if t]
 
 
-def _matches(p: dict[str, Any], f: OperationFacts) -> bool:
+def _matches_interface(key: str, val: Any, f: InterfaceFacts) -> bool:
+    if key == "interface_kind":
+        return bool(f.kind == val)
+    if key == "service_in":
+        return f.service_name is not None and f.service_name.lower() in {v.lower() for v in val}
+    if key == "port_in":
+        return f.port is not None and str(f.port) in {str(v) for v in val}
+    if key == "transport":
+        return bool(f.transport == val)
+    if key == "tls":
+        return f.tls is bool(val)
+    if key == "service_identified":
+        return (f.service_name is not None) is bool(val)
+    if key == "version_known":
+        return f.version_known is bool(val)
+    return False
+
+
+def _matches(p: dict[str, Any], f: OperationFacts | InterfaceFacts) -> bool:
     ((key, val),) = p.items()
     if key == "all":
         return all(_matches(x, f) for x in val)
     if key == "any":
         return any(_matches(x, f) for x in val)
+    if isinstance(f, InterfaceFacts):
+        return _matches_interface(key, val, f)
     if key == "method_in":
         return f.method in {str(m).upper() for m in val}
     if key == "protocol":
@@ -163,7 +228,9 @@ def _matches(p: dict[str, Any], f: OperationFacts) -> bool:
     return False  # pragma: no cover - validated vocabulary
 
 
-def evaluate(spec: ApplicabilitySpec, facts: OperationFacts) -> tuple[Applicability, str]:
+def evaluate(
+    spec: ApplicabilitySpec, facts: OperationFacts | InterfaceFacts
+) -> tuple[Applicability, str]:
     for rule in spec.rules:
         if _matches(rule.when, facts):
             return rule.result, rule.because

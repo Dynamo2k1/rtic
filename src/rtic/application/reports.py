@@ -58,7 +58,10 @@ OUTCOME_DEFINITIONS = {
 
 _MATRIX_SQL = (
     "SELECT o.id, t.control_id, t.title AS control_title, p.pack_id || '@' || p.version AS pack,"
-    " c.label AS context, op.method, op.path, op.graphql_operation_name, i.identity_key AS origin,"
+    " c.label AS context, o.subject_type, op.method, op.path, op.graphql_operation_name,"
+    " i.identity_key AS origin,"
+    " CASE WHEN i.kind = 'network_service' THEN trim(coalesce(i.service_name, 'unknown') || ' '"
+    " || coalesce(i.product, '') || ' ' || coalesce(i.version, '')) END AS service,"
     " o.applicability, o.applicability_source, o.execution, o.outcome, o.review, o.freshness,"
     " o.priority, o.owner, o.due_date, o.blocker, o.na_reason, o.deciding_attempt_id,"
     " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
@@ -67,8 +70,10 @@ _MATRIX_SQL = (
     " AS evidence_count, o.updated_at"
     " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
     " JOIN control_pack p ON p.id = t.pack_row_id JOIN assessment_context c ON c.id = o.context_id"
-    " JOIN operation op ON op.id = o.subject_id JOIN interface i ON i.id = op.interface_id"
-    " WHERE o.engagement_id = ? ORDER BY t.control_id, op.path, op.method, c.label, o.id"
+    " LEFT JOIN operation op ON op.id = o.subject_id"
+    " LEFT JOIN interface i ON i.id = coalesce(op.interface_id, o.subject_id)"
+    " WHERE o.engagement_id = ?"
+    " ORDER BY t.control_id, i.identity_key, op.path, op.method, c.label, o.id"
 )
 MATRIX_COLUMNS = (
     "id",
@@ -76,10 +81,12 @@ MATRIX_COLUMNS = (
     "control_title",
     "pack",
     "context",
+    "subject_type",
     "origin",
     "method",
     "path",
     "graphql_operation_name",
+    "service",
     "applicability",
     "applicability_source",
     "execution",

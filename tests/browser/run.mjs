@@ -427,6 +427,23 @@ await test("relationships: tree layouts (horizontal and vertical), radial, inspe
   await page.context().close();
 });
 
+await test("network services: inventory tab, matrix subjects and service inspector", async () => {
+  const page = await newPage();
+  await view(page, "inventory", "tab=services");
+  const rows = page.locator("#main tbody tr");
+  assert((await rows.count()) === 5, "five services from the genuine nmap scan");
+  assert((await page.locator("#main td", { hasText: "not identified" }).count()) === 3, "unidentified services labelled");
+  await page.locator("#main tbody tr", { hasText: "tcp://127.0.0.1:12222" }).click();
+  await page.waitForSelector("#inspector:not([hidden]) dd:has-text('OpenSSH')");
+  await page.waitForSelector("#inspector h3:has-text('Observed-state versions (1)')");
+  await view(page, "matrix", "control=NET-TLS-CONFIG");
+  const subjects = await page.locator("#main tbody td.path").allTextContents();
+  assert(subjects.some((t) => t.includes("tcp://127.0.0.1:18443")), "TLS service listed as a subject");
+  const o = (await api(page, `/e/${EID}/obligations?control=NET-TLS-CONFIG&limit=200`)).result.items;
+  assert(o.every((x) => x.subject_type === "interface"), "interface subjects");
+  await page.context().close();
+});
+
 await test("live updates: a CLI import by someone else appears without reloading", async () => {
   const page = await newPage();
   await view(page, "overview");

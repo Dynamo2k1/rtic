@@ -92,6 +92,44 @@ def list_operations(
     }
 
 
+def list_interfaces(
+    ctx: ServiceContext,
+    engagement_id: str,
+    *,
+    kind: str | None = None,
+    after: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Web origins and network services, newest scan facts first-class (product, version, TLS)."""
+    eid = _view(ctx, engagement_id, "inventory.interfaces")
+    clauses, params = ["i.engagement_id = ?"], [eid]
+    if kind is not None:
+        if kind not in ("web_origin", "network_service"):
+            raise ValidationFailed("unknown interface kind", kind=kind[:40])
+        clauses.append("i.kind = ?")
+        params.append(kind)
+    if after is not None:
+        clauses.append("i.id > ?")
+        params.append(after)
+    lim = _bound(limit)
+    where = " AND ".join(clauses)  # fixed clause strings only; values are bound
+    rows = ctx.conn.execute(
+        "SELECT i.id, i.kind, i.identity_key, i.scheme, i.transport, i.port, i.service_name,"  # noqa: S608
+        " i.product, i.version, i.tls, i.observation_count, i.first_seen_at, i.last_seen_at,"
+        " a.identity_key AS host,"
+        " (SELECT count(*) FROM operation o WHERE o.interface_id = i.id) AS operations"
+        " FROM interface i JOIN asset a ON a.id = i.asset_id"
+        " WHERE " + where + " ORDER BY i.id LIMIT ?",
+        (*params, lim + 1),
+    ).fetchall()
+    items = [dict(r) for r in rows[:lim]]
+    return {
+        "items": items,
+        "next_cursor": items[-1]["id"] if len(rows) > lim else None,
+        "limit": lim,
+    }
+
+
 def list_assets(
     ctx: ServiceContext, engagement_id: str, *, after: str | None = None, limit: int = 50
 ) -> dict[str, Any]:

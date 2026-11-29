@@ -67,10 +67,10 @@ _Last updated: 2026-11-29 (v0.1.0 released)_
 ## Next task
 v0.1.0 is released (tag `v0.1.0`, GitHub Release, public repository). Work toward 0.2:
 1. ~~Auto-import folder~~: done (`rtic watch`, docs/integrations/auto-import.md).
-2. A network control pack plus an nmap XML adapter (genuine fixtures from nmap against local synthetic
-   services).
-3. Active Directory and cloud packs, only if genuine, licensed tool-output fixtures exist (BloodHound,
-   Prowler). Otherwise they are documented as blocked.
+2. ~~Network pack and nmap XML adapter~~: done (ADR-0013, docs/integrations/nmap.md, genuine nmap 7.98
+   fixture).
+3. Active Directory and cloud packs. Licensed genuine fixtures exist: BloodHound CE test data (SharpHound v5
+   and v6 JSON) and Prowler example OCSF outputs, both Apache-2.0. In progress.
 4. Show declared-only operations in reports and the brief.
 
 ## Known blockers and risks

@@ -107,56 +107,46 @@ def test_invalid_workspace_name() -> None:
         workspace_paths("../escape")
 
 
-def test_upgrade_rebuilds_tables_and_keeps_data_and_constraints(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """0006 rebuilds parameter and evidence_artifact. Data recorded under schema 5 survives, and
-    foreign keys and triggers still hold afterwards."""
-    import helpers
-    from rtic.application import imports as imp
-    from rtic.application import obligations as obl
+SCHEMA5 = Path(__file__).resolve().parents[1] / "fixtures" / "workspace-schema5.sql"
+UPGRADED_TABLES = (
+    "parameter",
+    "evidence_artifact",
+    "attempt_evidence",
+    "assessment_obligation",
+    "control_template",
+    "interface",
+    "subject_version",
+    "change_record",
+    "attempt",
+)
 
-    real = migrations.available_migrations
-    monkeypatch.setattr(migrations, "available_migrations", lambda: real()[:5])
-    c = helpers.ctx(helpers.workspace("upgrade"))
-    assert migrations.current_version(c.conn) == 5
-    eng = helpers.engagement(c)
-    helpers.approved_scope(c, eng, includes=("*.example.test",))
-    fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic"
-    imp.import_file(c, eng.id, fixtures / "web-a.har")
-    obl.install_builtin(c, "web-api")
-    obl.generate_plan(c, eng.id, "web-api")
-    item = obl.list_obligations(c, eng.id, filters={"applicability": "applicable"}, limit=1)[
-        "items"
-    ][0]
-    evd = c.conn.execute("SELECT id FROM evidence_artifact LIMIT 1").fetchone()[0]
-    obl.record_attempt(
-        c,
-        eng.id,
-        item["id"],
-        obl.AttemptInput.model_validate(
-            {"outcome": "no_issue_observed", "summary": "s", "evidence_ids": [evd]}
-        ),
-        item["row_version"],
-    )
-    tables = ("parameter", "evidence_artifact", "attempt_evidence", "operation")
-    before = {t: c.conn.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t in tables}
-    c.conn.close()
 
-    monkeypatch.setattr(migrations, "available_migrations", real)
-    conn = connect(c.paths.db)
-    assert migrations.migrate(conn) == [6]
+def test_upgrade_from_a_real_schema5_workspace(tmp_path: Path) -> None:
+    """A workspace written by rtic at schema 5 (commit 4076acc; tests/fixtures) upgrades to head:
+    every row survives, constraints and triggers still hold, and today's code works on it."""
+    db = tmp_path / "rtic.db"
+    raw = sqlite3.connect(db)
+    # iterdump() writes tables alphabetically, so load with foreign keys off, as a restore would.
+    raw.execute("PRAGMA foreign_keys = OFF")
+    raw.executescript(SCHEMA5.read_text())
+    raw.close()
+    conn = connect(db)
+    assert migrations.current_version(conn) == 5
+    before = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in UPGRADED_TABLES}
+    ids_before = {
+        t: {r[0] for r in conn.execute(f"SELECT id FROM {t}")}
+        for t in ("parameter", "evidence_artifact", "assessment_obligation", "interface")
+    }
+    head = len(migrations.available_migrations())
+    assert migrations.migrate(conn) == list(range(6, head + 1))
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    for t in ("parameter", "evidence_artifact", "attempt_evidence"):
-        assert [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY 1")] == [
-            tuple(r) for r in before[t]
-        ]
-    ops = conn.execute("SELECT * FROM operation ORDER BY 1").fetchall()
-    assert [tuple(r)[:-1] for r in ops] == [tuple(r) for r in before["operation"]]
-    assert all(r["declared_count"] == 0 for r in ops)
-    # Constraints survive the rebuild.
+    after = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in UPGRADED_TABLES}
+    assert after == before and all(before[t] > 0 for t in ("parameter", "attempt_evidence"))
+    for t, ids in ids_before.items():
+        assert {r[0] for r in conn.execute(f"SELECT id FROM {t}")} == ids, t
+    # Constraints survive the rebuilds.
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute(
             "INSERT INTO attempt_evidence SELECT engagement_id, attempt_id, 'evd_missing'"
@@ -164,9 +154,33 @@ def test_upgrade_rebuilds_tables_and_keeps_data_and_constraints(
         )
     with pytest.raises(sqlite3.IntegrityError, match="immutable"):
         conn.execute("UPDATE evidence_artifact SET content = 'x'")
+    with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+        conn.execute("UPDATE subject_version SET material = 1")
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE parameter SET location = 'nowhere'")
-    conn.execute("UPDATE parameter SET location = 'path' WHERE rowid = 1")  # new value allowed
+    with pytest.raises(sqlite3.IntegrityError, match="subject not found"):
+        conn.execute(
+            "INSERT INTO assessment_obligation (id, engagement_id, template_id, subject_type,"
+            " subject_id, context_id, scope_version_id, created_at, created_by, updated_at)"
+            " SELECT 'obl_00000000000000000000000000', engagement_id, template_id, 'interface',"
+            " 'ifc_00000000000000000000000000', context_id, scope_version_id, created_at,"
+            " created_by, updated_at FROM assessment_obligation LIMIT 1"
+        )
+    with pytest.raises(sqlite3.IntegrityError, match="subject is immutable"):
+        conn.execute("UPDATE assessment_obligation SET subject_id = subject_id || 'x'")
+    kinds = {r[0] for r in conn.execute("SELECT DISTINCT kind FROM interface")}
+    assert kinds == {"web_origin"}
+    conn.close()
+    # Today's services read and extend the upgraded data.
+    from rtic.application import obligations as obl
+    from rtic.application.context import open_context
+    from rtic.storage.paths import WorkspacePaths
+
+    c = open_context(WorkspacePaths(name="v5", root=tmp_path), "human:alice")
+    eid = c.conn.execute("SELECT id FROM engagement LIMIT 1").fetchone()[0]
+    listed = obl.list_obligations(c, eid, limit=200)["items"]
+    assert len(listed) == before["assessment_obligation"] or len(listed) == 200
+    assert all(o["subject_label"] for o in listed)
 
 
 def test_foreign_key_off_migration_is_checked_before_commit(

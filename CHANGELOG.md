@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The project follows sem
 
 ## [Unreleased]
 ### Added
+- Network services: `rtic import file … --format nmap` (nmap XML, verified with genuine nmap 7.98 output),
+  services as interfaces with version history (a version change is material), obligations on interfaces,
+  the `network` pack (8 controls, also TLS and cleartext checks for web origins), an Inventory → Services
+  tab, and migration 0007 (ADR-0013, docs/integrations/nmap.md).
+- Upgrade tests now use a frozen workspace written by rtic at schema 5.
+### Fixed
+- Report exports could have omitted obligations whose subject is not a web operation (inner join); the
+  report query now left-joins subjects.
 - Auto-import folder: `rtic watch <engagement> <folder> [--once]` imports new HAR, Burp XML, OpenAPI and
   inventory files through the normal pipeline. It waits for files to settle, deduplicates content, keeps
   state across restarts, and never modifies files, follows symlinks or reads subfolders

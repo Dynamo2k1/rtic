@@ -85,7 +85,7 @@ def health(req: Request) -> dict[str, Any]:
 @router.get("/adapters")
 def adapters(req: Request) -> list[dict[str, Any]]:
     infos: list[dict[str, Any]] = [har.INFO.as_dict(), inv_adapter.INFO.as_dict()]
-    for module, extra in (("openapi", "openapi"), ("burp", "burp")):
+    for module, extra in (("openapi", "openapi"), ("burp", "burp"), ("nmap", "burp")):
         try:
             mod = __import__(f"rtic.ingestion.{module}", fromlist=["INFO"])
             infos.append({**mod.INFO.as_dict(), "available": True})
@@ -165,6 +165,17 @@ def operations(req: Request) -> dict[str, Any]:
         host=req.q("host"),
         method=req.q("method"),
         decision=req.q("decision"),
+        after=req.q("after"),
+        limit=req.qint("limit", 100, hi=200),
+    )
+
+
+@router.get("/e/{eid}/interfaces")
+def interfaces(req: Request) -> dict[str, Any]:
+    return inventory.list_interfaces(
+        req.ctx,
+        req.params["eid"],
+        kind=req.q("kind"),
         after=req.q("after"),
         limit=req.qint("limit", 100, hi=200),
     )
@@ -539,7 +550,7 @@ def scope_withdraw(req: Request) -> Any:
 
 
 class UploadBody(_In):
-    adapter: Literal["har", "openapi", "burp", "inventory-json", "inventory-csv"]
+    adapter: Literal["har", "openapi", "burp", "nmap", "inventory-json", "inventory-csv"]
     filename: str = Field(min_length=1, max_length=255)
     content_base64: str = Field(min_length=1, max_length=(MAX_UPLOAD_BYTES * 4) // 3 + 4)
     dry_run: bool = True

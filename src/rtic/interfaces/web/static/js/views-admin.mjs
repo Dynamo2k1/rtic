@@ -410,6 +410,7 @@ const ADAPTERS = [
   ["har", "HAR (.har)"],
   ["openapi", "OpenAPI / Swagger (JSON or YAML)"],
   ["burp", "Burp Suite 'Save items' XML"],
+  ["nmap", "nmap XML (-oX)"],
   ["inventory-json", "Inventory JSON"],
   ["inventory-csv", "Inventory CSV"],
 ];

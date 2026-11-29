@@ -84,13 +84,38 @@ class HttpObservation:
         return self.evidence_kind == "api_definition"
 
 
+@dataclass
+class ServiceObservation:
+    """One open network service reported by a scanner (for example nmap)."""
+
+    index: int
+    source_key: str
+    original_sha256: str
+    original_size: int
+    host: str  # the name the scan targeted (user-supplied hostname) or the IP address
+    addresses: tuple[str, ...]
+    hostnames: tuple[str, ...]
+    transport: str  # tcp | udp | sctp
+    port: int
+    state: str
+    service_name: str | None = None  # None = the scanner could not identify it
+    product: str | None = None
+    version: str | None = None
+    extrainfo: str | None = None
+    tls: bool = False
+    cpes: tuple[str, ...] = ()
+    observed_at: str | None = None
+    scanner: str = ""
+    warnings: list[str] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class RejectedRow:
     index: int
     reason: str  # safe, fixed-vocabulary text; never echoes raw content
 
 
-ParseResult = HttpObservation | RejectedRow
+ParseResult = HttpObservation | ServiceObservation | RejectedRow
 
 
 class Adapter(Protocol):

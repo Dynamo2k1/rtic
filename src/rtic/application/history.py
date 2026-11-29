@@ -53,6 +53,8 @@ MATERIAL_RULES = (
     "an authentication pattern never observed before on an existing operation, for example a "
     "request with no authentication indicator where earlier imports only saw authenticated ones",
     "a response media type never observed before on an existing operation",
+    "a network service whose identified name, product, version or TLS status differs from the "
+    "previous scan",
 )
 NON_MATERIAL = (
     "new response status codes (recorded, informational)",
@@ -161,10 +163,49 @@ def record_versions(
     batch: str,
     operations: dict[str, OperationState],
     assets: dict[str, set[str]],
+    services: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[MaterialChange], dict[str, int]]:
     """Write subject versions for one import batch (inside its transaction)."""
     material: list[MaterialChange] = []
     counts = {"operation_versions": 0, "asset_versions": 0, "changed_operations": 0}
+    if services:
+        counts["service_versions"] = 0
+        counts["changed_services"] = 0
+    for ifc_id in sorted(services or {}):
+        observed_s = (services or {})[ifc_id]
+        sha, _ = canonical_sha256(observed_s)
+        prior = _prior_versions(conn, ifc_id)
+        if prior and prior[-1]["observed_sha256"] == sha:
+            continue
+        changes_s: dict[str, Any] = {}
+        reasons_s: list[str] = []
+        if not prior:
+            changes_s["first_observation"] = True
+        else:
+            before = json.loads(prior[-1]["observed"])
+            for key, label in SERVICE_FIELDS:
+                if before.get(key) != observed_s.get(key):
+                    changes_s[key] = {"before": before.get(key), "after": observed_s.get(key)}
+                    reasons_s.append(
+                        f"service {label} changed: {_show(before.get(key))} -> "
+                        f"{_show(observed_s.get(key))}"
+                    )
+        vid = _insert_version(
+            conn,
+            eid,
+            batch,
+            "interface",
+            ifc_id,
+            len(prior) + 1,
+            observed_s,
+            sha,
+            changes_s,
+            reasons_s,
+        )
+        counts["service_versions"] += 1
+        if reasons_s:
+            counts["changed_services"] += 1
+            material.append(MaterialChange(ifc_id, vid, tuple(reasons_s)))
     for op_id in sorted(operations):
         state = operations[op_id]
         observed = state.observed()
@@ -260,6 +301,22 @@ def record_versions(
         )
         counts["asset_versions"] += 1
     return material, counts
+
+
+SERVICE_FIELDS = (
+    ("service_name", "name"),
+    ("product", "product"),
+    ("version", "version"),
+    ("tls", "TLS"),
+)
+
+
+def _show(value: Any) -> str:
+    if value is None:
+        return "unknown"
+    if value in (0, 1) and not isinstance(value, str):
+        return "on" if value else "off"
+    return str(value)
 
 
 def _first_seen(conn: sqlite3.Connection, table: str, subject_id: str) -> str:

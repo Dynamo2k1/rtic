@@ -27,7 +27,14 @@ from rtic.domain.obligations import (
 )
 from rtic.errors import Conflict, InvalidTransition, NotFound, ValidationFailed
 from rtic.evidence.redaction import Redactor, load_or_create_key
-from rtic.methodology.packs import OperationFacts, PackSpec, builtin_packs, evaluate, parse_pack
+from rtic.methodology.packs import (
+    InterfaceFacts,
+    OperationFacts,
+    PackSpec,
+    builtin_packs,
+    evaluate,
+    parse_pack,
+)
 from rtic.storage import repositories as repo
 
 MAX_LIST = 200
@@ -275,13 +282,71 @@ def generate_plan(
         )
     }
     ctx_ids = _context_ids(ctx, eng.id, contexts)
-    ops = ctx.conn.execute(
-        "SELECT o.id, o.method, o.protocol, o.path, o.graphql_operation_type, o.scope_decision,"
-        " i.scheme, i.port, a.identity_key AS host FROM operation o"
-        " JOIN interface i ON i.id = o.interface_id JOIN asset a ON a.id = i.asset_id"
-        " WHERE o.engagement_id = ? ORDER BY o.id",
-        (eng.id,),
-    ).fetchall()
+    wants = {c.subject for c in spec.controls}
+    ops = (
+        ctx.conn.execute(
+            "SELECT o.id, o.method, o.protocol, o.path, o.graphql_operation_type, o.scope_decision,"
+            " i.scheme, i.port, a.identity_key AS host FROM operation o"
+            " JOIN interface i ON i.id = o.interface_id JOIN asset a ON a.id = i.asset_id"
+            " WHERE o.engagement_id = ? ORDER BY o.id",
+            (eng.id,),
+        ).fetchall()
+        if "operation" in wants
+        else []
+    )
+    ifcs = (
+        ctx.conn.execute(
+            "SELECT i.id, i.kind, i.scheme, i.port, i.transport, i.service_name, i.tls, i.version,"
+            " a.identity_key AS host FROM interface i JOIN asset a ON a.id = i.asset_id"
+            " WHERE i.engagement_id = ? ORDER BY i.id",
+            (eng.id,),
+        ).fetchall()
+        if "interface" in wants
+        else []
+    )
+    # (subject_type, subject_id, scope target, facts)
+    subjects: list[tuple[str, str, str, OperationFacts | InterfaceFacts]] = []
+    for op in ops:
+        port = f":{op['port']}" if op["port"] else ""
+        params = tuple(
+            (r[0], r[1])
+            for r in ctx.conn.execute(
+                "SELECT location, name FROM parameter WHERE operation_id = ?", (op["id"],)
+            )
+        )
+        subjects.append(
+            (
+                "operation",
+                op["id"],
+                f"{op['scheme']}://{op['host']}{port}{op['path']}",
+                OperationFacts(
+                    method=op["method"],
+                    protocol=op["protocol"],
+                    path=op["path"],
+                    graphql_operation_type=op["graphql_operation_type"],
+                    parameters=params,
+                ),
+            )
+        )
+    for i in ifcs:
+        web = i["kind"] == "web_origin"
+        host = f"[{i['host'].strip('[]')}]" if ":" in i["host"].strip("[]") else i["host"]
+        port = f":{i['port']}" if i["port"] else ""
+        subjects.append(
+            (
+                "interface",
+                i["id"],
+                f"{i['scheme']}://{host}{port}/" if web else f"{host}{port}",
+                InterfaceFacts(
+                    kind=i["kind"],
+                    transport=i["transport"] or "tcp",
+                    port=i["port"] if i["port"] else (443 if i["scheme"] == "https" else 80),
+                    service_name=i["scheme"] if web else i["service_name"],
+                    tls=bool(i["tls"]) if i["tls"] is not None else i["scheme"] == "https",
+                    version_known=bool(i["version"]),
+                ),
+            )
+        )
 
     summary: dict[str, Any] = {
         "pack": f"{spec.pack_id}@{spec.version}",
@@ -289,6 +354,7 @@ def generate_plan(
         "scope_version_no": scope.version_no,
         "contexts": [lb for _, lb in ctx_ids],
         "operations_considered": len(ops),
+        "interfaces_considered": len(ifcs),
         "operations_excluded": {},
         "created": 0,
         "already_existing": 0,
@@ -299,36 +365,24 @@ def generate_plan(
     created_rows: list[tuple[Any, ...]] = []
     events: list[tuple[Any, ...]] = []
     stamp = now_text()
-    for op in ops:
-        port = f":{op['port']}" if op["port"] else ""
-        url = f"{op['scheme']}://{op['host']}{port}{op['path']}"
+    for subject_type, subject_id, target, facts in subjects:
         decision = scope_policy.classify(
-            engagement_id=eng.id, engagement_status=eng.status, scope=scope, target=url, now=now
+            engagement_id=eng.id, engagement_status=eng.status, scope=scope, target=target, now=now
         )
         if decision.decision is not Decision.ALLOW:
-            key = f"scope:{decision.decision.value}"
+            prefix = "scope" if subject_type == "operation" else "interface-scope"
+            key = f"{prefix}:{decision.decision.value}"
             excluded[key] = excluded.get(key, 0) + 1
             continue
-        params = tuple(
-            (r[0], r[1])
-            for r in ctx.conn.execute(
-                "SELECT location, name FROM parameter WHERE operation_id = ?", (op["id"],)
-            )
-        )
-        facts = OperationFacts(
-            method=op["method"],
-            protocol=op["protocol"],
-            path=op["path"],
-            graphql_operation_type=op["graphql_operation_type"],
-            parameters=params,
-        )
         for control in spec.controls:
+            if control.subject != subject_type:
+                continue
             result, because = evaluate(control.applicability, facts)
             for cid, _label in ctx_ids:
                 exists = ctx.conn.execute(
                     "SELECT 1 FROM assessment_obligation WHERE engagement_id = ?"
                     " AND template_id = ? AND subject_id = ? AND context_id = ?",
-                    (eng.id, templates[control.control_id], op["id"], cid),
+                    (eng.id, templates[control.control_id], subject_id, cid),
                 ).fetchone()
                 if exists:
                     summary["already_existing"] += 1
@@ -339,7 +393,8 @@ def generate_plan(
                         oid,
                         eng.id,
                         templates[control.control_id],
-                        op["id"],
+                        subject_type,
+                        subject_id,
                         cid,
                         result,
                         because,
@@ -348,7 +403,7 @@ def generate_plan(
                         stamp,
                         ctx.actor.id,
                         stamp,
-                        _latest_version(ctx, op["id"]),
+                        _latest_version(ctx, subject_id),
                     )
                 )
                 events.append(
@@ -373,7 +428,7 @@ def generate_plan(
             "INSERT INTO assessment_obligation(id, engagement_id, template_id, subject_type,"
             " subject_id, context_id, applicability, applicability_rationale, na_reason,"
             " scope_version_id, created_at, created_by, updated_at, subject_version_id)"
-            " VALUES (?, ?, ?, 'operation', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             created_rows,
         )
         conn.executemany(
@@ -405,6 +460,10 @@ def generate_plan(
 _OBL_SELECT = (
     "SELECT o.*, t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
     " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
+    " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
+    " si.product AS service_product, si.version AS service_version,"
+    " CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
+    " ELSE si.identity_key END AS subject_label,"
     " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
     " AS attempts,"
     " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
@@ -412,7 +471,8 @@ _OBL_SELECT = (
     " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
     " JOIN control_pack p ON p.id = t.pack_row_id"
     " JOIN assessment_context c ON c.id = o.context_id"
-    " JOIN operation op ON op.id = o.subject_id"
+    " LEFT JOIN operation op ON op.id = o.subject_id"
+    " LEFT JOIN interface si ON si.id = o.subject_id"
 )
 _FILTERS = {
     "applicability": Applicability,

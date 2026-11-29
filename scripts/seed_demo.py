@@ -76,7 +76,11 @@ def main() -> int:
     d = scope.create_draft(
         c, e.id, scope.DraftFields(source_ref="fixtures/synthetic/scope.md"), copy_active=False
     )
-    for effect, value in (("include", "*.example.test"), ("exclude", "admin.example.test")):
+    for effect, value in (
+        ("include", "*.example.test"),
+        ("include", "127.0.0.1"),  # the synthetic loopback services in the nmap fixture
+        ("exclude", "admin.example.test"),
+    ):
         scope.add_rule(c, e.id, scope.AddRule.model_validate({"effect": effect, "value": value}))
     d = scope.get_version(c, e.id, "draft")
     scope.approve(c, e.id, d.id, d.row_version)
@@ -157,6 +161,11 @@ def main() -> int:
     # Then the API definition: declared-only operations get obligations from a second plan run.
     imp.import_file(c, e.id, FIX / "api-a.openapi.yaml", adapter="openapi")
     obl.generate_plan(c, e.id, "web-api")
+    # A genuine nmap scan of synthetic loopback services, and the network pack on top.
+    scan = FIX.parent / "genuine" / "nmap-7.98" / "scan-loopback-services.xml"
+    imp.import_file(c, e.id, scan, adapter="nmap")
+    obl.install_builtin(c, "network")
+    obl.generate_plan(c, e.id, "network")
     agent = open_context(paths, "agent:demo-client")
     proposals.create_proposal(
         agent,

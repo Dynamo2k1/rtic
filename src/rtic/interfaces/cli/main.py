@@ -684,6 +684,7 @@ _ADAPTER_FOR_KIND = {
     "har": "har",
     "openapi": "openapi",
     "burp": "burp",
+    "nmap": "nmap",
     "json": "inventory-json",
     "csv": "inventory-csv",
 }
@@ -798,7 +799,7 @@ def import_file_cmd(
     engagement: Annotated[str, typer.Argument()],
     path: Annotated[Path, typer.Argument(help="Local file chosen by the operator.")],
     kind: Annotated[
-        str, typer.Option("--format", help="har | openapi | burp | json | csv")
+        str, typer.Option("--format", help="har | openapi | burp | nmap | json | csv")
     ] = "har",
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Preview: run the full pipeline and roll back.")
@@ -810,15 +811,15 @@ def import_file_cmd(
         typer.Option(help="openapi only: resolves relative or missing server URLs."),
     ] = None,
 ) -> None:
-    """Import a HAR, OpenAPI, Burp XML or inventory file: redact, normalize, classify scope,
-    commit atomically. Nothing is fetched or contacted."""
+    """Import a HAR, OpenAPI, Burp XML, nmap XML or inventory file: redact, normalize, classify
+    scope, commit atomically. Nothing is fetched or contacted."""
     from rtic.application.imports import import_file
     from rtic.errors import ValidationFailed
 
     def go(s: Any) -> Any:
         adapter = _ADAPTER_FOR_KIND.get(kind)
         if adapter is None:
-            raise ValidationFailed("--format must be har, openapi, burp, json or csv")
+            raise ValidationFailed("--format must be har, openapi, burp, nmap, json or csv")
         return import_file(
             s,
             engagement,
