@@ -3,6 +3,8 @@
 1. A socket guard: any non-AF_UNIX connection attempt fails the test. This verifies that core
    workflows produce zero network or target traffic (spec §15, ADR-0008).
 2. RTIC_HOME points at a per-test temporary directory, so tests never touch user data.
+3. Hypothesis runs without per-example deadlines: wall-clock limits on a loaded machine are not a
+   correctness signal, and they caused one unreproduced suite failure during Phase 5b.
 """
 
 from __future__ import annotations
@@ -13,6 +15,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import settings
+
+settings.register_profile("rtic", deadline=None)
+settings.load_profile("rtic")
 
 
 class NetworkAccessDenied(AssertionError):

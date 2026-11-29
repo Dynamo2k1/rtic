@@ -1861,6 +1861,27 @@ def export_cmd(
     )
 
 
+@app.command("report")
+def report_cmd(
+    ctx: typer.Context,
+    engagement: _Eng,
+    output: Annotated[Path, typer.Option(help="Destination file.")],
+    kind: Annotated[
+        str,
+        typer.Option("--format", help="markdown | json | csv-obligations | csv-findings"),
+    ] = "markdown",
+    overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
+) -> None:
+    """Write a report (humans only; audited). CSV is spreadsheet-safe; Markdown is escaped."""
+    from rtic.application.reports import write_report
+
+    _run(
+        ctx,
+        lambda s: write_report(s, engagement, output, kind, overwrite=overwrite),
+        lambda r: f"wrote {r['format']} report {r['path']} ({r['bytes']} bytes)",
+    )
+
+
 @app.command("restore")
 def restore_cmd(
     ctx: typer.Context, archive_path: Annotated[Path, typer.Argument(help=".rticx archive")]

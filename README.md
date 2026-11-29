@@ -42,12 +42,16 @@ scanners, provides no shell, and has no exploitation features.
   reason. A human confirms (retest needed) or dismisses the change as a false alarm, and a retest is a new attempt.
   Review tasks have bounded claim leases, so concurrent clients get exactly one winner.
 
+- **Reports:** Markdown, JSON and CSV that state scope, sources, exclusions, unknowns, denominators, definitions
+  and limitations, and keep *no issue observed*, *not assessed* and *inconclusive* apart. CSV is safe against
+  spreadsheet formula injection.
+
 - **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent
   workspace backups (`rtic backup` / `restore-backup`). Restores are checked for identical IDs, counts and evidence
   hashes.
 
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · Markdown and CSV reports · local workbench UI · CI and release packaging.
+OpenAPI and Burp XML imports · HTML report · local workbench UI · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
@@ -77,6 +81,7 @@ uv run rtic coverage $ENG
 uv run rtic import file $ENG fixtures/synthetic/web-a-revised.har   # one week later
 uv run rtic import diff $ENG                    # what changed, and which conclusions are stale
 uv run rtic change list $ENG --status open      # confirm or dismiss each change
+uv run rtic report $ENG --output report.md      # Markdown report (also json, csv-obligations, csv-findings)
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
 uv run rtic audit $ENG
 ```

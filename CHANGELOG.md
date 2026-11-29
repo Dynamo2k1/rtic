@@ -5,6 +5,8 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- Reports: `rtic report --format markdown|json|csv-obligations|csv-findings` with the statements §13 requires,
+  separate outcome categories, formula-injection-safe CSV and escaped Markdown (human only, audited).
 - MCP client verification: Claude Code 2.1.332 and Codex CLI 0.166.0 pass discovery, read, idempotent draft,
   error-path, lease, restart and cross-client checks against a synthetic workspace (docs/integrations/mcp-clients.md).
 - Phase 5 historical intelligence: observed-state versions of assets and operations (migration 0005),

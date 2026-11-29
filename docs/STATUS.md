@@ -26,16 +26,16 @@ _Last updated: 2026-11-29 (Phase 5)_
   explainable import diff, material-change staleness only for dependent conclusions (and scope changes),
   human triage of false alarms, retest as a new attempt, review-task leases with one winner across processes,
   MCP contract v1.1 (21 tools), archive format v2.
-- **Test status:** `uv run pytest -q` → 301 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); Markdown and CSV reports; Phase 6 workbench UI;
+- **Reports:** verified (docs/phases/phase-5b-reports.md): Markdown, JSON, CSV (obligations, findings).
+- **Test status:** `uv run pytest -q` → 313 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); HTML report; Phase 6 workbench UI;
   Phase 7 release engineering (CI, SBOM, dependency audit). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
-Smaller independent tasks first, because Phase 6 and the release both need them: Markdown and CSV report export
-(formula-injection-safe CSV; states scope, sources, exclusions, unknowns, denominators, definitions, date and
-limitations), then the OpenAPI (local `$ref` only) and Burp XML (defusedxml) adapters with genuine-format fixtures.
-After that, Phase 6: a local, loopback-only workbench (engagement overview, scope editor, inventory, matrix,
-evidence viewer, timeline and diff) over the same application services.
+The OpenAPI (JSON and YAML, local `$ref` only, `yaml.safe_load`) and Burp XML (`defusedxml`) adapters, with
+genuine-format synthetic fixtures and documented compatibility (spec §10: an adapter counts as implemented only
+after testing with genuine format fixtures). Then Phase 6: a local, loopback-only workbench (engagement overview,
+scope editor, inventory, matrix, evidence viewer, timeline and diff) over the same application services.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

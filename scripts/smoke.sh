@@ -55,6 +55,10 @@ if RTIC_ACTOR=agent:smoke-b uv run --offline -q rtic task claim "$A" "$TSK" 2>/d
   echo "FAIL: second claim won"; exit 1
 fi
 echo "second claim refused (one winner)"
+echo "--- reports ---"
+r report "$A" --output "$RTIC_HOME/a.md"
+r report "$A" --format csv-obligations --output "$RTIC_HOME/a.csv"
+grep -q "## Limitations" "$RTIC_HOME/a.md" && echo "markdown report has limitations section"
 echo "--- export and restore into an isolated workspace ---"
 r export "$A" --output "$RTIC_HOME/a.rticx" | head -1
 r --workspace restored init >/dev/null

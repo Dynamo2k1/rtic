@@ -84,4 +84,4 @@ Statuses: `not started`, `in progress`, `implemented`, `verified` (the reference
 | R-EXP-03 | Malformed or malicious archives rejected; no traversal; caps (§13) | `archive.read_archive` | `test_malicious_archives_rejected` | verified |
 | R-EXP-04 | Collision handling explicit (§13) | `_restore_actors/_program/_packs` | `test_restore_remaps_existing_actor`, conflict assertions | verified |
 | R-EXP-05 | Consistent SQLite backup and verified restore (§13) | `backup_workspace`, `restore_backup` | `test_backup_and_restore_backup` | verified |
-| R-EXP-06 | Markdown, CSV and HTML reports (§13) | | | not started |
+| R-EXP-06 | Markdown, CSV and JSON reports stating scope, sources, exclusions, unknowns, denominators, definitions, date and limitations; spreadsheet-safe CSV (§13) | `application/reports.py`, `reporting/render.py` | `tests/integration/test_reports.py`, `tests/unit/test_render.py` | verified (HTML report not started) |
