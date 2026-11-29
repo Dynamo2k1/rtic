@@ -41,6 +41,8 @@ def rich_engagement() -> tuple[ServiceContext, str]:
     scope_svc.create_draft(c, eng.id)  # v3 open draft
     imp.import_file(c, eng.id, FIXTURES / "web-a.har")
     imp.import_file(c, eng.id, FIXTURES / "inventory.json", adapter="inventory-json")
+    imp.import_file(c, eng.id, FIXTURES / "api-a.openapi.yaml", adapter="openapi")
+    imp.import_file(c, eng.id, FIXTURES / "web-a.burp.xml", adapter="burp")
     obl.install_builtin(c, "web-api")
     obl.create_context(c, eng.id, obl.CreateContext(label="role:user"))
     obl.generate_plan(c, eng.id, "web-api")

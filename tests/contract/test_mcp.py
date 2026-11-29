@@ -564,3 +564,26 @@ def test_review_task_leases_and_import_diff_over_mcp() -> None:
 
     with pytest.raises(PermissionDenied):
         history.decide_change(agent, eid, ch["id"], "dismiss", "x", ch["row_version"])
+
+
+def test_declared_operations_over_mcp_v12() -> None:
+    """v1.2 (additive): operations carry declared_count; definition evidence is untrusted."""
+    from rtic.interfaces.mcp.server import CONTRACT_VERSION
+
+    assert CONTRACT_VERSION == "rtic-mcp/1.2"
+    paths, eid, _ = seeded()
+    c = helpers.ctx(paths)
+    imp.import_file(c, eid, FIXTURES / "api-a.openapi.yaml", adapter="openapi")
+    c.close()
+    server = RticMCP(paths, "agent:claude-code")
+    (page,) = run(session(server, [("list_operations", {"engagement_id": eid, "limit": 100})]))
+    items = payload(page)["result"]["items"]
+    declared = [o for o in items if o["declared_count"] and not o["observation_count"]]
+    assert ("GET", "/api/items/{itemId}") in {(o["method"], o["path"]) for o in declared}
+    seen = next(o for o in items if (o["method"], o["path"]) == ("GET", "/api/items"))
+    assert (seen["observation_count"], seen["declared_count"]) == (2, 1)
+    (detail,) = run(
+        session(server, [("get_record", {"engagement_id": eid, "record_id": declared[0]["id"]})])
+    )
+    body = payload(detail)
+    assert body["untrusted_content"] is True

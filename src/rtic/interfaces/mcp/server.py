@@ -34,7 +34,7 @@ log = logging.getLogger("rtic.mcp")
 
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_LIMIT = 100
-CONTRACT_VERSION = "rtic-mcp/1.1"
+CONTRACT_VERSION = "rtic-mcp/1.2"
 
 INSTRUCTIONS = f"""RTIC ({CONTRACT_VERSION}) is the system of record for an authorized security
 assessment. Start with list_engagements, then get_engagement_context for a concise brief.

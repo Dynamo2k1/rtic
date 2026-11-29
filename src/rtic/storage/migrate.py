@@ -11,6 +11,7 @@ from importlib import resources
 from rtic.domain.clock import now_text
 from rtic.errors import MigrationError
 
+FK_OFF_MARKER = "-- rtic:foreign-keys-off"
 _NAME_RE = re.compile(r"^(?P<version>\d{4})_(?P<name>[a-z0-9_]+)\.sql$")
 
 
@@ -98,33 +99,55 @@ def migrate(conn: sqlite3.Connection) -> list[int]:
     pending = verify(conn)
     done: list[int] = []
     for mig in pending:
-        conn.execute("BEGIN IMMEDIATE")
+        fk_off = mig.sql.startswith(FK_OFF_MARKER)
+        if fk_off:
+            # Table rebuilds (SQLite's 12-step ALTER procedure). The pragma is a no-op inside a
+            # transaction, so it is set before BEGIN and integrity is re-checked before COMMIT.
+            conn.execute("PRAGMA foreign_keys = OFF")
         try:
-            # Re-check inside the write lock: another process may have migrated meanwhile.
-            row = conn.execute(
-                "SELECT sha256 FROM schema_migrations WHERE version = ?", (mig.version,)
-            ).fetchone()
-            if row is not None:
-                conn.execute("ROLLBACK")
-                if row[0] != mig.sha256:
-                    raise MigrationError(f"checksum mismatch for migration {mig.version:04d}")
-                continue
-            for stmt in _statements(mig.sql):
-                conn.execute(stmt)
-            conn.execute(
-                "INSERT INTO schema_migrations(version, name, sha256, applied_at)"
-                " VALUES (?, ?, ?, ?)",
-                (mig.version, mig.name, mig.sha256, now_text()),
-            )
-        except MigrationError:
-            raise
-        except BaseException as exc:
-            if conn.in_transaction:
-                conn.execute("ROLLBACK")
-            raise MigrationError(f"migration {mig.version:04d}_{mig.name} failed: {exc}") from exc
-        conn.execute("COMMIT")
-        done.append(mig.version)
+            if _apply(conn, mig, check_foreign_keys=fk_off):
+                done.append(mig.version)
+        finally:
+            if fk_off:
+                conn.execute("PRAGMA foreign_keys = ON")
     return done
+
+
+def _apply(conn: sqlite3.Connection, mig: Migration, *, check_foreign_keys: bool) -> bool:
+    """Apply one migration in its own transaction. False if another process applied it first."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # Re-check inside the write lock: another process may have migrated meanwhile.
+        row = conn.execute(
+            "SELECT sha256 FROM schema_migrations WHERE version = ?", (mig.version,)
+        ).fetchone()
+        if row is not None:
+            conn.execute("ROLLBACK")
+            if row[0] != mig.sha256:
+                raise MigrationError(f"checksum mismatch for migration {mig.version:04d}")
+            return False
+        for stmt in _statements(mig.sql):
+            conn.execute(stmt)
+        if check_foreign_keys:
+            broken = conn.execute("PRAGMA foreign_key_check").fetchmany(5)
+            if broken:
+                tables = sorted({str(b[0]) for b in broken})
+                raise MigrationError(
+                    f"migration {mig.version:04d}_{mig.name} left foreign key violations in "
+                    + ", ".join(tables)
+                )
+        conn.execute(
+            "INSERT INTO schema_migrations(version, name, sha256, applied_at) VALUES (?, ?, ?, ?)",
+            (mig.version, mig.name, mig.sha256, now_text()),
+        )
+    except BaseException as exc:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        if isinstance(exc, MigrationError):
+            raise
+        raise MigrationError(f"migration {mig.version:04d}_{mig.name} failed: {exc}") from exc
+    conn.execute("COMMIT")
+    return True
 
 
 def current_version(conn: sqlite3.Connection) -> int:

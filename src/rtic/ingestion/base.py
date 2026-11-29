@@ -69,6 +69,19 @@ class HttpObservation:
     redirect_url: str | None = None
     graphql: tuple[GraphQLOp, ...] = ()
     warnings: list[str] = field(default_factory=list)
+    # "http_exchange" (observed traffic), "inventory_row" (a listing from another tool) or
+    # "api_definition" (declared in an API definition; never counted as an observation).
+    evidence_kind: str = "http_exchange"
+    # Parameters stated by the source rather than inferred from a request: (location, name), where
+    # location is one of PARAMETER_LOCATIONS.
+    declared_parameters: list[tuple[str, str]] = field(default_factory=list)
+    # For api_definition: a minimized, JSON-safe summary (names and types only, never examples or
+    # defaults). Redacted again before it is stored.
+    definition: dict[str, Any] | None = None
+
+    @property
+    def declared(self) -> bool:
+        return self.evidence_kind == "api_definition"
 
 
 @dataclass(frozen=True)
@@ -96,6 +109,11 @@ def canonical_sha256(obj: Any) -> tuple[str, int]:
     )
     return hashlib.sha256(blob).hexdigest(), len(blob)
 
+
+PARAMETER_LOCATIONS = frozenset(
+    {"query", "header", "cookie", "path", "body_json", "body_form", "graphql_variable"}
+)
+EVIDENCE_KINDS = frozenset({"http_exchange", "inventory_row", "api_definition"})
 
 _METHOD_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
 

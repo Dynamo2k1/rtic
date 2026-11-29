@@ -25,6 +25,17 @@ from that import.
 The large synthetic benchmark (10k assets, 50k operations, 100k obligations) depends on the Phase 2–3
 tables. The MCP read p95 depends on Phase 4. Neither has been measured, and no numbers are claimed.
 
+## OpenAPI and Burp imports (2026-11-29)
+In-process `import_file` with synthetic data and a throwaway `RTIC_HOME`:
+
+| Input | Entries | Adapter parse | Full import | Notes |
+|---|---|---|---|---|
+| OpenAPI 3.0 YAML, 2.4 MB (2,500 paths, 5,000 operations, 25 params each) | 5,000 | 2.05 s (libyaml); 9.7 s with the pure-Python loader | 13.6 s | parsing is no longer dominant; inventory upserts are |
+| The same definition as JSON, 2.0 MB | 5,000 | 0.6 s | 9.8 s | |
+| Burp XML, 9.3 MB, base64 (10,000 items from the web-a traffic) | 10,000 | 1.5 s | 8.5 s | 8,462 accepted, the rest quarantined |
+
+Peak RSS for the whole run was 198 MB, because three imports ran in one process.
+
 ## Phase 5 re-check (2026-11-29)
 `scripts/bench_import.py` with subject versions and change detection: 10,000 HAR entries, 800 operations, 4,800
 parameters → 9.66 s, 80 MB peak RSS (Phase 2: about 9.5 s, 78 MB). Version recording adds about 2%.

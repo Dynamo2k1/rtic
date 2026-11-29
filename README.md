@@ -18,7 +18,10 @@ scanners, provides no shell, and has no exploitation features.
   reasons. Exclusions win, and ambiguous input (alternate IP encodings, IDNA tricks, userinfo, dot segments,
   encoded slashes) is never silently allowed. There is no DNS lookup and no network access.
 - An append-only audit trail that includes denied attempts, for example an AI agent trying to approve scope.
-- **Imports** of HAR files and JSON/CSV endpoint inventories, with a `--dry-run` preview that runs the full pipeline. Secrets
+- **Imports** of HAR files, OpenAPI 3.x and Swagger 2.0 definitions (JSON or YAML, local `$ref` only), Burp Suite
+  *Save items* XML, and JSON/CSV endpoint inventories, with a `--dry-run` preview that runs the full pipeline.
+  Operations declared in a definition are counted apart from observed traffic. The Burp adapter has been tested
+  only with a synthetic export so far ([details](docs/integrations/burp.md)). Secrets
   are redacted **before** storage. Every entry is classified against the approved scope, and out-of-scope entries are
   quarantined, never inventoried. Re-imports are idempotent.
 - **Web inventory** (host → origin → operation → parameter names, GraphQL operations kept distinct) with provenance
@@ -51,14 +54,14 @@ scanners, provides no shell, and has no exploitation features.
   hashes.
 
 ## Roadmap (not implemented)
-OpenAPI and Burp XML imports · HTML report · local workbench UI · CI and release packaging.
+HTML report · local workbench UI · CI and release packaging.
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quickstart
 Prerequisites: Python ≥ 3.12 and [uv](https://docs.astral.sh/uv/).
 ```bash
 cd rtic
-uv sync
+uv sync --all-extras    # extras: mcp, openapi (PyYAML), burp (defusedxml)
 uv run rtic init
 uv run rtic program create "Synthetic Corp"
 uv run rtic engagement create --program "Synthetic Corp" --name "Web A" \
@@ -73,6 +76,8 @@ uv run rtic scope classify $ENG https://app.example.test/login     # allow
 uv run rtic scope classify $ENG admin.example.test                 # deny (explicit exclusion)
 uv run rtic import file $ENG fixtures/synthetic/web-a.har --dry-run   # preview, writes nothing
 uv run rtic import file $ENG fixtures/synthetic/web-a.har
+uv run rtic import file $ENG fixtures/synthetic/api-a.openapi.yaml --format openapi   # declared operations
+uv run rtic import file $ENG fixtures/synthetic/web-a.burp.xml --format burp          # Burp "Save items"
 uv run rtic inventory operations $ENG
 uv run rtic inventory search $ENG graphql
 uv run rtic pack install web-api && uv run rtic plan $ENG

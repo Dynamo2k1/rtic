@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29 (Phase 5)_
+_Last updated: 2026-11-29 (Phase 2b adapters)_
 
 ## Verified state
 - **Phase 0:** verified (docs/phases/phase-0.md).
@@ -27,15 +27,31 @@ _Last updated: 2026-11-29 (Phase 5)_
   human triage of false alarms, retest as a new attempt, review-task leases with one winner across processes,
   MCP contract v1.1 (21 tools), archive format v2.
 - **Reports:** verified (docs/phases/phase-5b-reports.md): Markdown, JSON, CSV (obligations, findings).
-- **Test status:** `uv run pytest -q` → 313 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-- **Not implemented yet:** OpenAPI and Burp XML adapters (2b); HTML report; Phase 6 workbench UI;
+- **Phase 2b adapters** (docs/phases/phase-2b-adapters.md, ADR-0011):
+  - **OpenAPI** (3.0/3.1, Swagger 2.0; JSON or YAML; local `$ref` only): **verified** against five OpenAPI
+    Initiative example documents and synthetic fixtures that pass `openapi-spec-validator`. Declared operations
+    are kept apart from observed traffic (`declared_count`, `api_definition` evidence).
+  - **Burp XML** (*Save items*, defusedxml): **implemented and fixture-tested, not verified**. No real Burp
+    export has been tested, so the format is cross-checked only against an independent open-source parser.
+  - Migration 0006 (checked table rebuilds), redaction policy `redaction/2` (URL-valued headers) and MCP
+    contract v1.2 (additive).
+- **Test status:** `uv run pytest -q` → 373 passed. ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  **Open flake:** 1 of 16 full runs on 2026-11-29 had one failure. Its name was lost because only the last line
+  of output was kept. The other 15 runs passed. Together with the single unreproduced failure in Phase 5b, this
+  points to a rare timing-sensitive test, most likely among the concurrency or lease tests. When it happens
+  again, keep the full pytest output (the `-ra` summary names the test).
+- **Not implemented yet:** HTML report; Phase 6 workbench UI;
   Phase 7 release engineering (CI, SBOM, dependency audit). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
-The OpenAPI (JSON and YAML, local `$ref` only, `yaml.safe_load`) and Burp XML (`defusedxml`) adapters, with
-genuine-format synthetic fixtures and documented compatibility (spec §10: an adapter counts as implemented only
-after testing with genuine format fixtures). Then Phase 6: a local, loopback-only workbench (engagement overview,
-scope editor, inventory, matrix, evidence viewer, timeline and diff) over the same application services.
+Phase 6: a local, loopback-only workbench over the same application services. It covers the engagement overview,
+scope editor, inventory (showing declared versus observed), the obligation matrix, an inert evidence viewer,
+timeline and diff. Spec §12 sets the UI acceptance rules: screenshots at three sizes, keyboard-only workflows
+and WCAG AA contrast.
+
+Open follow-ups:
+- Verify Burp XML against one real *Save items* export of synthetic traffic.
+- Show declared-only operations in reports and the brief.
 
 ## Known blockers and risks
 - HAR 1.2 spec page unreachable (expired certificate). Find an alternative primary source.

@@ -680,7 +680,13 @@ def scope_classify(
 
 # ----------------------------------------------------------------------------- imports
 
-_ADAPTER_FOR_KIND = {"har": "har", "json": "inventory-json", "csv": "inventory-csv"}
+_ADAPTER_FOR_KIND = {
+    "har": "har",
+    "openapi": "openapi",
+    "burp": "burp",
+    "json": "inventory-json",
+    "csv": "inventory-csv",
+}
 
 
 def _render_import(s: dict[str, Any]) -> str:
@@ -791,21 +797,28 @@ def import_file_cmd(
     ctx: typer.Context,
     engagement: Annotated[str, typer.Argument()],
     path: Annotated[Path, typer.Argument(help="Local file chosen by the operator.")],
-    kind: Annotated[str, typer.Option("--format", help="har | json | csv")] = "har",
+    kind: Annotated[
+        str, typer.Option("--format", help="har | openapi | burp | json | csv")
+    ] = "har",
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Preview: run the full pipeline and roll back.")
     ] = False,
     out_of_scope: Annotated[str, typer.Option(help="quarantine | drop")] = "quarantine",
     idempotency_key: Annotated[str | None, typer.Option()] = None,
+    base_url: Annotated[
+        str | None,
+        typer.Option(help="openapi only: resolves relative or missing server URLs."),
+    ] = None,
 ) -> None:
-    """Import a HAR or inventory file: redact, normalize, classify scope, commit atomically."""
+    """Import a HAR, OpenAPI, Burp XML or inventory file: redact, normalize, classify scope,
+    commit atomically. Nothing is fetched or contacted."""
     from rtic.application.imports import import_file
     from rtic.errors import ValidationFailed
 
     def go(s: Any) -> Any:
         adapter = _ADAPTER_FOR_KIND.get(kind)
         if adapter is None:
-            raise ValidationFailed("--format must be har, json or csv")
+            raise ValidationFailed("--format must be har, openapi, burp, json or csv")
         return import_file(
             s,
             engagement,
@@ -814,6 +827,7 @@ def import_file_cmd(
             dry_run=dry_run,
             out_of_scope=out_of_scope,
             idempotency_key=idempotency_key,
+            base_url=base_url,
         )
 
     _run(ctx, go, _render_import)
@@ -859,12 +873,13 @@ def inventory_operations(
     after: Annotated[str | None, typer.Option(help="Cursor from a previous page.")] = None,
     limit: Annotated[int, typer.Option(min=1, max=200)] = 50,
 ) -> None:
-    """List observed operations (method, path, GraphQL operation) with scope decision."""
+    """List operations (method, path, GraphQL operation) with scope decision. "seen" counts
+    observed traffic; "declared" counts API definition entries."""
     from rtic.application.inventory import list_operations
 
     def render(page: dict[str, Any]) -> str:
         body = out.table(
-            ["id", "method", "path", "graphql", "scope", "seen", "params", "host"],
+            ["id", "method", "path", "graphql", "scope", "seen", "declared", "params", "host"],
             [
                 [
                     o["id"],
@@ -875,6 +890,7 @@ def inventory_operations(
                     else "-",
                     o["scope_decision"],
                     o["observation_count"],
+                    o["declared_count"],
                     o["parameters"],
                     o["host"],
                 ]

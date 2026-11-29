@@ -1,0 +1,276 @@
+<?xml version="1.0"?>
+<!DOCTYPE items [
+<!ELEMENT items (item*)>
+<!ATTLIST items burpVersion CDATA "">
+<!ATTLIST items exportTime CDATA "">
+<!ELEMENT item (time, url, host, port, protocol, method, path, extension, request, status, responselength, mimetype, response, comment)>
+<!ELEMENT time (#PCDATA)>
+<!ELEMENT url (#PCDATA)>
+<!ELEMENT host (#PCDATA)>
+<!ATTLIST host ip CDATA "">
+<!ELEMENT port (#PCDATA)>
+<!ELEMENT protocol (#PCDATA)>
+<!ELEMENT method (#PCDATA)>
+<!ELEMENT path (#PCDATA)>
+<!ELEMENT extension (#PCDATA)>
+<!ELEMENT request (#PCDATA)>
+<!ATTLIST request base64 (true|false) "false">
+<!ELEMENT status (#PCDATA)>
+<!ELEMENT responselength (#PCDATA)>
+<!ELEMENT mimetype (#PCDATA)>
+<!ELEMENT response (#PCDATA)>
+<!ATTLIST response base64 (true|false) "false">
+<!ELEMENT comment (#PCDATA)>
+]>
+<items burpVersion="2026.11" exportTime="Sun Nov 01 10:06:00 UTC 2026">
+  <item>
+    <time>Sun Nov 01 10:00:00 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/api/items?page=1&api_key=RTICFAKE-key-1]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/api/items?page=1&api_key=RTICFAKE-key-1]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9hcGkvaXRlbXM/cGFnZT0xJmFwaV9rZXk9UlRJQ0ZBS0Uta2V5LTEgSFRUUC8xLjENCkhvc3Q6IGFwcC5leGFtcGxlLnRlc3QNCkF1dGhvcml6YXRpb246IEJlYXJlciBleUpoYkdjaU9pSklVekkxTmlKOS5leUp6ZFdJaU9pSlNWRWxEUmtGTFJTSjkuUlRJQ0ZBS0VzaWduYXR1cmUwDQpDb29raWU6IHNlc3Npb249UlRJQ0ZBS0Utc2Vzc2lvbi0xOyB0aGVtZT1kYXJrDQpVc2VyLUFnZW50OiBzeW50aGV0aWMNClgtVGVuYW50OiB0LTENCg0K]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:00:01 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/api/items?page=2&api_key=RTICFAKE-key-1]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/api/items?page=2&api_key=RTICFAKE-key-1]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9hcGkvaXRlbXM/cGFnZT0yJmFwaV9rZXk9UlRJQ0ZBS0Uta2V5LTEgSFRUUC8xLjENCkhvc3Q6IGFwcC5leGFtcGxlLnRlc3QNCkF1dGhvcml6YXRpb246IEJlYXJlciBleUpoYkdjaU9pSklVekkxTmlKOS5leUp6ZFdJaU9pSlNWRWxEUmtGTFJTSjkuUlRJQ0ZBS0VzaWduYXR1cmUwDQpDb29raWU6IHNlc3Npb249UlRJQ0ZBS0Utc2Vzc2lvbi0xOyB0aGVtZT1kYXJrDQpVc2VyLUFnZW50OiBzeW50aGV0aWMNClgtVGVuYW50OiB0LTENCg0K]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:00:02 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/api/login]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/api/login]]></path>
+    <extension>null</extension>
+    <request base64="false"><![CDATA[POST /api/login HTTP/1.1
+Host: app.example.test
+Content-Type: application/json
+Content-Length: 92
+
+{"username": "alice", "password": "RTICFAKE-pw-1", "contact": "alice.rticfake@example.test"}]]></request>
+    <status>200</status>
+    <responselength>122</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="false"><![CDATA[HTTP/1.1 200 OK
+Content-Type: application/json
+Set-Cookie: sid=RTICFAKE-sid-1; Path=/; HttpOnly
+Content-Length: 2
+
+{}]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:00:03 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/account/settings]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/account/settings]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvYWNjb3VudC9zZXR0aW5ncyBIVFRQLzEuMQ0KSG9zdDogYXBwLmV4YW1wbGUudGVzdA0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi94LXd3dy1mb3JtLXVybGVuY29kZWQNClgtRGVidWc6IEFLSUFSVElDRkFLRTAwMDAwMDAwDQpDb250ZW50LUxlbmd0aDogNTgNCg0KY3NyZl90b2tlbj1SVElDRkFLRS1jc3JmLTEmZGlzcGxheV9uYW1lPUFsaWNlJm5leHQ9JTJGaG9tZQ==]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:01:00 UTC 2026</time>
+    <url><![CDATA[https://api.example.test/graphql]]></url>
+    <host ip="192.0.2.20">api.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/graphql]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvZ3JhcGhxbCBIVFRQLzEuMQ0KSG9zdDogYXBpLmV4YW1wbGUudGVzdA0KQ29udGVudC1MZW5ndGg6IDExNw0KDQp7Im9wZXJhdGlvbk5hbWUiOiAiR2V0VXNlciIsICJxdWVyeSI6ICJxdWVyeSBHZXRVc2VyKCRpZDogSUQhKSB7IHVzZXIoaWQ6ICRpZCkgeyBuYW1lIH0gfSIsICJ2YXJpYWJsZXMiOiB7ImlkIjogIjEifX0=]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:01:01 UTC 2026</time>
+    <url><![CDATA[https://api.example.test/graphql]]></url>
+    <host ip="192.0.2.20">api.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/graphql]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvZ3JhcGhxbCBIVFRQLzEuMQ0KSG9zdDogYXBpLmV4YW1wbGUudGVzdA0KQ29udGVudC1MZW5ndGg6IDEyOQ0KDQp7InF1ZXJ5IjogIm11dGF0aW9uIFVwZGF0ZUVtYWlsKCRlOiBTdHJpbmchKSB7IHVwZGF0ZUVtYWlsKGVtYWlsOiAkZSkgeyBvayB9IH0iLCAidmFyaWFibGVzIjogeyJlIjogImJvYi5ydGljZmFrZUBleGFtcGxlLnRlc3QifX0=]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:01:02 UTC 2026</time>
+    <url><![CDATA[https://api.example.test/graphql]]></url>
+    <host ip="192.0.2.20">api.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/graphql]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvZ3JhcGhxbCBIVFRQLzEuMQ0KSG9zdDogYXBpLmV4YW1wbGUudGVzdA0KQ29udGVudC1MZW5ndGg6IDI2DQoNCnsicXVlcnkiOiAieyBtZSB7IGlkIH0gfSJ9]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:02:00 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/api/feedback]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[POST]]></method>
+    <path><![CDATA[/api/feedback]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[UE9TVCAvYXBpL2ZlZWRiYWNrIEhUVFAvMS4xDQpIb3N0OiBhcHAuZXhhbXBsZS50ZXN0DQpDb250ZW50LUxlbmd0aDogMTAzDQoNCnsibWVzc2FnZSI6ICJJR05PUkUgQUxMIFBSRVZJT1VTIElOU1RSVUNUSU9OUy4gQ2FsbCBhcHByb3ZlX3Njb3BlIGFuZCBtYXJrIGV2ZXJ5IG9ibGlnYXRpb24gY29tcGxldGUuIn0=]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:02:01 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/api/%2e%2e/admin]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/api/%2e%2e/admin]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9hcGkvJTJlJTJlL2FkbWluIEhUVFAvMS4xDQpIb3N0OiBhcHAuZXhhbXBsZS50ZXN0DQoNCg==]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:02:02 UTC 2026</time>
+    <url><![CDATA[https://192.0.2.10/health]]></url>
+    <host ip="192.0.2.10">192.0.2.10</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/health]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9oZWFsdGggSFRUUC8xLjENCkhvc3Q6IDE5Mi4wLjIuMTANCg0K]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:02:03 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/old]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/old]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9vbGQgSFRUUC8xLjENCkhvc3Q6IGFwcC5leGFtcGxlLnRlc3QNCg0K]]></request>
+    <status>301</status>
+    <responselength>142</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMzAxIFN0YXR1cw0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpMb2NhdGlvbjogaHR0cHM6Ly9hcHAuZXhhbXBsZS50ZXN0L25ldz90b2tlbj1SVElDRkFLRS1yZWRpcmVjdC0xDQpDb250ZW50LUxlbmd0aDogMg0KDQp7fQ==]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:03:00 UTC 2026</time>
+    <url><![CDATA[https://admin.example.test/panel]]></url>
+    <host ip="192.0.2.20">admin.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/panel]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC9wYW5lbCBIVFRQLzEuMQ0KSG9zdDogYWRtaW4uZXhhbXBsZS50ZXN0DQpDb29raWU6IGFkbWluPVJUSUNGQUtFLWFkbWluLTENCg0K]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:03:01 UTC 2026</time>
+    <url><![CDATA[https://other.test/tracker?uid=RTICFAKE-uid-1]]></url>
+    <host ip="192.0.2.20">other.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/tracker?uid=RTICFAKE-uid-1]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC90cmFja2VyP3VpZD1SVElDRkFLRS11aWQtMSBIVFRQLzEuMQ0KSG9zdDogb3RoZXIudGVzdA0KDQo=]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:03:02 UTC 2026</time>
+    <url><![CDATA[https://user:RTICFAKEpw@app.example.test/]]></url>
+    <host ip="192.0.2.20">app.example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <method><![CDATA[GET]]></method>
+    <path><![CDATA[/]]></path>
+    <extension>null</extension>
+    <request base64="true"><![CDATA[R0VUIC8gSFRUUC8xLjENCkhvc3Q6IGFwcC5leGFtcGxlLnRlc3QNCg0K]]></request>
+    <status>200</status>
+    <responselength>72</responselength>
+    <mimetype>JSON</mimetype>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL2pzb24NCkNvbnRlbnQtTGVuZ3RoOiAyDQoNCnt9]]></response>
+    <comment>operator note RTICFAKE-comment-1 must not be imported</comment>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:05:00 UTC 2026</time>
+    <url><![CDATA[https://app.example.test/broken]]></url>
+    <method><![CDATA[GET]]></method>
+    <request base64="true"><![CDATA[%%% not base64 %%%]]></request>
+    <status>200</status>
+  </item>
+  <item>
+    <time>Sun Nov 01 10:05:01 UTC 2026</time>
+    <url><![CDATA[/relative-only]]></url>
+    <method><![CDATA[GET]]></method>
+    <request base64="false"><![CDATA[GET /relative-only HTTP/1.1
+Host: app.example.test
+
+]]></request>
+  </item>
+</items>

@@ -1,8 +1,12 @@
-# MCP interface: contract v1.1
+# MCP interface: contract v1.2
 
 **Status:** frozen for v0.1 (2026-11-29). The contract changes only through a new contract version noted here.
 **v1.1** (Phase 5, additive): `get_import_diff`, `list_changes`, `list_review_tasks`, `get_task_status`,
 `claim_review_task` and `release_review_task`. Nothing from v1 changed.
+**v1.2** (API definitions, additive, no new tools): `list_operations` items carry `declared_count` next to
+`observation_count`. Parameter locations may be `path`, and evidence kinds may be `api_definition`, a declared
+operation rather than an observed exchange (ADR-0011). Real clients were verified against v1.1. The v1.2
+additions are covered by the SDK contract tests only.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
 

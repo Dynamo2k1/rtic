@@ -358,3 +358,54 @@ def test_cli_export_restore_and_backup(tmp_path: Path) -> None:
     restored = rtic(home, "--workspace", "frombackup", "restore-backup", str(tmp_path / "bk"))
     assert restored["verified"]
     assert rtic(home, "--workspace", "frombackup", "engagement", "show", a)["id"] == a
+
+
+def test_cli_openapi_and_burp_imports(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    fx = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic"
+    spec = rtic(home, "import", "file", a, str(fx / "api-a.openapi.yaml"), "--format", "openapi")
+    assert (spec["accepted"], spec["quarantined"]) == (8, 1)
+    code, payload = rtic(
+        home,
+        "import",
+        "file",
+        a,
+        str(fx / "api-b.swagger.json"),
+        "--format",
+        "openapi",
+        check=False,
+    )
+    assert code != 0 and "base URL" in json.dumps(payload)
+    legacy = rtic(
+        home,
+        "import",
+        "file",
+        a,
+        str(fx / "api-b.swagger.json"),
+        "--format",
+        "openapi",
+        "--base-url",
+        "https://legacy.example.test",
+    )
+    assert legacy["accepted"] == 3
+    burp = rtic(home, "import", "file", a, str(fx / "web-a.burp.xml"), "--format", "burp")
+    assert burp["rejected"] == 2 and burp["accepted"] == 10
+    ops = rtic(home, "inventory", "operations", a, "--limit", "200")["items"]
+    declared_only = [o for o in ops if o["declared_count"] and not o["observation_count"]]
+    both = [o for o in ops if o["declared_count"] and o["observation_count"]]
+    assert declared_only and both
+    code, _ = rtic(
+        home,
+        "import",
+        "file",
+        a,
+        str(fx / "web-a.burp.xml"),
+        "--format",
+        "burp",
+        "--base-url",
+        "https://x.example.test",
+        check=False,
+    )
+    assert code != 0

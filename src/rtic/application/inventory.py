@@ -74,7 +74,8 @@ def list_operations(
     where = " AND ".join(clauses)
     rows = ctx.conn.execute(
         "SELECT o.id, o.protocol, o.method, o.path, o.graphql_operation_type,"  # noqa: S608
-        " o.graphql_operation_name, o.scope_decision, o.observation_count, o.first_seen_at,"
+        " o.graphql_operation_name, o.scope_decision, o.observation_count, o.declared_count,"
+        " o.first_seen_at,"
         " o.last_seen_at, i.identity_key AS interface, a.identity_key AS host,"
         " (SELECT count(*) FROM parameter p WHERE p.operation_id = o.id) AS parameters"
         " FROM operation o JOIN interface i ON i.id = o.interface_id"

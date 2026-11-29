@@ -55,6 +55,11 @@ if RTIC_ACTOR=agent:smoke-b uv run --offline -q rtic task claim "$A" "$TSK" 2>/d
   echo "FAIL: second claim won"; exit 1
 fi
 echo "second claim refused (one winner)"
+echo "--- API definition and Burp imports ---"
+r import file "$A" fixtures/synthetic/api-a.openapi.yaml --format openapi | grep -E "^accepted|^quarantined"
+r import file "$A" fixtures/synthetic/api-b.swagger.json --format openapi --base-url https://legacy.example.test | grep -E "^accepted"
+r import file "$A" fixtures/synthetic/web-a.burp.xml --format burp | grep -E "^accepted|^rejected"
+j inventory operations "$A" --limit 200 | python3 -c "import json,sys; ops=json.load(sys.stdin)['result']['items']; d=[o for o in ops if o['declared_count'] and not o['observation_count']]; assert d, 'no declared-only operations'; print(len(d), 'declared-only operations')"
 echo "--- reports ---"
 r report "$A" --output "$RTIC_HOME/a.md"
 r report "$A" --format csv-obligations --output "$RTIC_HOME/a.csv"

@@ -72,5 +72,15 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 | `change_record` | Why a concluded obligation became stale (cause: subject version or scope version), freshness before, and human triage (`open` → `confirmed`/`dismissed`, `resolved` by a retest) | Cause columns immutable (trigger), no DELETE; unique `(obligation, cause)`; confirm or dismiss ⇒ note; resolved ⇒ attempt |
 | `review_task` | Coordination record with a bounded claim lease (`open`, `claimed`, `done`, `cancelled`) | claimed ⇔ holder and expiry; closed ⇔ closer; one active task per `(kind, subject)` |
 
+## Implemented (migration 0006: API definitions, ADR-0011)
+| Change | Purpose |
+|---|---|
+| `operation.declared_count` | Number of API definition entries declaring the operation. It is kept apart from `observation_count`, which counts observed traffic only |
+| `parameter.location` adds `path` | Declared path template parameters (`/items/{itemId}`) |
+| `evidence_artifact.kind` adds `api_definition` | A minimized summary of a declared operation, not an observed exchange. Inventory adapter rows are now stored as `inventory_row` (they were previously stored as `http_exchange`) |
+
+`parameter` and `evidence_artifact` were rebuilt with SQLite's 12-step procedure. The migration runs with foreign
+keys off and must pass `PRAGMA foreign_key_check` before it commits.
+
 ## Planned (later migrations, not yet implemented)
 Hypotheses as a separate type, retention and purge workflows. See spec §7 and ROADMAP.md.

@@ -1,0 +1,10 @@
+# External component file. RTIC never reads it: only local references are resolved.
+openapi: 3.0.3
+info: {title: Synthetic shared components, version: "1"}
+paths: {}
+components:
+  parameters:
+    Format:
+      name: format
+      in: query
+      schema: {type: string, enum: [csv, json]}

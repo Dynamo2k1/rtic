@@ -5,6 +5,19 @@ once 0.1.0 is released.
 
 ## [Unreleased]
 ### Added
+- OpenAPI adapter (`--format openapi`, OpenAPI 3.0/3.1 and Swagger 2.0, JSON or YAML, local `$ref` only,
+  `--base-url` for relative servers). Declared operations are counted apart from observed traffic
+  (`declared_count`), and declared parameters include `path` (ADR-0011, docs/integrations/openapi.md).
+- Burp Suite *Save items* XML adapter (`--format burp`, defusedxml, streaming). Comments are not imported. It is
+  tested against a synthetic export that matches the HAR fixture, and not yet against a real Burp export
+  (docs/integrations/burp.md).
+- Migration 0006 with table rebuilds checked by `PRAGMA foreign_key_check` (`-- rtic:foreign-keys-off`).
+- Fixtures: `api-a.openapi.yaml`, `api-a-common.yaml`, `api-b.swagger.json`, `api-c.openapi.yaml`,
+  `web-a.burp.xml`, and OpenAPI Initiative example documents (CC BY 4.0) in `fixtures/third-party/`.
+### Changed
+- Redaction policy `redaction/2`: query values in `Location`, `Content-Location` and `Referer` headers are now
+  redacted. Policy 1 stored them after free-text scrubbing only.
+- Inventory adapter evidence is stored with kind `inventory_row` instead of `http_exchange`.
 - Reports: `rtic report --format markdown|json|csv-obligations|csv-findings` with the statements §13 requires,
   separate outcome categories, formula-injection-safe CSV and escaped Markdown (human only, audited).
 - MCP client verification: Claude Code 2.1.332 and Codex CLI 0.166.0 pass discovery, read, idempotent draft,

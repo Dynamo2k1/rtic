@@ -107,6 +107,7 @@ class InventoryAdapter:
             original_size=size,
             method=method,
             url=url,
+            evidence_kind="inventory_row",
         )
         observed = row.get("observed_at")
         if isinstance(observed, str) and len(observed) <= 64:
