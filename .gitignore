@@ -18,7 +18,10 @@ htmlcov/
 *.db-shm
 *.sqlite
 *.sqlite3
-evidence/
+# Workspace directories (RTIC_HOME is outside the repo by default; guard anyway). Anchored to the
+# repository root: an unanchored "evidence/" once hid the src/rtic/evidence package from git.
+/evidence/
+/workspaces/
 rtic-data/
 *.har
 !fixtures/synthetic/**/*.har
