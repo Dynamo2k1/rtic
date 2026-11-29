@@ -22,6 +22,11 @@ const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromi
 const AXE = readFileSync(join(HERE, "node_modules", "axe-core", "axe.min.js"), "utf8");
 const FIX = join(ROOT, "fixtures", "synthetic");
 
+// A stray async error must fail the run visibly, never crash it without a summary.
+process.on("unhandledRejection", (e) => {
+  problems.push(`unhandled rejection: ${e?.message || e}`);
+});
+
 rmSync(ART, { recursive: true, force: true });
 mkdirSync(join(ART, "shots"), { recursive: true });
 
@@ -241,8 +246,11 @@ await test("record an attempt and review it; coverage numbers follow the backend
   assert((await tile.textContent()).includes(`${after.evidence_reviewed_coverage.numerator} / ${after.evidence_reviewed_coverage.denominator}`), "overview shows the backend numbers");
   await tile.click();
   await page.waitForURL(/set=reviewed/);
-  await page.waitForSelector("tbody tr");
-  assert((await page.locator("tbody tr").count()) === after.evidence_reviewed_coverage.numerator, "tile links to exactly its records");
+  // Wait for the matrix itself: the overview's own tables are still in the DOM for a moment.
+  await page.waitForSelector("#main h1:has-text('Assessment matrix')");
+  await page.waitForFunction(() => !document.querySelector("#main .loading"));
+  const rows = page.locator("#main table.grid caption:has-text('Obligations') ~ tbody tr");
+  assert((await rows.count()) === after.evidence_reviewed_coverage.numerator, "tile links to exactly its records");
   await page.context().close();
 });
 
@@ -394,7 +402,8 @@ await test("states: loading, server error, disconnected, empty", async () => {
   const page = await newPage();
   await page.route("**/api/e/*/operations**", async (route) => {
     await new Promise((r) => setTimeout(r, 600));
-    await route.continue();
+    // The test may already have moved on and unrouted; a late continue must not crash the runner.
+    await route.continue().catch(() => {});
   });
   await page.goto(`${ORIGIN}/#/e/${EID}/inventory`);
   await page.waitForSelector("#main .loading");
