@@ -85,7 +85,12 @@ def health(req: Request) -> dict[str, Any]:
 @router.get("/adapters")
 def adapters(req: Request) -> list[dict[str, Any]]:
     infos: list[dict[str, Any]] = [har.INFO.as_dict(), inv_adapter.INFO.as_dict()]
-    for module, extra in (("openapi", "openapi"), ("burp", "burp"), ("nmap", "burp")):
+    for module, extra in (
+        ("openapi", "openapi"),
+        ("burp", "burp"),
+        ("nmap", "burp"),
+        ("sharphound", ""),
+    ):
         try:
             mod = __import__(f"rtic.ingestion.{module}", fromlist=["INFO"])
             infos.append({**mod.INFO.as_dict(), "available": True})
@@ -550,7 +555,9 @@ def scope_withdraw(req: Request) -> Any:
 
 
 class UploadBody(_In):
-    adapter: Literal["har", "openapi", "burp", "nmap", "inventory-json", "inventory-csv"]
+    adapter: Literal[
+        "har", "openapi", "burp", "nmap", "sharphound", "inventory-json", "inventory-csv"
+    ]
     filename: str = Field(min_length=1, max_length=255)
     content_base64: str = Field(min_length=1, max_length=(MAX_UPLOAD_BYTES * 4) // 3 + 4)
     dry_run: bool = True

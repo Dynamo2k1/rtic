@@ -109,13 +109,40 @@ class ServiceObservation:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass
+class EntityObservation:
+    """One directory object (Active Directory) or cloud resource reported by a collector.
+
+    ``attributes`` holds the facts control applicability may use: booleans, or None when the
+    collector did not report the fact (never guessed). ``detail`` is the minimized description
+    stored as evidence; adapters build it from an allowlist, so unlisted properties never reach it.
+    """
+
+    index: int
+    source_key: str
+    original_sha256: str
+    original_size: int
+    kind: str  # directory_object | cloud_resource
+    object_type: str  # e.g. user, computer, group, domain
+    object_id: str  # stable within the namespace (SID, GUID, resource UID)
+    name: str
+    asset_kind: str  # host | ad_domain | cloud_account: the asset scope is decided on
+    asset_key: str  # its identity (host name, domain DNS name, provider:account)
+    attributes: dict[str, bool | None]
+    detail: dict[str, Any]
+    parent_asset: tuple[str, str] | None = None  # e.g. a computer's host sits in its domain
+    observed_at: str | None = None
+    collector: str = ""
+    warnings: list[str] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class RejectedRow:
     index: int
     reason: str  # safe, fixed-vocabulary text; never echoes raw content
 
 
-ParseResult = HttpObservation | ServiceObservation | RejectedRow
+ParseResult = HttpObservation | ServiceObservation | EntityObservation | RejectedRow
 
 
 class Adapter(Protocol):

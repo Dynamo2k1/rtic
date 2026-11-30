@@ -10,6 +10,9 @@ AGENT_PERMISSIONS: frozenset[Permission] = frozenset(
     {Permission.VIEW, Permission.DRAFT, Permission.CLAIM_TASK}
 )
 HUMAN_PERMISSIONS: frozenset[Permission] = frozenset(Permission)
+# What an operator may additionally grant an agent at launch (rtic mcp serve --allow-setup):
+# preparing an engagement and importing files. Never approval, review, export or raw evidence.
+AGENT_GRANTABLE: frozenset[Permission] = frozenset({Permission.SETUP, Permission.IMPORT})
 
 
 def permissions_for(actor: Actor) -> frozenset[Permission]:

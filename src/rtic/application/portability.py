@@ -168,6 +168,7 @@ def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
                 "evidence_artifact",
                 "asset",
                 "interface",
+                "entity",
                 "operation",
                 "operation_alias",
                 "parameter",

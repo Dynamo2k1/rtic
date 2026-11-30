@@ -54,9 +54,14 @@ def detect_format(path: Path, head: bytes) -> str | None:
     if name.endswith((".yaml", ".yml")):
         return "openapi" if ("openapi:" in text or "swagger:" in text) else None
     if name.endswith(".json"):
-        compact = text[:HEAD_BYTES].replace(" ", "").replace("\n", "")
+        compact = "".join(text[:HEAD_BYTES].split())
         if '"openapi":' in compact or '"swagger":' in compact:
             return "openapi"
+        # SharpHound: {"meta": {"methods": ...}} first, or {"data": [{"Properties": ...}]}
+        if compact.startswith('{"meta":{"methods":') or (
+            compact.startswith('{"data":[') and '"ObjectIdentifier":' in compact
+        ):
+            return "sharphound"
         if compact.startswith('{"log":') or '"log":{' in compact[:200]:
             return "har"
         if compact.startswith("[") or '"items":[' in compact:
@@ -186,7 +191,9 @@ class Watcher:
         if adapter is None:
             self.done[name] = fingerprint
             return WatchResult(
-                name, "skipped", detail="not a recognised HAR, Burp, OpenAPI or inventory file"
+                name,
+                "skipped",
+                detail="not a recognised HAR, Burp, nmap, OpenAPI, SharpHound or inventory file",
             )
         try:
             summary = imports.import_file(

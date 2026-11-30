@@ -61,6 +61,25 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `release_review_task` | coordination (v1.1) | `engagement_id`, `task_id`, `note`="" | Task open again; holder only (`conflict` otherwise) |
 | `submit_attempt_record` | draft | `engagement_id`, `obligation_id`, `outcome`, `summary`, `conditions`?, `limitations`?, `evidence_ids`=[], `client_key`? | Proposed attempt. It changes nothing until a human accepts it |
 
+## Setup tools (v1.3, opt-in)
+Registered only when the operator launches the server with `--allow-setup` (env `RTIC_MCP_ALLOW_SETUP=1`).
+The agent then holds the `setup` and `import` permissions in addition to read/draft; nothing else can be granted
+(`AGENT_GRANTABLE`). `--operator human:<name>` (default `$RTIC_ACTOR` or `human:<os user>`) names the human who
+launched it: that human becomes the designated scope approver of engagements the agent creates.
+
+| Tool | Kind | Arguments | Result |
+|---|---|---|---|
+| `create_program` | setup | `name`, `description`="" | Program |
+| `create_engagement` | setup | `program` (id or name), `name`, `objective`, `owner`, `authorization_ref`, `starts_on`?, `ends_on`? | Engagement; the operator is its scope approver |
+| `draft_scope` | setup | `engagement_id`, `rules` (1–200 of `{effect, value, kind?, ports?, schemes?, note?}`), `source_ref`?, `notes`?, `expires_at`? | Draft (created if missing) and `next_step`: a human approves |
+| `import_file` | setup | `engagement_id`, `path`, `format`, `dry_run`=false, `base_url`? | Import summary (untrusted); needs an approved scope |
+| `install_pack` | setup | `name` (`web-api`, `network`, `active-directory`) | Installed pack |
+| `generate_plan` | setup | `engagement_id`, `pack`="web-api", `contexts`?, `dry_run`=false | Plan summary |
+
+Still human-only with setup enabled: approving scope, designating approvers, accepting proposals, recording or
+reviewing conclusions directly, confirming findings, export and raw evidence access
+(`tests/contract/test_mcp_setup.py`).
+
 ## Resources
 - `rtic://engagements/{engagement_id}/brief`: the same brief as `get_engagement_context`, for clients that read
   resources. Critical data is always available through tools as well.

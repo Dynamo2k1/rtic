@@ -10,7 +10,7 @@ from rtic.application.context import ServiceContext, parse_actor_label
 from rtic.domain.clock import now_text, parse_user_datetime
 from rtic.domain.enums import ActorKind, EngagementStatus, Permission
 from rtic.domain.ids import new_id
-from rtic.domain.models import Engagement, Program
+from rtic.domain.models import Actor, Engagement, Program
 from rtic.errors import Conflict, InvalidTransition, NotFound, ValidationFailed
 from rtic.storage import repositories as repo
 
@@ -55,7 +55,7 @@ ENGAGEMENT_TRANSITIONS: dict[EngagementStatus, frozenset[EngagementStatus]] = {
 
 
 def create_program(ctx: ServiceContext, cmd: CreateProgram) -> Program:
-    ctx.require(Permission.EDIT, action="program.create", subject_type="program")
+    ctx.require(Permission.SETUP, action="program.create", subject_type="program")
     pid = new_id("prg")
     now = now_text()
     try:
@@ -93,7 +93,7 @@ def resolve_program(ctx: ServiceContext, ref: str) -> Program:
 
 
 def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
-    ctx.require(Permission.EDIT, action="engagement.create", subject_type="engagement")
+    ctx.require(Permission.SETUP, action="engagement.create", subject_type="engagement")
     if repo.get_program(ctx.conn, cmd.program_id) is None:
         raise NotFound("program not found", program_id=cmd.program_id[:64])
     if cmd.starts_on and cmd.ends_on and cmd.starts_on > cmd.ends_on:
@@ -121,11 +121,16 @@ def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
                     now,
                 ),
             )
-            if ctx.actor.kind is ActorKind.HUMAN:
+            # The creator approves scope, or, for an agent with setup rights, the human operator
+            # who launched it. An agent is never an approver.
+            approver: Actor | None = ctx.actor
+            if ctx.actor.kind is not ActorKind.HUMAN:
+                approver = ctx.operator
+            if approver is not None:
                 conn.execute(
                     "INSERT INTO engagement_approver(engagement_id, actor_id, added_at, added_by)"
                     " VALUES (?, ?, ?, ?)",
-                    (eid, ctx.actor.id, now, ctx.actor.id),
+                    (eid, approver.id, now, ctx.actor.id),
                 )
             ctx.audit(
                 action="engagement.create",

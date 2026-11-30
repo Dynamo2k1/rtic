@@ -23,6 +23,7 @@ PREFIXES = frozenset(
         "evd",  # evidence artifact
         "ast",  # asset
         "ifc",  # interface
+        "ent",  # entity (directory object or cloud resource)
         "opr",  # operation
         "prm",  # parameter
         "rel",  # relationship

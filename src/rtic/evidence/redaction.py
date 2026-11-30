@@ -163,6 +163,15 @@ class Redactor:
             out = pattern.sub(self._replacer(reason), out)
         return out
 
+    def principal(self, name: str, domain: str) -> str:
+        """A directory principal name (``ACCOUNT@DOMAIN``) identifies the object under assessment;
+        it is not an e-mail address. Only the exact owning-domain suffix is exempt from the e-mail
+        pattern; the account part and any other text are scrubbed as usual."""
+        local, sep, suffix = name.rpartition("@")
+        if sep and suffix.lower() == domain.lower() and "@" not in local:
+            return f"{self.scrub_text(local)}@{suffix}"
+        return self.scrub_text(name)
+
     def scrub_unparsed(self, text: str) -> str:
         """For bodies that could not be parsed: redact sensitive name/value pairs, then patterns."""
 

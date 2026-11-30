@@ -304,11 +304,7 @@ def render_markdown(d: dict[str, Any]) -> str:
                     [
                         md_code(o["id"]),
                         md_code(o["control_id"]),
-                        md_code(
-                            f"{o['method']} {o['path']}"
-                            if o.get("subject_type", "operation") == "operation"
-                            else f"{o['origin']} {o.get('service') or ''}".strip()
-                        ),
+                        md_code(_subject_text(o)),
                         md_cell(o["context"]),
                         md_cell(o["review"]),
                         md_code(o["note"]) if o["note"] else "",
@@ -331,3 +327,12 @@ def render_markdown(d: dict[str, Any]) -> str:
     lines += [f"- {md_text(x)}" for x in d["limitations"]]
     lines.append("")
     return "\n".join(lines)
+
+
+def _subject_text(o: dict[str, Any]) -> str:
+    kind = o.get("subject_type", "operation")
+    if kind == "operation":
+        return f"{o['method']} {o['path']}"
+    if kind == "entity":
+        return str(o.get("entity") or o.get("origin") or "")
+    return f"{o['origin']} {o.get('service') or ''}".strip()

@@ -43,6 +43,7 @@ def rich_engagement() -> tuple[ServiceContext, str]:
     imp.import_file(c, eng.id, FIXTURES / "inventory.json", adapter="inventory-json")
     imp.import_file(c, eng.id, FIXTURES / "api-a.openapi.yaml", adapter="openapi")
     imp.import_file(c, eng.id, FIXTURES / "web-a.burp.xml", adapter="burp")
+    imp.import_file(c, eng.id, FIXTURES / "ad-corp.users.json", adapter="sharphound")
     obl.install_builtin(c, "web-api")
     obl.create_context(c, eng.id, obl.CreateContext(label="role:user"))
     obl.generate_plan(c, eng.id, "web-api")
@@ -187,7 +188,7 @@ def test_malicious_archives_rejected(tmp_path: Path, case: str) -> None:
             bad,
             lambda n, d: (
                 n,
-                d.replace(b'"format_version": 2', b'"format_version": 9')
+                d.replace(b'"format_version": 3', b'"format_version": 9')
                 if n == "manifest.json"
                 else d,
             ),
@@ -264,7 +265,8 @@ def test_format_v1_archive_still_restores(tmp_path: Path) -> None:
     good = tmp_path / "v2.rticx"
     port.export_engagement(c, eng.id, good)
     old = tmp_path / "v1.rticx"
-    dropped = {f"data/{n}.jsonl" for n in archive.ADDED_IN[2]}
+    later = set().union(*archive.ADDED_IN.values())  # tables added after format v1
+    dropped = {f"data/{n}.jsonl" for n in later}
 
     def to_v1(name: str, data: bytes) -> tuple[str, bytes] | None:
         if name in dropped:
@@ -275,7 +277,7 @@ def test_format_v1_archive_still_restores(tmp_path: Path) -> None:
             m = json.loads(data)
             m["format_version"] = 1
             m["schema_version"] = 4
-            for n in archive.ADDED_IN[2]:
+            for n in later:
                 m["tables"].pop(n)
             return name, json.dumps(m).encode()
         return name, data

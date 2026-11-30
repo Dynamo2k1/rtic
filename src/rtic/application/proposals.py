@@ -24,6 +24,7 @@ from rtic.storage import repositories as repo
 _SUBJECT_TABLES = {
     "ast": "asset",
     "ifc": "interface",
+    "ent": "entity",
     "opr": "operation",
     "prm": "parameter",
     "evd": "evidence_artifact",

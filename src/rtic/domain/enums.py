@@ -44,6 +44,7 @@ class Decision(StrEnum):
 class Permission(StrEnum):
     VIEW = "view"
     DRAFT = "draft"
+    SETUP = "setup"  # programs, engagements, scope drafts, packs, contexts, plans
     CLAIM_TASK = "claim_task"
     IMPORT = "import"
     EDIT = "edit"

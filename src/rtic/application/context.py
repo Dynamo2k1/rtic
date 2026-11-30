@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from rtic.authorization.permissions import has_permission
+from rtic.authorization.permissions import AGENT_GRANTABLE, has_permission
 from rtic.domain.clock import now_text
 from rtic.domain.enums import ActorKind, Permission
 from rtic.domain.ids import new_id
@@ -48,6 +48,10 @@ class ServiceContext:
     request_id: str = field(default_factory=lambda: new_id("req"))
     # None = every engagement in the workspace. MCP launches may restrict this set.
     allowed_engagements: frozenset[str] | None = None
+    # Extra permissions an operator granted this agent at launch (subset of AGENT_GRANTABLE).
+    grants: frozenset[Permission] = frozenset()
+    # The human operator who launched an agent client; designated approver of what it creates.
+    operator: Actor | None = None
 
     # ------------------------------------------------------------- audit + guards
 
@@ -118,7 +122,7 @@ class ServiceContext:
         subject_id: str | None = None,
         engagement_id: str | None = None,
     ) -> None:
-        if not has_permission(self.actor, permission):
+        if not has_permission(self.actor, permission) and permission not in self.grants:
             raise self.deny(
                 f"actor {self.actor.label} lacks permission '{permission.value}'",
                 action=action,
@@ -169,7 +173,16 @@ def open_context(
     actor_label: str,
     *,
     allowed_engagements: frozenset[str] | None = None,
+    grants: frozenset[Permission] = frozenset(),
+    operator: str | None = None,
 ) -> ServiceContext:
+    if not grants <= AGENT_GRANTABLE:
+        raise ValidationFailed(
+            "only setup and import can be granted to an agent",
+            requested=sorted(p.value for p in grants - AGENT_GRANTABLE),
+        )
+    if operator is not None and parse_actor_label(operator)[0] is not ActorKind.HUMAN:
+        raise ValidationFailed("the operator must be a 'human:<name>' actor")
     if not paths.db.exists():
         raise WorkspaceError(
             f"workspace '{paths.name}' is not initialized; run: rtic init --workspace {paths.name}",
@@ -188,6 +201,11 @@ def open_context(
         if ws is None:
             raise WorkspaceError("workspace database has no workspace record", workspace=paths.name)
         actor = ensure_actor(conn, ws, actor_label)
+        operator_actor = (
+            ensure_actor(conn, ws, operator)
+            if operator is not None and actor.kind is ActorKind.AGENT
+            else None
+        )
     except BaseException:
         conn.close()
         raise
@@ -197,4 +215,6 @@ def open_context(
         actor=actor,
         paths=paths,
         allowed_engagements=allowed_engagements,
+        grants=grants if actor.kind is ActorKind.AGENT else frozenset(),
+        operator=operator_actor,
     )

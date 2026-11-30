@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import Counter
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +30,7 @@ from rtic.domain.obligations import (
 from rtic.errors import Conflict, InvalidTransition, NotFound, ValidationFailed
 from rtic.evidence.redaction import Redactor, load_or_create_key
 from rtic.methodology.packs import (
+    EntityFacts,
     InterfaceFacts,
     OperationFacts,
     PackSpec,
@@ -43,7 +46,7 @@ MAX_LIST = 200
 
 
 def install_pack(ctx: ServiceContext, data: bytes) -> dict[str, Any]:
-    ctx.require(Permission.EDIT, action="pack.install", subject_type="control_pack")
+    ctx.require(Permission.SETUP, action="pack.install", subject_type="control_pack")
     try:
         spec, canonical, digest = parse_pack(data)
     except (ValueError, UnicodeDecodeError) as exc:
@@ -169,7 +172,7 @@ class CreateContext(BaseModel):
 def create_context(ctx: ServiceContext, engagement_id: str, cmd: CreateContext) -> dict[str, Any]:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT,
+        Permission.SETUP,
         action="context.create",
         subject_type="assessment_context",
         engagement_id=eng.id,
@@ -242,6 +245,115 @@ def _context_ids(ctx: ServiceContext, eid: str, labels: list[str] | None) -> lis
 # ------------------------------------------------------------------ plan generation
 
 
+@dataclass(frozen=True)
+class PlanSubject:
+    subject_type: str  # operation | interface | entity
+    subject_id: str
+    target: str  # what scope classification is asked about
+    asset_id: bool  # target is an opaque asset identifier (cloud account), not a URL or host
+    facts: OperationFacts | InterfaceFacts | EntityFacts
+
+
+def plan_subjects(
+    conn: sqlite3.Connection,
+    eid: str,
+    wants: set[str] | frozenset[str] = frozenset({"operation", "interface", "entity"}),
+    only: set[str] | None = None,
+) -> list[PlanSubject]:
+    """Every subject of the wanted types with its scope target and applicability facts."""
+    out: list[PlanSubject] = []
+    if "operation" in wants:
+        for op in conn.execute(
+            "SELECT o.id, o.method, o.protocol, o.path, o.graphql_operation_type,"
+            " i.scheme, i.port, a.identity_key AS host FROM operation o"
+            " JOIN interface i ON i.id = o.interface_id JOIN asset a ON a.id = i.asset_id"
+            " WHERE o.engagement_id = ? ORDER BY o.id",
+            (eid,),
+        ).fetchall():
+            if only is not None and op["id"] not in only:
+                continue
+            port = f":{op['port']}" if op["port"] else ""
+            params = tuple(
+                (r[0], r[1])
+                for r in conn.execute(
+                    "SELECT location, name FROM parameter WHERE operation_id = ?", (op["id"],)
+                )
+            )
+            out.append(
+                PlanSubject(
+                    "operation",
+                    op["id"],
+                    f"{op['scheme']}://{op['host']}{port}{op['path']}",
+                    False,
+                    OperationFacts(
+                        method=op["method"],
+                        protocol=op["protocol"],
+                        path=op["path"],
+                        graphql_operation_type=op["graphql_operation_type"],
+                        parameters=params,
+                    ),
+                )
+            )
+    if "interface" in wants:
+        for i in conn.execute(
+            "SELECT i.id, i.kind, i.scheme, i.port, i.transport, i.service_name, i.tls, i.version,"
+            " a.identity_key AS host FROM interface i JOIN asset a ON a.id = i.asset_id"
+            " WHERE i.engagement_id = ? ORDER BY i.id",
+            (eid,),
+        ).fetchall():
+            if only is not None and i["id"] not in only:
+                continue
+            web = i["kind"] == "web_origin"
+            host = f"[{i['host'].strip('[]')}]" if ":" in i["host"].strip("[]") else i["host"]
+            port = f":{i['port']}" if i["port"] else ""
+            out.append(
+                PlanSubject(
+                    "interface",
+                    i["id"],
+                    f"{i['scheme']}://{host}{port}/" if web else f"{host}{port}",
+                    False,
+                    InterfaceFacts(
+                        kind=i["kind"],
+                        transport=i["transport"] or "tcp",
+                        port=i["port"] if i["port"] else (443 if i["scheme"] == "https" else 80),
+                        service_name=i["scheme"] if web else i["service_name"],
+                        tls=bool(i["tls"]) if i["tls"] is not None else i["scheme"] == "https",
+                        version_known=bool(i["version"]),
+                    ),
+                )
+            )
+    if "entity" in wants:
+        for e in conn.execute(
+            "SELECT e.id, e.kind, e.object_type, e.attributes, a.kind AS asset_kind,"
+            " a.identity_key AS asset_key FROM entity e JOIN asset a ON a.id = e.asset_id"
+            " WHERE e.engagement_id = ? ORDER BY e.id",
+            (eid,),
+        ).fetchall():
+            if only is not None and e["id"] not in only:
+                continue
+            attrs = json.loads(e["attributes"])
+            out.append(
+                PlanSubject(
+                    "entity",
+                    e["id"],
+                    e["asset_key"],
+                    e["asset_kind"] == "cloud_account",
+                    EntityFacts(
+                        kind=e["kind"],
+                        object_type=e["object_type"],
+                        flags=tuple(
+                            sorted(
+                                (str(k), v)
+                                for k, v in attrs.items()
+                                if v is None or isinstance(v, bool)
+                            )
+                        ),
+                    ),
+                )
+            )
+    return out
+
+
 def generate_plan(
     ctx: ServiceContext,
     engagement_id: str,
@@ -253,7 +365,7 @@ def generate_plan(
     """Create reviewable obligations for in-scope operations. Never overwrites existing ones."""
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT,
+        Permission.SETUP,
         action="plan.generate",
         subject_type="assessment_obligation",
         engagement_id=eng.id,
@@ -282,79 +394,18 @@ def generate_plan(
         )
     }
     ctx_ids = _context_ids(ctx, eng.id, contexts)
-    wants = {c.subject for c in spec.controls}
-    ops = (
-        ctx.conn.execute(
-            "SELECT o.id, o.method, o.protocol, o.path, o.graphql_operation_type, o.scope_decision,"
-            " i.scheme, i.port, a.identity_key AS host FROM operation o"
-            " JOIN interface i ON i.id = o.interface_id JOIN asset a ON a.id = i.asset_id"
-            " WHERE o.engagement_id = ? ORDER BY o.id",
-            (eng.id,),
-        ).fetchall()
-        if "operation" in wants
-        else []
-    )
-    ifcs = (
-        ctx.conn.execute(
-            "SELECT i.id, i.kind, i.scheme, i.port, i.transport, i.service_name, i.tls, i.version,"
-            " a.identity_key AS host FROM interface i JOIN asset a ON a.id = i.asset_id"
-            " WHERE i.engagement_id = ? ORDER BY i.id",
-            (eng.id,),
-        ).fetchall()
-        if "interface" in wants
-        else []
-    )
-    # (subject_type, subject_id, scope target, facts)
-    subjects: list[tuple[str, str, str, OperationFacts | InterfaceFacts]] = []
-    for op in ops:
-        port = f":{op['port']}" if op["port"] else ""
-        params = tuple(
-            (r[0], r[1])
-            for r in ctx.conn.execute(
-                "SELECT location, name FROM parameter WHERE operation_id = ?", (op["id"],)
-            )
-        )
-        subjects.append(
-            (
-                "operation",
-                op["id"],
-                f"{op['scheme']}://{op['host']}{port}{op['path']}",
-                OperationFacts(
-                    method=op["method"],
-                    protocol=op["protocol"],
-                    path=op["path"],
-                    graphql_operation_type=op["graphql_operation_type"],
-                    parameters=params,
-                ),
-            )
-        )
-    for i in ifcs:
-        web = i["kind"] == "web_origin"
-        host = f"[{i['host'].strip('[]')}]" if ":" in i["host"].strip("[]") else i["host"]
-        port = f":{i['port']}" if i["port"] else ""
-        subjects.append(
-            (
-                "interface",
-                i["id"],
-                f"{i['scheme']}://{host}{port}/" if web else f"{host}{port}",
-                InterfaceFacts(
-                    kind=i["kind"],
-                    transport=i["transport"] or "tcp",
-                    port=i["port"] if i["port"] else (443 if i["scheme"] == "https" else 80),
-                    service_name=i["scheme"] if web else i["service_name"],
-                    tls=bool(i["tls"]) if i["tls"] is not None else i["scheme"] == "https",
-                    version_known=bool(i["version"]),
-                ),
-            )
-        )
+    wants: set[str] = {c.subject for c in spec.controls}
+    subjects = plan_subjects(ctx.conn, eng.id, wants)
+    counted = Counter(sub.subject_type for sub in subjects)
 
     summary: dict[str, Any] = {
         "pack": f"{spec.pack_id}@{spec.version}",
         "pack_maturity": spec.maturity,
         "scope_version_no": scope.version_no,
         "contexts": [lb for _, lb in ctx_ids],
-        "operations_considered": len(ops),
-        "interfaces_considered": len(ifcs),
+        "operations_considered": counted["operation"],
+        "interfaces_considered": counted["interface"],
+        "entities_considered": counted["entity"],
         "operations_excluded": {},
         "created": 0,
         "already_existing": 0,
@@ -365,12 +416,18 @@ def generate_plan(
     created_rows: list[tuple[Any, ...]] = []
     events: list[tuple[Any, ...]] = []
     stamp = now_text()
-    for subject_type, subject_id, target, facts in subjects:
+    for sub in subjects:
+        subject_type, subject_id, facts = sub.subject_type, sub.subject_id, sub.facts
         decision = scope_policy.classify(
-            engagement_id=eng.id, engagement_status=eng.status, scope=scope, target=target, now=now
+            engagement_id=eng.id,
+            engagement_status=eng.status,
+            scope=scope,
+            target=sub.target,
+            asset_id=sub.asset_id,
+            now=now,
         )
         if decision.decision is not Decision.ALLOW:
-            prefix = "scope" if subject_type == "operation" else "interface-scope"
+            prefix = "scope" if subject_type == "operation" else f"{subject_type}-scope"
             key = f"{prefix}:{decision.decision.value}"
             excluded[key] = excluded.get(key, 0) + 1
             continue
@@ -462,8 +519,10 @@ _OBL_SELECT = (
     " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
     " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
     " si.product AS service_product, si.version AS service_version,"
+    " en.kind AS entity_kind, en.object_type AS entity_type, en.identity_key AS entity_key,"
     " CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
-    " ELSE si.identity_key END AS subject_label,"
+    " WHEN 'interface' THEN si.identity_key ELSE en.object_type || ' ' || en.name END"
+    " AS subject_label,"
     " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
     " AS attempts,"
     " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
@@ -473,6 +532,7 @@ _OBL_SELECT = (
     " JOIN assessment_context c ON c.id = o.context_id"
     " LEFT JOIN operation op ON op.id = o.subject_id"
     " LEFT JOIN interface si ON si.id = o.subject_id"
+    " LEFT JOIN entity en ON en.id = o.subject_id"
 )
 _FILTERS = {
     "applicability": Applicability,

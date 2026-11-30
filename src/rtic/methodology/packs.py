@@ -43,12 +43,44 @@ _INTERFACE_PREDICATES = frozenset(
         "version_known",
     }
 )
+# Entities are directory objects (SharpHound) and cloud resources. Flags are booleans reported by
+# the collector; a flag that was not reported matches neither flag_true nor flag_false.
+_ENTITY_PREDICATES = frozenset({"entity_kind", "object_type_in", "flag_true", "flag_false"})
+ENTITY_FLAGS = frozenset(
+    {
+        # Active Directory (SharpHound)
+        "enabled",
+        "hasspn",
+        "dontreqpreauth",
+        "unconstraineddelegation",
+        "constrained_delegation",
+        "trustedtoauth",
+        "rbcd",
+        "pwdneverexpires",
+        "passwordnotreqd",
+        "admincount",
+        "sensitive",
+        "haslaps",
+        "domain_controller",
+        "sidhistory",
+        "privileged_group",
+        "has_trusts",
+        "sid_filtering_disabled",
+    }
+)
 _COMBINATORS = frozenset({"all", "any"})
-_PREDICATES = _OPERATION_PREDICATES | _INTERFACE_PREDICATES | _COMBINATORS
+_PREDICATES = _OPERATION_PREDICATES | _INTERFACE_PREDICATES | _ENTITY_PREDICATES | _COMBINATORS
 _BOOL_PREDICATES = frozenset(
     {"path_has_numeric_or_uuid_segment", "tls", "service_identified", "version_known"}
 )
-_STR_PREDICATES = frozenset({"protocol", "graphql_operation_type", "interface_kind", "transport"})
+_STR_PREDICATES = frozenset(
+    {"protocol", "graphql_operation_type", "interface_kind", "transport", "entity_kind"}
+)
+_SUBJECT_PREDICATES = {
+    "operation": _OPERATION_PREDICATES,
+    "interface": _INTERFACE_PREDICATES,
+    "entity": _ENTITY_PREDICATES,
+}
 
 
 class Strict(BaseModel):
@@ -85,14 +117,14 @@ class ControlSpec(Strict):
     control_id: str = Field(pattern=r"^[A-Z0-9][A-Z0-9_.-]{1,99}$")
     title: str = Field(min_length=1, max_length=200)
     objective: str = Field(min_length=1, max_length=2000)
-    subject: Literal["operation", "interface"]
+    subject: Literal["operation", "interface", "entity"]
     expected_evidence: list[str] = Field(default_factory=list, max_length=20)
     references: list[Reference] = Field(default_factory=list, max_length=20)
     applicability: ApplicabilitySpec
 
     @model_validator(mode="after")
     def _predicates_fit_subject(self) -> ControlSpec:
-        allowed = _OPERATION_PREDICATES if self.subject == "operation" else _INTERFACE_PREDICATES
+        allowed = _SUBJECT_PREDICATES[self.subject]
         for rule in self.applicability.rules:
             wrong = sorted(_predicate_names(rule.when) - allowed - _COMBINATORS)
             if wrong:
@@ -144,6 +176,10 @@ def _validate_predicate(p: Any, depth: int = 0) -> None:
             raise ValueError(f"{key} must be a string")
     elif not isinstance(val, list) or not all(isinstance(x, str) for x in val):
         raise ValueError(f"{key} must be a list of strings")
+    elif key in ("flag_true", "flag_false"):
+        unknown = sorted(set(val) - ENTITY_FLAGS)
+        if unknown or not val:
+            raise ValueError(f"{key} needs known flag names; unknown: {unknown}")
 
 
 def _predicate_names(p: dict[str, Any]) -> set[str]:
@@ -175,6 +211,28 @@ class InterfaceFacts:
     version_known: bool
 
 
+@dataclass(frozen=True)
+class EntityFacts:
+    kind: str  # directory_object | cloud_resource
+    object_type: str
+    flags: tuple[tuple[str, bool | None], ...]  # None = not reported by the collector
+
+    def flag(self, name: str) -> bool | None:
+        return dict(self.flags).get(name)
+
+
+def _matches_entity(key: str, val: Any, f: EntityFacts) -> bool:
+    if key == "entity_kind":
+        return bool(f.kind == val)
+    if key == "object_type_in":
+        return f.object_type.lower() in {v.lower() for v in val}
+    if key == "flag_true":
+        return all(f.flag(name) is True for name in val)
+    if key == "flag_false":
+        return all(f.flag(name) is False for name in val)
+    return False
+
+
 def _tokens(text: str) -> list[str]:
     return [t.lower() for t in _TOKEN_SPLIT.split(text) if t]
 
@@ -197,7 +255,7 @@ def _matches_interface(key: str, val: Any, f: InterfaceFacts) -> bool:
     return False
 
 
-def _matches(p: dict[str, Any], f: OperationFacts | InterfaceFacts) -> bool:
+def _matches(p: dict[str, Any], f: OperationFacts | InterfaceFacts | EntityFacts) -> bool:
     ((key, val),) = p.items()
     if key == "all":
         return all(_matches(x, f) for x in val)
@@ -205,6 +263,8 @@ def _matches(p: dict[str, Any], f: OperationFacts | InterfaceFacts) -> bool:
         return any(_matches(x, f) for x in val)
     if isinstance(f, InterfaceFacts):
         return _matches_interface(key, val, f)
+    if isinstance(f, EntityFacts):
+        return _matches_entity(key, val, f)
     if key == "method_in":
         return f.method in {str(m).upper() for m in val}
     if key == "protocol":
@@ -229,7 +289,7 @@ def _matches(p: dict[str, Any], f: OperationFacts | InterfaceFacts) -> bool:
 
 
 def evaluate(
-    spec: ApplicabilitySpec, facts: OperationFacts | InterfaceFacts
+    spec: ApplicabilitySpec, facts: OperationFacts | InterfaceFacts | EntityFacts
 ) -> tuple[Applicability, str]:
     for rule in spec.rules:
         if _matches(rule.when, facts):

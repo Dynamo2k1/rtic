@@ -130,7 +130,7 @@ def create_draft(
 ) -> ScopeVersion:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT, action="scope.draft", subject_type="scope_version", engagement_id=eng.id
+        Permission.SETUP, action="scope.draft", subject_type="scope_version", engagement_id=eng.id
     )
     if repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.DRAFT) is not None:
         raise Conflict("a draft scope version already exists for this engagement")
@@ -218,7 +218,7 @@ def update_draft(
 ) -> ScopeVersion:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT,
+        Permission.SETUP,
         action="scope.update_draft",
         subject_type="scope_version",
         engagement_id=eng.id,
@@ -308,7 +308,7 @@ def _insert_rule(
 def add_rule(ctx: ServiceContext, engagement_id: str, cmd: AddRule) -> ScopeRule:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT, action="scope.add_rule", subject_type="scope_rule", engagement_id=eng.id
+        Permission.SETUP, action="scope.add_rule", subject_type="scope_rule", engagement_id=eng.id
     )
     draft = _draft(ctx, eng.id)
     if len(draft.rules) >= MAX_RULES_PER_VERSION:
@@ -367,7 +367,7 @@ def add_rule(ctx: ServiceContext, engagement_id: str, cmd: AddRule) -> ScopeRule
 def remove_rule(ctx: ServiceContext, engagement_id: str, rule_id: str) -> None:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT,
+        Permission.SETUP,
         action="scope.remove_rule",
         subject_type="scope_rule",
         subject_id=rule_id,
@@ -479,7 +479,10 @@ def approve(
 def withdraw_draft(ctx: ServiceContext, engagement_id: str) -> ScopeVersion:
     eng = ctx.engagement(engagement_id)
     ctx.require(
-        Permission.EDIT, action="scope.withdraw", subject_type="scope_version", engagement_id=eng.id
+        Permission.SETUP,
+        action="scope.withdraw",
+        subject_type="scope_version",
+        engagement_id=eng.id,
     )
     draft = _draft(ctx, eng.id)
     with ctx.write() as conn:

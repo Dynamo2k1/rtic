@@ -24,11 +24,14 @@ from pathlib import Path
 from typing import Any
 
 FORMAT = "rtic-engagement-archive"
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 # Tables added by each format version. Older archives are accepted: their missing tables are empty.
 # Restoring an older archive into a newer schema relies on migrations being additive (new tables
 # and nullable columns only); a non-additive migration must bump FORMAT_VERSION and convert.
-ADDED_IN = {2: frozenset({"subject_version", "change_record", "review_task"})}
+ADDED_IN = {
+    2: frozenset({"subject_version", "change_record", "review_task"}),
+    3: frozenset({"entity"}),
+}
 MAX_ENTRY_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 MAX_RATIO = 200  # uncompressed / compressed, against decompression bombs
@@ -92,6 +95,7 @@ TABLES: tuple[TableSpec, ...] = (
     TableSpec("evidence_artifact", "SELECT * FROM evidence_artifact WHERE engagement_id = ?", "id"),
     TableSpec("asset", "SELECT * FROM asset WHERE engagement_id = ?", "id"),
     TableSpec("interface", "SELECT * FROM interface WHERE engagement_id = ?", "id"),
+    TableSpec("entity", "SELECT * FROM entity WHERE engagement_id = ?", "id"),
     TableSpec("operation", "SELECT * FROM operation WHERE engagement_id = ?", "id"),
     TableSpec(
         "operation_alias",

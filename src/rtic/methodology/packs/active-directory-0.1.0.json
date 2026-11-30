@@ -1,0 +1,883 @@
+{
+  "schema_version": 1,
+  "pack_id": "active-directory",
+  "version": "0.1.0",
+  "title": "Active Directory assessment obligations (starter pack)",
+  "maturity": "experimental",
+  "description": "Control-level assessment objectives for Active Directory objects imported from SharpHound JSON (users, computers, groups, domains). Objectives describe what must be assessed and what evidence is expected, not how to attack. A flag the collector did not report stays unknown; it is never assumed. RTIC does not compute attack paths: use BloodHound for path analysis and record the conclusions here. References are identifiers only; a mapping never means the control was assessed.",
+  "reference_note": "MITRE ATT&CK and CWE identifiers only; re-verify against the published catalogues before a stable release.",
+  "controls": [
+    {
+      "control_id": "AD-KERBEROAST",
+      "title": "Service account passwords resist offline cracking (Kerberoasting)",
+      "objective": "For each enabled user account with a service principal name, confirm the password is long, random and rotated (or the account is a managed service account), and that AES-only Kerberos encryption is enforced where possible.",
+      "subject": "entity",
+      "expected_evidence": [
+        "password age and length policy for the account",
+        "supported Kerberos encryption types",
+        "owner confirmation that the SPN is still needed"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1558.003"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-521"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report SPN or enabled status"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "domain",
+                    "group"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "hasspn",
+                "enabled"
+              ]
+            },
+            "result": "applicable",
+            "because": "enabled user account with a service principal name"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled; no service tickets are issued for it"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "hasspn"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account has no service principal name"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-ASREP-ROAST",
+      "title": "Kerberos pre-authentication is required",
+      "objective": "Confirm that no enabled account has Kerberos pre-authentication disabled, or that any exception is justified and its password resists offline cracking.",
+      "subject": "entity",
+      "expected_evidence": [
+        "account option 'Do not require Kerberos preauthentication' reviewed",
+        "business justification for any exception"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1558.004"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-287"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report the pre-authentication flag"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "domain",
+                    "group"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "dontreqpreauth",
+                "enabled"
+              ]
+            },
+            "result": "applicable",
+            "because": "enabled account does not require Kerberos pre-authentication"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "dontreqpreauth"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "pre-authentication is required for this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-UNCONSTRAINED-DELEGATION",
+      "title": "Unconstrained delegation is limited to domain controllers",
+      "objective": "Confirm that every account trusted for unconstrained delegation is a domain controller or has a documented need, and that privileged accounts are protected from delegation.",
+      "subject": "entity",
+      "expected_evidence": [
+        "list of accounts trusted for delegation reviewed with owners",
+        "privileged accounts marked sensitive or in Protected Users"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1558"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-269"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report the delegation flag"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "domain",
+                    "group"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user, computer objects only"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "flag_true": [
+                    "unconstraineddelegation",
+                    "domain_controller"
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "domain controller (unconstrained delegation is expected; confirm no other account has it)"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "unconstraineddelegation",
+                "enabled"
+              ]
+            },
+            "result": "applicable",
+            "because": "enabled account trusted for unconstrained delegation"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "unconstraineddelegation"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is not trusted for unconstrained delegation"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-CONSTRAINED-DELEGATION",
+      "title": "Constrained delegation targets are intended",
+      "objective": "For accounts allowed to delegate to specific services (including protocol transition), confirm each target service is intended and that protocol transition is needed.",
+      "subject": "entity",
+      "expected_evidence": [
+        "msDS-AllowedToDelegateTo targets reviewed with the service owner",
+        "protocol transition (TrustedToAuthForDelegation) justified"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1558"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-269"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report delegation settings"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "domain",
+                    "group"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user, computer objects only"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "flag_true": [
+                    "enabled"
+                  ]
+                },
+                {
+                  "any": [
+                    {
+                      "flag_true": [
+                        "constrained_delegation"
+                      ]
+                    },
+                    {
+                      "flag_true": [
+                        "trustedtoauth"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "account is allowed to delegate to services"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "constrained_delegation",
+                "trustedtoauth"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account has no constrained delegation configured"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-RBCD",
+      "title": "Resource-based constrained delegation is intended",
+      "objective": "For computers whose msDS-AllowedToActOnBehalfOfOtherIdentity is set, confirm every listed principal is intended and controlled.",
+      "subject": "entity",
+      "expected_evidence": [
+        "principals allowed to act on behalf of other identities reviewed"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1558"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-269"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report resource-based delegation"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "domain",
+                    "group",
+                    "user"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory computer objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "rbcd"
+              ]
+            },
+            "result": "applicable",
+            "because": "resource-based constrained delegation is configured"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "rbcd"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "no resource-based constrained delegation configured"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-ACCOUNT-PASSWORD-FLAGS",
+      "title": "Account password exceptions are justified",
+      "objective": "For enabled accounts whose password never expires or is not required, confirm the exception is justified and compensated (long random password, managed account, monitoring).",
+      "subject": "entity",
+      "expected_evidence": [
+        "account flags reviewed with the owner",
+        "password age and policy for the account"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1110"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-521"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report password flags"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "domain",
+                    "group"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user objects only"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "flag_true": [
+                    "enabled"
+                  ]
+                },
+                {
+                  "any": [
+                    {
+                      "flag_true": [
+                        "pwdneverexpires"
+                      ]
+                    },
+                    {
+                      "flag_true": [
+                        "passwordnotreqd"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "enabled account with a password exception (never expires or not required)"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "pwdneverexpires",
+                "passwordnotreqd"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "no password exception flags set"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-LOCAL-ADMIN-PASSWORDS",
+      "title": "Local administrator passwords are unique and rotated",
+      "objective": "Confirm that the computer's local administrator password is unique and rotated (for example by Windows LAPS), so one local credential does not open many hosts.",
+      "subject": "entity",
+      "expected_evidence": [
+        "LAPS (or equivalent) policy applied to the computer",
+        "password age of the managed local account"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1078.003"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-1391"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report LAPS or enabled status"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "domain",
+                    "group",
+                    "user"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory computer objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "domain_controller"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "domain controllers have no local account database"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "computer account is disabled"
+          },
+          {
+            "when": {
+              "all": [
+                {
+                  "flag_true": [
+                    "enabled"
+                  ]
+                },
+                {
+                  "flag_false": [
+                    "haslaps"
+                  ]
+                }
+              ]
+            },
+            "result": "applicable",
+            "because": "the collector found no LAPS-managed password for this computer"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "enabled",
+                "haslaps"
+              ]
+            },
+            "result": "applicable",
+            "because": "LAPS reported; confirm it is enforced and rotating"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-PRIVILEGED-ACCOUNTS",
+      "title": "Privileged accounts and groups are minimal and protected",
+      "objective": "Confirm that membership of privileged groups is minimal and current, and that privileged accounts are protected (sensitive and cannot be delegated, Protected Users, separate admin accounts, no SPNs).",
+      "subject": "entity",
+      "expected_evidence": [
+        "privileged group membership reviewed with owners",
+        "protection settings of privileged accounts"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1078.002"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1098"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-250"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "adminCount not set does not prove an account is unprivileged; nested membership and ACLs can grant privileges"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "domain"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user, group objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "privileged_group"
+              ]
+            },
+            "result": "applicable",
+            "because": "well-known privileged group: review its membership"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "privileged_group"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "not a well-known privileged group (custom groups may still grant privileges through ACLs)"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "enabled"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "account is disabled"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "admincount",
+                "enabled"
+              ]
+            },
+            "result": "applicable",
+            "because": "enabled account protected by AdminSDHolder (adminCount set): it is or was privileged"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-SID-HISTORY",
+      "title": "SID history is expected",
+      "objective": "For objects carrying SID history, confirm it is left over from a documented migration and still needed.",
+      "subject": "entity",
+      "expected_evidence": [
+        "sIDHistory values mapped to their source domain and migration"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1134.005"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-269"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report SID history"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "domain"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory user, computer, group objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "sidhistory"
+              ]
+            },
+            "result": "applicable",
+            "because": "object carries SID history"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "sidhistory"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "object has no SID history"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-DOMAIN-TRUSTS",
+      "title": "Domain trusts are intended and filtered",
+      "objective": "Confirm each trust is still needed, its direction and transitivity are intended, and SID filtering (quarantine) is enabled where the trust crosses a security boundary.",
+      "subject": "entity",
+      "expected_evidence": [
+        "trust list reviewed with the directory owner",
+        "SID filtering status per trust"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1482"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1134.005"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the collector did not report trusts"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "group",
+                    "user"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory domain objects only"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "sid_filtering_disabled"
+              ]
+            },
+            "result": "applicable",
+            "because": "at least one trust has SID filtering disabled"
+          },
+          {
+            "when": {
+              "flag_true": [
+                "has_trusts"
+              ]
+            },
+            "result": "applicable",
+            "because": "the domain has trusts"
+          },
+          {
+            "when": {
+              "flag_false": [
+                "has_trusts"
+              ]
+            },
+            "result": "not_applicable",
+            "because": "the domain has no trusts"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "AD-DOMAIN-BASELINE",
+      "title": "Domain security baseline is reviewed",
+      "objective": "Review the domain-wide settings: functional level, password and lockout policy, machine account quota, krbtgt password age, and who can add computers or edit Group Policy.",
+      "subject": "entity",
+      "expected_evidence": [
+        "domain policy settings exported and reviewed",
+        "krbtgt password last set date"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "",
+          "id": "T1484"
+        },
+        {
+          "framework": "CWE",
+          "version": "",
+          "id": "CWE-1188"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "applies to domain objects only"
+        },
+        "rules": [
+          {
+            "when": {
+              "any": [
+                {
+                  "entity_kind": "cloud_resource"
+                },
+                {
+                  "object_type_in": [
+                    "computer",
+                    "group",
+                    "user"
+                  ]
+                }
+              ]
+            },
+            "result": "not_applicable",
+            "because": "applies to Active Directory domain objects only"
+          },
+          {
+            "when": {
+              "object_type_in": [
+                "domain"
+              ]
+            },
+            "result": "applicable",
+            "because": "domain object"
+          }
+        ]
+      }
+    }
+  ]
+}

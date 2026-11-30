@@ -55,6 +55,8 @@ MATERIAL_RULES = (
     "a response media type never observed before on an existing operation",
     "a network service whose identified name, product, version or TLS status differs from the "
     "previous scan",
+    "a directory object or cloud resource whose type or reported flags (for example Kerberos "
+    "pre-authentication, delegation or SPN presence) differ from the previous collection",
 )
 NON_MATERIAL = (
     "new response status codes (recorded, informational)",
@@ -164,10 +166,60 @@ def record_versions(
     operations: dict[str, OperationState],
     assets: dict[str, set[str]],
     services: dict[str, dict[str, Any]] | None = None,
+    entities: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[MaterialChange], dict[str, int]]:
     """Write subject versions for one import batch (inside its transaction)."""
     material: list[MaterialChange] = []
     counts = {"operation_versions": 0, "asset_versions": 0, "changed_operations": 0}
+    if entities:
+        counts["entity_versions"] = 0
+        counts["changed_entities"] = 0
+    for ent_id in sorted(entities or {}):
+        observed_e = (entities or {})[ent_id]
+        sha, _ = canonical_sha256(observed_e)
+        prior = _prior_versions(conn, ent_id)
+        if prior and prior[-1]["observed_sha256"] == sha:
+            continue
+        changes_e: dict[str, Any] = {}
+        reasons_e: list[str] = []
+        if not prior:
+            changes_e["first_observation"] = True
+        else:
+            before = json.loads(prior[-1]["observed"])
+            if before.get("object_type") != observed_e.get("object_type"):
+                changes_e["object_type"] = {
+                    "before": before.get("object_type"),
+                    "after": observed_e.get("object_type"),
+                }
+                reasons_e.append(
+                    f"object type changed: {before.get('object_type')} -> "
+                    f"{observed_e.get('object_type')}"
+                )
+            old_a, new_a = before.get("attributes") or {}, observed_e.get("attributes") or {}
+            for flag in sorted(set(old_a) | set(new_a)):
+                if old_a.get(flag) != new_a.get(flag):
+                    changes_e[flag] = {"before": old_a.get(flag), "after": new_a.get(flag)}
+                    reasons_e.append(
+                        f"flag {flag} changed: {_show(old_a.get(flag))} -> {_show(new_a.get(flag))}"
+                    )
+            if before.get("name") != observed_e.get("name"):
+                changes_e["name"] = {"before": before.get("name"), "after": observed_e.get("name")}
+        vid = _insert_version(
+            conn,
+            eid,
+            batch,
+            "entity",
+            ent_id,
+            len(prior) + 1,
+            observed_e,
+            sha,
+            changes_e,
+            reasons_e,
+        )
+        counts["entity_versions"] += 1
+        if reasons_e:
+            counts["changed_entities"] += 1
+            material.append(MaterialChange(ent_id, vid, tuple(reasons_e)))
     if services:
         counts["service_versions"] = 0
         counts["changed_services"] = 0
@@ -417,25 +469,27 @@ def mark_stale_for_scope(ctx: ServiceContext, eid: str, scope: ScopeVersion) -> 
     now = utcnow()
     if scope.effective_from is not None and parse_text(scope.effective_from) > now:
         now = parse_text(scope.effective_from)
-    ops = ctx.conn.execute(
-        "SELECT DISTINCT o.subject_id AS id, op.path, i.scheme, i.port, a.identity_key AS host"
-        " FROM assessment_obligation o JOIN operation op ON op.id = o.subject_id"
-        " JOIN interface i ON i.id = op.interface_id JOIN asset a ON a.id = i.asset_id"
-        " WHERE o.engagement_id = ? ORDER BY o.subject_id",
-        (eid,),
-    ).fetchall()
+    with_obligations = {
+        r[0]
+        for r in ctx.conn.execute(
+            "SELECT DISTINCT subject_id FROM assessment_obligation WHERE engagement_id = ?", (eid,)
+        )
+    }
     changes = []
-    for op in ops:
-        port = f":{op['port']}" if op["port"] else ""
-        url = f"{op['scheme']}://{op['host']}{port}{op['path']}"
+    for sub in obl.plan_subjects(ctx.conn, eid, only=with_obligations):
         d = scope_policy.classify(
-            engagement_id=eid, engagement_status=eng.status, scope=scope, target=url, now=now
+            engagement_id=eid,
+            engagement_status=eng.status,
+            scope=scope,
+            target=sub.target,
+            asset_id=sub.asset_id,
+            now=now,
         )
         if d.decision is not Decision.ALLOW:
             why = "; ".join(d.reasons)[:500]
             changes.append(
                 (
-                    op["id"],
+                    sub.subject_id,
                     scope.id,
                     f"scope v{scope.version_no} classifies the subject as"
                     f" {d.decision.value}: {why}",
