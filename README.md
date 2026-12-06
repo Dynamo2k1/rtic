@@ -1,5 +1,7 @@
 # RTIC: Red Team Intelligence Core
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/dynamo2k1-rtic-desqph?v=9cd9742a19e756b28053152309045829)](https://m8ven.ai/mcp/dynamo2k1-rtic-desqph?s=readme)
+
 > **v0.1.0** (alpha). Implemented: foundation, evidence and web inventory (HAR, OpenAPI, Burp, inventory),
 > obligations and honest coverage, an MCP server for AI clients, export and recovery, historical intelligence
 > (versions, diff, stale results, retests, task leases), a local browser workbench, and release engineering.
