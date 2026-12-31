@@ -424,6 +424,9 @@ const ADAPTERS = [
   ["nmap", "nmap XML (-oX)"],
   ["sharphound", "SharpHound JSON (users, computers, groups or domains)"],
   ["nuclei", "Nuclei JSON (-jsonl or -json-export)"],
+  ["ffuf", "ffuf JSON (-of json)"],
+  ["httpx", "httpx JSON Lines (-json)"],
+  ["subfinder", "subfinder JSON Lines (-oJ)"],
   ["inventory-json", "Inventory JSON"],
   ["inventory-csv", "Inventory CSV"],
 ];

@@ -689,6 +689,9 @@ _ADAPTER_FOR_KIND = {
     "nmap": "nmap",
     "sharphound": "sharphound",
     "nuclei": "nuclei",
+    "ffuf": "ffuf",
+    "httpx": "httpx",
+    "subfinder": "subfinder",
     "json": "inventory-json",
     "csv": "inventory-csv",
 }
@@ -832,17 +835,15 @@ def import_file_cmd(
         typer.Option(help="openapi only: resolves relative or missing server URLs."),
     ] = None,
 ) -> None:
-    """Import a HAR, OpenAPI, Burp XML, nmap XML, SharpHound JSON, Nuclei JSON or inventory file:
-    redact, classify scope, commit atomically. Nothing is fetched or contacted."""
+    """Import a HAR, OpenAPI, Burp XML, nmap XML, SharpHound, Nuclei, ffuf, httpx, subfinder or
+    inventory file: redact, classify scope, commit atomically. Nothing is fetched or contacted."""
     from rtic.application.imports import import_file
     from rtic.errors import ValidationFailed
 
     def go(s: Any) -> Any:
         adapter = _ADAPTER_FOR_KIND.get(kind)
         if adapter is None:
-            raise ValidationFailed(
-                "--format must be har, openapi, burp, nmap, sharphound, nuclei, json or csv"
-            )
+            raise ValidationFailed("--format must be one of: " + ", ".join(_ADAPTER_FOR_KIND))
         return import_file(
             s,
             engagement,

@@ -8,7 +8,6 @@ versions (before 2.5.3: ``templateID``, ``matched``, ``matcher_name``) are under
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterator
 from typing import Any
@@ -17,11 +16,15 @@ from rtic.domain import cvss
 from rtic.ingestion.base import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_ENTRIES,
+    NO_ROWS,
     AdapterError,
     AdapterInfo,
     RejectedRow,
     ScannerResult,
     canonical_sha256,
+    first_text,
+    json_rows,
+    text_list,
 )
 
 INFO = AdapterInfo(
@@ -49,23 +52,6 @@ _CVE = re.compile(r"CVE-\d{4}-\d{4,7}")
 _CWE = re.compile(r"CWE-([1-9]\d{0,5})")
 
 
-def _first(row: dict[str, Any], *keys: str) -> str:
-    for k in keys:
-        v = row.get(k)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
-    return ""
-
-
-def _list(value: Any) -> list[str]:
-    """Nuclei writes a list, null or (in old versions) one comma-separated string."""
-    if isinstance(value, str):
-        value = value.split(",")
-    if not isinstance(value, list):
-        return []
-    return [v.strip()[:500] for v in value[:50] if isinstance(v, str) and v.strip()]
-
-
 def _obj(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -81,7 +67,7 @@ class NucleiAdapter:
         self.notes = []
         not_matched = 0
         seen = False
-        for index, row in enumerate(self._rows(data)):
+        for index, row in enumerate(json_rows(data)):
             seen = True
             if index >= self.max_entries:
                 raise AdapterError(f"file has more than {self.max_entries} rows")
@@ -92,60 +78,39 @@ class NucleiAdapter:
             else:
                 yield self._result(index, row)
         if not seen:
-            raise AdapterError(
-                "file has no results: the scan found nothing or did not finish (nothing imported)"
-            )
+            raise AdapterError(NO_ROWS)
         if not_matched:
             self.notes.append(f"{not_matched} row(s) skipped: the template did not match")
 
     @staticmethod
-    def _rows(data: bytes) -> Iterator[Any]:
-        try:
-            text = data.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            raise AdapterError("file is not UTF-8 text") from exc
-        if text.lstrip().startswith("["):
-            try:
-                rows = json.loads(text)
-            except (json.JSONDecodeError, RecursionError):
-                rows = None
-            if isinstance(rows, list):
-                yield from rows
-                return
-        for line in text.split("\n"):
-            if line.strip():
-                try:
-                    yield json.loads(line)
-                except (json.JSONDecodeError, RecursionError):
-                    yield None
-
-    @staticmethod
     def _result(index: int, row: dict[str, Any]) -> RejectedRow | ScannerResult:
-        rule = _first(row, "template-id", "templateID")
+        rule = first_text(row, "template-id", "templateID")
         if not rule:
             return RejectedRow(index, "no template ID")
-        kind = _first(row, "type")[:40]
+        kind = first_text(row, "type")[:40]
         if kind == "file":
             return RejectedRow(index, "a 'file' result has no network target")
-        target = _first(row, "matched-at", "matched", "url", "host")
+        target = first_text(row, "matched-at", "matched", "url", "host")
         if not target:
             return RejectedRow(index, "no matched-at or host")
         info = _obj(row.get("info"))
         cls = _obj(info.get("classification"))
         warnings: list[str] = []
-        reported_vector = _first(cls, "cvss-metrics")
+        reported_vector = first_text(cls, "cvss-metrics")
         vector = None
         if reported_vector:
             try:
                 vector = cvss.parse(reported_vector).vector
             except ValueError:
                 warnings.append("CVSS vector not usable (kept as text in the evidence)")
-        cwes = [f"CWE-{m[1]}" for x in _list(cls.get("cwe-id")) if (m := _CWE.fullmatch(x.upper()))]
-        cves = [x.upper() for x in _list(cls.get("cve-id")) if _CVE.fullmatch(x.upper())]
+        cwes = [
+            f"CWE-{m[1]}" for x in text_list(cls.get("cwe-id")) if (m := _CWE.fullmatch(x.upper()))
+        ]
+        cves = [x.upper() for x in text_list(cls.get("cve-id")) if _CVE.fullmatch(x.upper())]
         extracted = row.get("extracted-results", row.get("extracted_results"))
         extracted = extracted if isinstance(extracted, list) else []
         sha, size = canonical_sha256(row)
-        matcher = _first(row, "matcher-name", "matcher_name") or _first(
+        matcher = first_text(row, "matcher-name", "matcher_name") or first_text(
             row, "extractor-name", "extractor_name"
         )
         return ScannerResult(
@@ -156,26 +121,26 @@ class NucleiAdapter:
             tool="nuclei",
             recipe="nuclei/1",
             rule_id=rule[:300],
-            title=(_first(info, "name") or rule)[:300],
+            title=(first_text(info, "name") or rule)[:300],
             target=target[:4096],
             matcher=matcher[:300],
-            severity=_SEVERITY.get(_first(info, "severity").lower()),
+            severity=_SEVERITY.get(first_text(info, "severity").lower()),
             cvss_vector=vector,
             cwe_id=cwes[0] if cwes else None,
             cve_ids=tuple(cves),
-            description=_first(info, "description")[:4000],
-            remediation=_first(info, "remediation")[:4000],
-            fuzzed_parameter=_first(row, "fuzzing_parameter")[:200],
+            description=first_text(info, "description")[:4000],
+            remediation=first_text(info, "remediation")[:4000],
+            fuzzed_parameter=first_text(row, "fuzzing_parameter")[:200],
             withheld=tuple(str(x)[:4096] for x in extracted[:200]),
             detail={
                 "type": kind,
-                "impact": _first(info, "impact")[:4000],
-                "references": _list(info.get("reference")),
-                "tags": _list(info.get("tags")),
+                "impact": first_text(info, "impact")[:4000],
+                "references": text_list(info.get("reference")),
+                "tags": text_list(info.get("tags")),
                 "weaknesses": cwes,
                 "reported_cvss": reported_vector[:300],
-                "ip": _first(row, "ip")[:64],
+                "ip": first_text(row, "ip")[:64],
             },
-            observed_at=_first(row, "timestamp")[:64] or None,
+            observed_at=first_text(row, "timestamp")[:64] or None,
             warnings=warnings,
         )

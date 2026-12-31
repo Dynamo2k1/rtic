@@ -84,7 +84,7 @@ running tools. Copy IDs (eng_, obl_, evd_, ...) from results; never invent them.
 
 When a human must act, give the exact command (or `rtic ui`, the browser workbench):
   rtic engagement create | rtic scope draft|add-rule|approve <engagement>
-  rtic import file <engagement> <file> --format har|burp|openapi|nmap|sharphound|nuclei|json|csv
+  rtic import file <engagement> <file> --format har|burp|openapi|nmap|nuclei|ffuf|...
   rtic watch <engagement> <folder>
   rtic pack install web-api|network|active-directory, then rtic plan <engagement> --pack <name>
   rtic proposal list|accept <engagement>"""
@@ -911,16 +911,7 @@ class RticMCP:
         async def import_file(
             engagement_id: Id,
             path: Annotated[str, Field(min_length=1, max_length=4096)],
-            format: Literal[
-                "har",
-                "openapi",
-                "burp",
-                "nmap",
-                "sharphound",
-                "nuclei",
-                "inventory-json",
-                "inventory-csv",
-            ],
+            format: imports.AdapterName,
             dry_run: bool = False,
             base_url: Annotated[str | None, Field(max_length=2048)] = None,
         ) -> dict[str, Any]:

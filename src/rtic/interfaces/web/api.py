@@ -94,6 +94,9 @@ def adapters(req: Request) -> list[dict[str, Any]]:
         ("nmap", "burp"),
         ("sharphound", ""),
         ("nuclei", ""),
+        ("ffuf", ""),
+        ("httpx", ""),
+        ("subfinder", ""),
     ):
         try:
             mod = __import__(f"rtic.ingestion.{module}", fromlist=["INFO"])
@@ -654,9 +657,7 @@ def scope_withdraw(req: Request) -> Any:
 
 
 class UploadBody(_In):
-    adapter: Literal[
-        "har", "openapi", "burp", "nmap", "sharphound", "nuclei", "inventory-json", "inventory-csv"
-    ]
+    adapter: imports.AdapterName
     filename: str = Field(min_length=1, max_length=255)
     content_base64: str = Field(min_length=1, max_length=(MAX_UPLOAD_BYTES * 4) // 3 + 4)
     dry_run: bool = True

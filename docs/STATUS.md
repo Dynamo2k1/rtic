@@ -56,8 +56,10 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
     pending a push.
 - **Scanner results and Nuclei import:** verified with synthetic files (ADR-0016, docs/integrations/nuclei.md); genuine
   Nuclei output is not tested yet. Migration 0010, archive format v4.
+- **ffuf, httpx and subfinder import:** verified with synthetic files and published sample lines
+  (docs/integrations/web-tools.md, R-ING-13).
 - **Proof, baseline and quotes:** done (migration 0011, R-OBL-10 in REQUIREMENTS.md).
-- **Test status:** `uv run pytest -q` → 612 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Test status:** `uv run pytest -q` → 638 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
   Browser: `cd tests/browser && npm ci && node run.mjs` → 28 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked

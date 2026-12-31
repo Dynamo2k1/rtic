@@ -36,6 +36,8 @@ from rtic.errors import RticError, ValidationFailed
 
 HEAD_BYTES = 4096
 _NUCLEI_HEAD = re.compile(r'\[?\s*\{\s*"(?:template|template-url|template-id|templateID)"\s*:')
+_FFUF_HEAD = re.compile(r'\{\s*"commandline"\s*:')
+_HTTPX_HEAD = re.compile(r'\{"timestamp":"')
 SKIP_SUFFIXES = (".part", ".tmp", ".crdownload", ".swp", "~")
 
 
@@ -55,8 +57,11 @@ def detect_format(path: Path, head: bytes) -> str | None:
         return "inventory-csv" if "url" in [c.strip() for c in first.split(",")] else None
     if name.endswith((".yaml", ".yml")):
         return "openapi" if ("openapi:" in text or "swagger:" in text) else None
-    if name.endswith((".json", ".jsonl")) and _NUCLEI_HEAD.match(text):
-        return "nuclei"
+    if name.endswith((".json", ".jsonl")):
+        if _NUCLEI_HEAD.match(text):
+            return "nuclei"
+        if tool := _web_tool(text):
+            return tool
     if name.endswith(".json"):
         compact = "".join(text[:HEAD_BYTES].split())
         if '"openapi":' in compact or '"swagger":' in compact:
@@ -70,6 +75,26 @@ def detect_format(path: Path, head: bytes) -> str | None:
             return "har"
         if compact.startswith("[") or '"items":[' in compact:
             return "inventory-json"
+    return None
+
+
+def _web_tool(text: str) -> str | None:
+    """ffuf, httpx or subfinder, from the keys of the first line."""
+    if _FFUF_HEAD.match(text):
+        return "ffuf"
+    if _HTTPX_HEAD.match(text) and '"url":"' in text and '"input":"' in text:
+        return "httpx"  # its lines can be longer than what is read here
+    try:
+        row = json.loads(text.split("\n", 1)[0])
+    except (json.JSONDecodeError, RecursionError):
+        return None
+    keys = row.keys() if isinstance(row, dict) else set()
+    if "url" in keys and "position" in keys and isinstance(row.get("input"), dict):
+        return "ffuf"
+    if {"url", "failed"} <= keys and keys & {"status_code", "status-code"}:
+        return "httpx"
+    if "host" in keys and keys & {"source", "sources"} and "url" not in keys:
+        return "subfinder"
     return None
 
 

@@ -1,0 +1,4 @@
+{"host":"app.example.test","input":"example.test","source":"crtsh"}
+{"host":"app.example.test","input":"example.test","source":"alienvault"}
+{"host":"staging.example.test","ip":"192.0.2.20","input":"example.test","source":"crtsh"}
+{"host":"admin.example.test","input":"example.test","source":"crtsh"}

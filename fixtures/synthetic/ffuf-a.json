@@ -1,0 +1,4 @@
+{"commandline":"ffuf -u https://app.example.test/FUZZ -w words.txt -of json -o ffuf-a.json","time":"2026-09-01T10:00:00Z","results":[
+{"input":{"FFUFHASH":"6e2291","FUZZ":"admin"},"position":1,"status":301,"length":169,"words":5,"lines":8,"content-type":"text/html","redirectlocation":"/admin/","scraper":{},"duration":5331909,"resultfile":"","url":"https://app.example.test/admin","host":"app.example.test"},
+{"input":{"FFUFHASH":"6e2292","FUZZ":"backup.zip"},"position":2,"status":403,"length":12,"words":2,"lines":1,"content-type":"text/plain","redirectlocation":"","scraper":{},"duration":4100000,"resultfile":"","url":"https://app.example.test/backup.zip","host":"app.example.test"}],
+"config":{"method":"GET","url":"https://app.example.test/FUZZ","headers":{},"postdata":""}}

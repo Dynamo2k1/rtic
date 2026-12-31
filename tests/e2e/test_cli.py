@@ -297,7 +297,7 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
     base += ("--expected-version", str(ob2["row_version"]), "--proof", ev, "--not-tried", "PUT")
     code, refused = rtic(home, *base, "--quote", "not in the evidence", check=False)
     assert code != 0 and "quote not found" in refused["error"]["message"]
-    seen = rtic(home, *base, "--quote", "https://app.example.test/")
+    seen = rtic(home, *base, "--quote", "example.test/")
     assert [w["code"] for w in seen["warnings"]] == ["proof_without_baseline"]
     # An agent may propose but not record or review.
     code, _ = rtic(

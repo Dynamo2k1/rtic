@@ -6,7 +6,7 @@
 | Property | Value |
 |---|---|
 | Adapter | `nuclei` v1 (`src/rtic/ingestion/nuclei.py`), no extra dependency |
-| Verified with | synthetic files that use the field names in Nuclei's source code. Not yet tested with genuine output |
+| Verified with | synthetic files that use the field names in Nuclei's source code, and one published sample line. Large genuine files are not tested |
 | Imported | template ID, name, matcher, severity, CVSS vector, CWE, CVE, description, remediation, references, tags, place |
 | Not stored | request, response, curl command, encoded template, local paths, out-of-band interactions; extracted values are counted and fingerprinted only |
 | Skipped | rows with `matcher-status: false` (counted in a warning), `file` results (no network target) |

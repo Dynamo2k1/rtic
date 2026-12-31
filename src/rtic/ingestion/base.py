@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urljoin
 
 DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 DEFAULT_MAX_ENTRIES = 200_000
@@ -78,6 +79,9 @@ class HttpObservation:
     # For api_definition: a minimized, JSON-safe summary (names and types only, never examples or
     # defaults). Redacted again before it is stored.
     definition: dict[str, Any] | None = None
+    # What the reporting tool concluded about the answer (title, technologies). Adapters fill it
+    # from an allowlist; every text is redacted again before it is stored.
+    tool_report: dict[str, Any] = field(default_factory=dict)
 
     @property
     def declared(self) -> bool:
@@ -106,6 +110,23 @@ class ServiceObservation:
     cpes: tuple[str, ...] = ()
     observed_at: str | None = None
     scanner: str = ""
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class HostObservation:
+    """One host name listed by a discovery tool. It says that a name was found, not that anything
+    answers there."""
+
+    index: int
+    source_key: str
+    original_sha256: str
+    original_size: int
+    host: str
+    tool: str
+    addresses: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    observed_at: str | None = None
     warnings: list[str] = field(default_factory=list)
 
 
@@ -172,7 +193,10 @@ class RejectedRow:
     reason: str  # safe, fixed-vocabulary text; never echoes raw content
 
 
-ParseResult = HttpObservation | ServiceObservation | EntityObservation | ScannerResult | RejectedRow
+Observation = (
+    HttpObservation | ServiceObservation | HostObservation | EntityObservation | ScannerResult
+)
+ParseResult = Observation | RejectedRow
 
 
 class Adapter(Protocol):
@@ -190,6 +214,62 @@ def canonical_sha256(obj: Any) -> tuple[str, int]:
         "utf-8", "surrogatepass"
     )
     return hashlib.sha256(blob).hexdigest(), len(blob)
+
+
+def json_rows(data: bytes) -> Iterator[Any]:
+    """Rows of a JSON array or of JSON Lines. A line that is not JSON becomes None."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise AdapterError("file is not UTF-8 text") from exc
+    if text.lstrip().startswith("["):
+        try:
+            rows = json.loads(text)
+        except (json.JSONDecodeError, RecursionError):
+            rows = None
+        if isinstance(rows, list):
+            yield from rows
+            return
+    for line in text.split("\n"):
+        if line.strip():
+            try:
+                yield json.loads(line)
+            except (json.JSONDecodeError, RecursionError):
+                yield None
+
+
+def first_text(row: dict[str, Any], *keys: str) -> str:
+    """The first of these keys that holds text. Tools renamed keys between versions."""
+    for k in keys:
+        v = row.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
+def text_list(value: Any) -> list[str]:
+    """Tools write a list, null or (in old versions) one comma-separated string."""
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list):
+        return []
+    return [v.strip()[:500] for v in value[:50] if isinstance(v, str) and v.strip()]
+
+
+def whole_number(value: Any, low: int, high: int) -> int | None:
+    ok = isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+    return value if ok else None
+
+
+def absolute_redirect(url: str, location: str) -> str | None:
+    try:
+        return urljoin(url, location) if location else None
+    except ValueError:
+        return None
+
+
+NO_ROWS = "file has no results: the tool found nothing or did not finish (nothing imported)"
+WRONG_FILE = "no row looks like output of this tool (nothing imported)"
 
 
 PARAMETER_LOCATIONS = frozenset(
