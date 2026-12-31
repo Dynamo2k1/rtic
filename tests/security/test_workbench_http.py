@@ -398,3 +398,15 @@ def test_pulse_changes_only_when_the_engagement_changes(wb: tuple[Client, str]) 
     after = client.get(f"/e/{eid}/pulse").json()["result"]
     assert after["seq"] > first["seq"]
     assert after["latest"]["action"] == "scope.draft" and after["latest"]["actor"] == "human:tester"
+
+
+def test_directory_objects_are_listed_and_filtered(wb: tuple[Client, str]) -> None:
+    client, eid = wb
+    client.login()
+    c = helpers.ctx(client.server.paths, "human:tester")
+    imp.import_file(c, eid, FIXTURES / "ad-corp.users.json", adapter="sharphound")
+    page = client.get(f"/e/{eid}/entities?type=user&limit=4").json()["result"]
+    assert len(page["items"]) == 4 and page["next_cursor"]
+    assert client.get(f"/e/{eid}/entities?type=group").json()["result"]["items"] == []
+    assert client.get(f"/e/{eid}/brief").json()["result"]["inventory"]["entities"] == 6
+    assert client.get(f"/e/{eid}/entities?kind=nonsense").status == 400

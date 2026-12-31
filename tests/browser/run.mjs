@@ -164,10 +164,10 @@ for (const theme of ["dark", "light"]) {
   await test(`accessibility: axe finds no serious or critical violations (${theme})`, async () => {
     const page = await newPage({ theme });
     const report = [];
-    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
+    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["inventory", "tab=objects"], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
     for (const [v, q] of pages) {
       await view(page, v, q);
-      if (q) await page.waitForSelector("#inspector:not([hidden]) .insp-head");
+      if (q.startsWith("sel=")) await page.waitForSelector("#inspector:not([hidden]) .insp-head");
       await page.evaluate(AXE);
       const res = await page.evaluate(async () => {
         const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
@@ -441,6 +441,56 @@ await test("network services: inventory tab, matrix subjects and service inspect
   assert(subjects.some((t) => t.includes("tcp://127.0.0.1:18443")), "TLS service listed as a subject");
   const o = (await api(page, `/e/${EID}/obligations?control=NET-TLS-CONFIG&limit=200`)).result.items;
   assert(o.every((x) => x.subject_type === "interface"), "interface subjects");
+  await page.context().close();
+});
+
+await test("directory objects: inventory tab, inspector, matrix, graph and import diff", async () => {
+  const page = await newPage();
+  await view(page, "inventory", "tab=objects");
+  const rows = page.locator("#main tbody tr");
+  assert((await rows.count()) === 6, "six synthetic users");
+  const partial = page.locator("#main tbody tr", { hasText: "PARTIAL@CORP.EXAMPLE.TEST" });
+  assert((await partial.textContent()).includes("not reported"), "unreported flags are shown as such");
+  await page.locator("#main tbody tr", { hasText: "SVC_SQL@CORP.EXAMPLE.TEST" }).click();
+  await page.waitForSelector("#inspector:not([hidden]) h3:has-text('Flags')");
+  await page.waitForSelector("#inspector h3:has-text('Observed-state versions (1)')");
+  await page.waitForSelector("#inspector li:has-text('hasspn')");
+  await page.screenshot({ path: join(ART, "shots", "directory-objects.png") });
+  const ent = new URL(page.url().replace("#/", "")).searchParams.get("sel");
+  await view(page, "matrix", `control=AD-KERBEROAST&subject=${ent}`);
+  assert((await page.locator("#main tbody td.path").first().textContent()).includes("SVC_SQL@CORP.EXAMPLE.TEST"), "matrix names the object");
+  await page.locator("#main tbody tr").first().click();
+  await page.waitForSelector("#inspector dd:has-text('SVC_SQL@CORP.EXAMPLE.TEST')");
+  await view(page, "graph", `root=${ent}`);
+  await page.waitForSelector("svg.graph g.node.root:has-text('SVC_SQL')");
+  await view(page, "timeline", "tab=diff");
+  // An earlier test imported a Burp file, so choose the SharpHound import explicitly.
+  const batch = await page.locator("#main select option", { hasText: "sharphound" }).getAttribute("value");
+  await page.selectOption("#main select[aria-label='Import batch']", batch);
+  await page.waitForSelector("#main h2:has-text('New directory objects and cloud resources (6)')");
+  await view(page, "evidence", "kind=directory_object");
+  assert((await page.locator("#main tbody tr").count()) === 6, "evidence filter knows the kind");
+  await page.context().close();
+});
+
+await test("single-key shortcuts can be turned off (WCAG 2.1.4)", async () => {
+  const page = await newPage();
+  await view(page, "overview");
+  await page.keyboard.press("Shift+?");
+  await page.waitForSelector("#dialog[open]");
+  await page.uncheck("#dialog input[name=single_keys]");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.keyboard.press("m");
+  await page.keyboard.press("Shift+?");
+  await page.waitForTimeout(300);
+  assert(page.url().includes("/overview"), "g m does nothing");
+  assert((await page.locator("#dialog[open]").count()) === 0, "? does nothing");
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page.click("#help");
+  assert(!(await page.isChecked("#dialog input[name=single_keys]")), "the choice is remembered");
+  assert((await page.getAttribute("#main", "aria-live")) === null, "whole views are not announced");
   await page.context().close();
 });
 

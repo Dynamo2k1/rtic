@@ -54,8 +54,8 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
   - **CI:** the workflow is written with SHA-pinned actions, and its steps run locally (`scripts/ci.sh`).
   - **Open owner items:** security contact, project URLs, version bump, tag and publish. The GitHub CI run is
     pending a push.
-- **Test status:** `uv run pytest -q` → 438 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-  Browser: `cd tests/browser && npm ci && node run.mjs` → 19 passed. GitHub Actions runs on the private repository
+- **Test status:** `uv run pytest -q` → 439 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 22 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
   "the first" obligation, and IDs created in the same millisecond sort randomly; when that obligation was
@@ -69,9 +69,9 @@ v0.1.0 is released (tag `v0.1.0`, GitHub Release, public repository). Work towar
 1. ~~Auto-import folder~~: done (`rtic watch`, docs/integrations/auto-import.md).
 2. ~~Network pack and nmap XML adapter~~: done (ADR-0013, docs/integrations/nmap.md, genuine nmap 7.98
    fixture).
-3. ~~Active Directory pack and SharpHound adapter~~: done (ADR-0014, docs/integrations/sharphound.md). The
-   workbench does not list directory objects yet. The cloud pack is not started; Prowler's example OCSF
-   outputs (Apache-2.0) are candidate fixtures.
+3. ~~Active Directory pack and SharpHound adapter~~: done (ADR-0014, docs/integrations/sharphound.md),
+   including the workbench. The cloud pack is not started; Prowler's example OCSF outputs (Apache-2.0) are
+   candidate fixtures.
 4. Show declared-only operations in reports and the brief.
 
 ## Known blockers and risks

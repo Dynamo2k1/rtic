@@ -983,6 +983,11 @@ pre.text {
   fill: var(--accent);
 }
 
+.t-ent {
+  background: var(--sev-high);
+  fill: var(--sev-high);
+}
+
 .t-prm {
   background: var(--faint);
   fill: var(--faint);

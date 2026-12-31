@@ -3,7 +3,7 @@ import { api } from "./api.mjs";
 import { h, s, clear, kv, pill, sev, method, fmtTime, plural, section } from "./dom.mjs";
 import { table, filters, pager, load, formDialog, toast } from "./ui.mjs";
 import { state, href, setParams, saveFilters, savedFilters, only } from "./state.mjs";
-import { ENUMS, recordLink } from "./inspector.mjs";
+import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
 
@@ -85,6 +85,8 @@ export function overview(main) {
         { class: "stats" },
         stat(inv.assets, "Assets", href("inventory", { tab: "assets" })),
         stat(inv.operations, "Operations", href("inventory")),
+        stat(inv.services, "Network services", href("inventory", { tab: "services" })),
+        stat(inv.entities, "Directory and cloud objects", href("inventory", { tab: "objects" })),
         stat(inv.operations_needing_scope_review, "Operations needing scope review", href("inventory", { decision: "needs_review" })),
         stat(inv.quarantined_source_records, "Quarantined source entries", null, "out of scope or unparseable; not inventoried"),
       ),
@@ -121,7 +123,7 @@ export function overview(main) {
           { label: "Rejected", cell: (r) => r.rejected, num: true },
         ],
         b.latest_imports,
-        { empty: "No imports yet. Use Import to add a HAR, OpenAPI, Burp or inventory file." },
+        { empty: "No imports yet. Use Import to add a file exported by your tools." },
       ),
       h("div", { class: "notice info" }, h("ul", { class: "plain" }, b.notes.map((x) => h("li", {}, x)))),
     );
@@ -135,14 +137,14 @@ const OP_KEYS = ["host", "method", "decision"];
 
 export function inventory(main) {
   const p = state.route.params;
-  const tab = ["assets", "services", "search"].includes(p.tab) ? p.tab : "operations";
+  const tab = ["assets", "services", "objects", "search"].includes(p.tab) ? p.tab : "operations";
   clear(main);
   main.append(
-    ...head("Inventory", "Hosts, origins, operations and parameter names from imported sources. Parameter values are never inventory."),
+    ...head("Inventory", "Hosts, web operations, network services and directory objects from imported sources. Parameter values are never inventory."),
     h(
       "div",
       { class: "row", role: "tablist", "aria-label": "Inventory views" },
-      ["operations", "services", "assets", "search"].map((t) =>
+      ["operations", "services", "objects", "assets", "search"].map((t) =>
         h("a", { class: `btn ${t === tab ? "primary" : ""}`, role: "tab", "aria-selected": t === tab ? "true" : "false", href: href("inventory", { tab: t === "operations" ? null : t, sel: p.sel }) }, t === "search" ? "Full-text search" : t[0].toUpperCase() + t.slice(1)),
       ),
     ),
@@ -172,6 +174,10 @@ export function inventory(main) {
       ),
       pager(page, (after) => setParams({ after }), p.after ? () => setParams({ after: null }) : null),
     ]);
+    return;
+  }
+  if (tab === "objects") {
+    objectsTab(body, p);
     return;
   }
   if (tab === "assets") {
@@ -257,9 +263,39 @@ export function inventory(main) {
   ]);
 }
 
+function objectsTab(body, p) {
+  const types = ["user", "computer", "group", "domain"];
+  body.append(filters([{ name: "type", label: "Object type", options: types.map((x) => [x, x]) }], { type: p.type }, (v) => setParams({ type: v.type || null, after: null })));
+  const list = h("div");
+  body.append(list);
+  load(list, () => api.get(`${E()}/entities`, { type: p.type, after: p.after, limit: 100 }), (page) => [
+    table(
+      [
+        { label: "Name", cell: (r) => h("span", { title: r.name }, r.name), class: "path" },
+        { label: "Type", cell: (r) => r.object_type },
+        { label: "Belongs to", cell: (r) => r.asset, class: "path" },
+        { label: "Flags on", cell: (r) => on(r).join(", ") || h("span", { class: "muted" }, "none"), class: "wrap" },
+        { label: "Unknown", cell: (r) => (missing(r) ? h("span", {}, flagPill(null), ` ${missing(r)}`) : "") },
+        { label: "Last seen", cell: (r) => fmtTime(r.last_seen_at) },
+      ],
+      page.items,
+      {
+        caption: "Directory objects and cloud resources. A flag the collector did not report is unknown, not off.",
+        rowId: (r) => r.id,
+        selected: p.sel,
+        onOpen: (r) => setParams({ sel: r.id }),
+        empty: p.type ? "No objects of this type." : "No directory objects yet. Import SharpHound JSON files.",
+      },
+    ),
+    pager(page, (after) => setParams({ after }), p.after ? () => setParams({ after: null }) : null),
+  ]);
+  const on = (r) => Object.keys(r.attributes).filter((k) => r.attributes[k] === true).sort();
+  const missing = (r) => Object.values(r.attributes).filter((v) => v === null).length;
+}
+
 // ------------------------------------------------------------------ relationships
 
-const NODE_NAMES = { ast: "asset", ifc: "interface", opr: "operation", prm: "parameter", evd: "evidence", src: "source record" };
+const NODE_NAMES = { ast: "asset", ifc: "interface", opr: "operation", prm: "parameter", ent: "directory or cloud object", evd: "evidence", src: "source record" };
 
 const LAYOUTS = [
   ["tree-h", "Tree, left to right"],
@@ -280,7 +316,7 @@ export function graph(main) {
   main.append(box);
   load(box, () => api.get(`${E()}/assets`, { limit: 200 }), (assets) => {
     const root = p.root || assets.items[0]?.id;
-    if (!root) return h("p", { class: "empty" }, "No assets yet. Import a HAR, OpenAPI, Burp or inventory file first.");
+    if (!root) return h("p", { class: "empty" }, "No assets yet. Import a file exported by your tools first.");
     const depth = Math.max(1, Math.min(3, Number(p.depth) || 3));
     const layout = LAYOUTS.some(([k]) => k === p.layout) ? p.layout : "tree-h";
     const select = (name, label, options, value, onChange) => {
@@ -352,7 +388,7 @@ function spanningTree(g, label) {
       adj.get(a).push(b);
     }
   }
-  const order = { ast: 0, ifc: 1, opr: 2, prm: 3, evd: 4, src: 5 };
+  const order = { ast: 0, ifc: 1, opr: 2, ent: 3, prm: 4, evd: 5, src: 6 };
   const children = new Map([[g.root, []]]);
   const depthOf = new Map([[g.root, 0]]);
   const treeEdges = new Set();
@@ -534,7 +570,7 @@ export function matrix(main) {
         { name: "review", label: "Review", options: opt("review") },
         { name: "freshness", label: "Freshness", options: opt("freshness") },
         { name: "control", label: "Control ID", placeholder: "WEBAPI-AUTHZ-FUNCTION" },
-        { name: "subject", label: "Subject ID", placeholder: "opr_…" },
+        { name: "subject", label: "Subject ID", placeholder: "opr_…, ifc_… or ent_…" },
       ],
       values,
       (v) => applyFilters("matrix", MATRIX_KEYS, v),
@@ -582,7 +618,9 @@ export function matrix(main) {
         {
           label: "Subject",
           cell: (r) =>
-            r.subject_type === "interface"
+            r.subject_type === "entity"
+              ? h("span", { title: r.subject_label }, r.subject_label)
+              : r.subject_type === "interface"
               ? h("span", { title: r.interface_key }, r.interface_key, r.service_name || r.service_product ? h("span", { class: "muted" }, ` ${[r.service_name, r.service_product, r.service_version].filter(Boolean).join(" ")}`) : null)
               : h("span", {}, method(r.method), " ", r.path || r.subject_id, r.graphql_operation_name ? ` ${r.graphql_operation_name}` : ""),
           class: "path",
@@ -655,6 +693,8 @@ function bulkApplicability(items, selected) {
 
 // ------------------------------------------------------------------ evidence
 
+const EVIDENCE_LABEL = { http_exchange: "observed", api_definition: "declared", inventory_row: "inventory", service_scan: "service", directory_object: "directory", cloud_check: "cloud" };
+
 export function evidence(main) {
   const p = state.route.params;
   const values = currentFilters("evidence", ["kind", "batch"]);
@@ -663,7 +703,7 @@ export function evidence(main) {
     ...head("Evidence", "Redacted, inert records with separate hashes for the original entry and the stored derivative. Response bodies are never stored."),
     filters(
       [
-        { name: "kind", label: "Kind", options: [["http_exchange", "observed exchange"], ["api_definition", "API definition entry"], ["inventory_row", "inventory row"]] },
+        { name: "kind", label: "Kind", options: [["http_exchange", "observed exchange"], ["api_definition", "API definition entry"], ["inventory_row", "inventory row"], ["service_scan", "network service"], ["directory_object", "directory object"], ["cloud_check", "cloud check"]] },
         { name: "batch", label: "Import batch ID", placeholder: "imp_…" },
       ],
       values,
@@ -676,7 +716,7 @@ export function evidence(main) {
     table(
       [
         { label: "Evidence", cell: (r) => h("span", { class: "id" }, r.id) },
-        { label: "Kind", cell: (r) => (r.kind === "api_definition" ? "declared" : r.kind === "inventory_row" ? "inventory" : "observed") },
+        { label: "Kind", cell: (r) => EVIDENCE_LABEL[r.kind] || r.kind },
         { label: "Request", cell: (r) => h("span", {}, method(r.method), " ", r.url || ""), class: "path" },
         { label: "Status", cell: (r) => r.status ?? "", num: true },
         { label: "Source", cell: (r) => `${r.adapter} ${r.source_name}`, class: "path" },

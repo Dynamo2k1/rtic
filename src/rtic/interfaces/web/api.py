@@ -186,6 +186,18 @@ def interfaces(req: Request) -> dict[str, Any]:
     )
 
 
+@router.get("/e/{eid}/entities")
+def entities(req: Request) -> dict[str, Any]:
+    return inventory.list_entities(
+        req.ctx,
+        req.params["eid"],
+        kind=req.q("kind"),
+        object_type=req.q("type"),
+        after=req.q("after"),
+        limit=req.qint("limit", 100, hi=200),
+    )
+
+
 @router.get("/e/{eid}/assets")
 def assets(req: Request) -> dict[str, Any]:
     return inventory.list_assets(

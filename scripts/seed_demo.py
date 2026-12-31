@@ -166,6 +166,10 @@ def main() -> int:
     imp.import_file(c, e.id, scan, adapter="nmap")
     obl.install_builtin(c, "network")
     obl.generate_plan(c, e.id, "network")
+    # Synthetic Active Directory users, and the active-directory pack on top.
+    imp.import_file(c, e.id, FIX / "ad-corp.users.json", adapter="sharphound")
+    obl.install_builtin(c, "active-directory")
+    obl.generate_plan(c, e.id, "active-directory")
     agent = open_context(paths, "agent:demo-client")
     proposals.create_proposal(
         agent,

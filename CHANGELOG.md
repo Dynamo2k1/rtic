@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The project follows sem
 - Upgrade tests now use a frozen workspace written by rtic at schema 5.
 - `rtic inventory entities`: directory objects with the flags that are on. Import diffs, the evidence filter,
   CLI tables and obligation proposals now cover services and directory objects as well as web operations.
+- Workbench: directory objects throughout (Inventory → Objects, inspector with on, off and not-reported flags,
+  matrix, graph, import diff, evidence filter) and SharpHound files in the import form.
+- Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
+  no longer re-read a whole view on every change.
 ### Security
 - MCP setup mode: an agent can import files only from folders named with `--import-root` (none by default).
   **Existing `--allow-setup` configurations need this flag to import.**

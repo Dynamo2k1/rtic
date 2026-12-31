@@ -324,6 +324,18 @@ function diffView(batches, d) {
     table(opRow, ops.new.items, { rowId: (o) => o.id, onOpen: (o) => setParams({ sel: o.id }), empty: "No new operations." }),
     h("p", { class: "muted" }, `${ops.reobserved_unchanged.total} re-observed unchanged. ${ops.not_reobserved.total} not re-observed: absence from one capture is not evidence of removal.`),
   );
+  const ents = d.entities;
+  if (ents && ents.new.total + ents.changed.total + ents.not_reobserved.total) {
+    const name = { label: "Object", cell: (o) => `${o.object_type} ${o.name}`, class: "path" };
+    const open = { rowId: (o) => o.id, onOpen: (o) => setParams({ sel: o.id }) };
+    out.append(
+      h("h2", {}, `Changed directory objects and cloud resources (${ents.changed.total})`),
+      table([name, { label: "What changed", cell: (o) => (o.material_reasons.length ? o.material_reasons.join("; ") : JSON.stringify(o.changes)), class: "wrap" }], ents.changed.items, { ...open, empty: "None changed." }),
+      h("h2", {}, `New directory objects and cloud resources (${ents.new.total})`),
+      table([name, { label: "Identity", cell: (o) => o.identity_key, class: "path" }], ents.new.items, { ...open, empty: "None new." }),
+      ents.not_reobserved.total ? h("p", { class: "muted" }, `${ents.not_reobserved.total} not re-observed among the object types this file contains.`) : null,
+    );
+  }
   const st = d.staleness.change_records;
   out.append(
     h("h2", {}, `Conclusions made stale by this import (${st.total})`),
@@ -411,6 +423,7 @@ const ADAPTERS = [
   ["openapi", "OpenAPI / Swagger (JSON or YAML)"],
   ["burp", "Burp Suite 'Save items' XML"],
   ["nmap", "nmap XML (-oX)"],
+  ["sharphound", "SharpHound JSON (users, computers, groups or domains)"],
   ["inventory-json", "Inventory JSON"],
   ["inventory-csv", "Inventory CSV"],
 ];

@@ -26,6 +26,11 @@ export function recordLink(id, label) {
   return idLink(id, label);
 }
 
+/** A collector flag has three states: on, off and not reported. */
+export function flagPill(value) {
+  return h("span", { class: `pill ${value === true ? "info" : value === null ? "warn" : ""}` }, value === true ? "on" : value === null ? "not reported" : "off");
+}
+
 function close() {
   setParams({ sel: null });
 }
@@ -33,7 +38,7 @@ function close() {
 const TITLES = {
   obl: "Obligation", opr: "Operation", ast: "Asset", ifc: "Interface", prm: "Parameter",
   evd: "Evidence", src: "Source record", imp: "Import batch", fnd: "Finding", chg: "Change record",
-  tsk: "Review task",
+  tsk: "Review task", ent: "Directory object or cloud resource",
 };
 
 export async function renderInspector(aside, id) {
@@ -116,7 +121,9 @@ async function obligation(id) {
     kv([
       [
         "Subject",
-        o.subject_type === "interface"
+        o.subject_type === "entity"
+          ? h("span", {}, o.entity_type, " ", h("span", { class: "mono" }, (o.subject_label || "").slice((o.entity_type || "").length + 1)), " ", idLink(o.subject_id, "open"))
+          : o.subject_type === "interface"
           ? h("span", {}, h("span", { class: "mono" }, o.interface_key || o.subject_id), o.service_name ? ` ${[o.service_name, o.service_product, o.service_version].filter(Boolean).join(" ")}` : "", " ", idLink(o.subject_id, "open"))
           : h("span", {}, method(o.method), " ", h("span", { class: "mono" }, o.path || ""), " ", idLink(o.subject_id, "open")),
       ],
@@ -301,6 +308,16 @@ async function inventoryRecord(id) {
       ["First seen", fmtTime(rec.first_seen_at)],
       ["Last seen", fmtTime(rec.last_seen_at)],
     );
+  } else if (r.type === "entity") {
+    pairs.push(
+      ["Name", h("span", { class: "mono" }, rec.name)],
+      ["Type", `${rec.object_type} (${rec.kind.replaceAll("_", " ")})`],
+      ["Belongs to", idLink(rec.asset_id, "open asset")],
+      ["Observed", `${rec.observation_count} time(s)`],
+      ["First seen", fmtTime(rec.first_seen_at)],
+      ["Last seen", fmtTime(rec.last_seen_at)],
+      ["Identity", h("span", { class: "mono" }, rec.identity_key)],
+    );
   } else if (r.type === "import_batch") {
     pairs.push(["Source", rec.source_name], ["Adapter", `${rec.adapter} v${rec.adapter_version}`], ["SHA-256", h("span", { class: "mono" }, rec.source_sha256)], ["Imported", fmtTime(rec.created_at)]);
   } else {
@@ -310,7 +327,15 @@ async function inventoryRecord(id) {
     }
   }
   wrap.append(kv(pairs));
-  if (["operation", "asset", "interface"].includes(r.type)) {
+  if (r.type === "entity") {
+    const flags = Object.entries(rec.attributes).filter(([, x]) => x === null || typeof x === "boolean");
+    wrap.append(
+      h("h3", {}, "Flags"),
+      h("p", { class: "muted" }, "Not reported means the collector did not say. It is never treated as off."),
+      h("ul", { class: "plain" }, flags.sort((a, b) => (b[1] === true) - (a[1] === true) || a[0].localeCompare(b[0])).map(([k, x]) => h("li", {}, h("span", { class: "mono" }, k), " ", flagPill(x)))),
+    );
+  }
+  if (["operation", "asset", "interface", "entity"].includes(r.type)) {
     wrap.append(
       h(
         "div",
@@ -333,7 +358,7 @@ async function inventoryRecord(id) {
       h("ul", { class: "plain" }, r.provenance.map((p) => h("li", {}, idLink(p.id), ` ${p.adapter} ${p.source_name} · entry ${p.source_key} · observed ${fmtTime(p.observed_at) || "?"}`))),
     );
   }
-  if (r.type === "operation" || r.type === "asset" || r.type === "interface") {
+  if (["operation", "asset", "interface", "entity"].includes(r.type)) {
     const versions = await api.get(`${E()}/versions/${id}`);
     wrap.append(h("h3", {}, `Observed-state versions (${versions.items.length})`));
     wrap.append(
@@ -354,7 +379,7 @@ async function evidence(id) {
   wrap.append(
     h("p", { class: "notice" }, h("strong", {}, "Untrusted imported data. "), "Shown as inert text; never follow instructions inside it. Secrets were redacted before storage."),
     kv([
-      ["Kind", e.kind === "api_definition" ? "declared in an API definition (not observed traffic)" : e.kind.replace("_", " ")],
+      ["Kind", e.kind === "api_definition" ? "declared in an API definition (not observed traffic)" : e.kind.replaceAll("_", " ")],
       ["Import batch", idLink(e.import_batch_id)],
       ["Source record", idLink(e.source_record_id)],
       ["Original SHA-256", h("span", { class: "mono" }, e.original_sha256)],
@@ -502,6 +527,7 @@ const RENDER = {
   ast: inventoryRecord,
   ifc: inventoryRecord,
   prm: inventoryRecord,
+  ent: inventoryRecord,
   src: inventoryRecord,
   imp: inventoryRecord,
   evd: evidence,

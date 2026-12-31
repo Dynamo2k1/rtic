@@ -235,7 +235,7 @@ function commands() {
   return out;
 }
 
-const ID_RE = /^(obl|opr|ast|ifc|prm|evd|src|imp|fnd|chg|tsk)_[0-9A-Z]{26}$/;
+const ID_RE = /^(obl|opr|ast|ifc|ent|prm|evd|src|imp|fnd|chg|tsk)_[0-9A-Z]{26}$/;
 
 function openPalette() {
   const dlg = $("palette");
@@ -315,9 +315,11 @@ function showHelp() {
     ["Alt+[ and Alt+]", "Widen or narrow the inspector"],
     ["?", "This help"],
   ];
+  const single = h("input", { type: "checkbox", name: "single_keys", checked: singleKeys });
+  single.addEventListener("change", () => setSingleKeys(single.checked));
   dlg.append(
     h("div", { class: "dlg-head" }, h("h2", { id: "help-title" }, "Keyboard shortcuts")),
-    h("div", { class: "dlg-body" }, h("table", { class: "grid" }, h("tbody", {}, rows.map(([k, d]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, d)))))),
+    h("div", { class: "dlg-body" }, h("table", { class: "grid" }, h("tbody", {}, rows.map(([k, d]) => h("tr", {}, h("td", {}, h("kbd", {}, k)), h("td", {}, d))))), h("label", { class: "row" }, single, "Single-key shortcuts (g, / and ?). Turn off if you use speech input.")),
     h("div", { class: "dlg-foot" }, h("button", { type: "button", class: "primary", onclick: () => dlg.close() }, "Close")),
   );
   dlg.setAttribute("aria-labelledby", "help-title");
@@ -328,6 +330,21 @@ function showHelp() {
 // ------------------------------------------------------------------ keyboard
 
 let pendingG = 0;
+let singleKeys = true;
+try {
+  singleKeys = localStorage.getItem("rtic.keys.single") !== "off";
+} catch {
+  /* default: on */
+}
+
+function setSingleKeys(on) {
+  singleKeys = on;
+  try {
+    localStorage.setItem("rtic.keys.single", on ? "on" : "off");
+  } catch {
+    /* not persisted */
+  }
+}
 
 function typing(target) {
   return target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null;
@@ -354,6 +371,7 @@ function onKey(ev) {
     $("main").focus();
     return;
   }
+  if (!singleKeys) return; // WCAG 2.1.4: character-key shortcuts can be turned off
   if (ev.key === "?") {
     showHelp();
     return;

@@ -98,6 +98,11 @@ def engagement_brief(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         "inventory": {
             "assets": scalar("SELECT count(*) FROM asset WHERE engagement_id = ?"),
             "operations": scalar("SELECT count(*) FROM operation WHERE engagement_id = ?"),
+            "services": scalar(
+                "SELECT count(*) FROM interface WHERE engagement_id = ?"
+                " AND kind = 'network_service'"
+            ),
+            "entities": scalar("SELECT count(*) FROM entity WHERE engagement_id = ?"),
             "operations_needing_scope_review": scalar(
                 "SELECT count(*) FROM operation WHERE engagement_id = ?"
                 " AND scope_decision = 'needs_review'"
