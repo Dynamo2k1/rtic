@@ -16,6 +16,7 @@ actions against targets.**
 ```bash
 uv sync --all-extras          # install (dev group included by default)
 uv run pytest -q              # all tests
+uv run --with pytest-xdist pytest -q -n 6   # the same, in parallel
 uv run ruff check src tests   # lint
 uv run ruff format src tests  # format
 uv run mypy                   # strict type check of src/rtic
@@ -23,6 +24,7 @@ uv run rtic --help            # CLI
 scripts/smoke.sh              # end-to-end CLI smoke test in a throwaway RTIC_HOME
 scripts/ci.sh                 # everything CI does, on a fresh clone of HEAD (commit first)
 cd tests/browser && npm ci && node run.mjs   # workbench browser tests (Chrome)
+cd tests/browser && node run.mjs coverage    # only browser tests whose name contains a word
 scripts/demo.sh [--reset]     # synthetic demo in its own RTIC_HOME, then the workbench
 ```
 

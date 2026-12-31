@@ -15,6 +15,7 @@ export const VIEWS = [
   ["scope", "Scope", "s"],
   ["inventory", "Inventory", "i"],
   ["graph", "Relationships", "l"],
+  ["coverage", "Coverage map", "c"],
   ["matrix", "Assessment matrix", "m"],
   ["evidence", "Evidence", "e"],
   ["findings", "Findings", "f"],

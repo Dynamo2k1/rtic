@@ -29,6 +29,11 @@
   --sev-medium: #e3b341;
   --sev-low: #79c0ff;
   --sev-info: #a3acb6;
+  --cov-reviewed: #0aac23;
+  --cov-concluded: #338ced;
+  --cov-stale: #d28e05;
+  --cov-blocked: #9887ef;
+  --cov-open: #6f7a86;
 }
 
 [data-theme="light"] {
@@ -59,6 +64,11 @@
   --sev-medium: #8a5a00;
   --sev-low: #0a5fc2;
   --sev-info: #4d5661;
+  --cov-reviewed: #008a17;
+  --cov-concluded: #257de0;
+  --cov-stale: #b87a00;
+  --cov-blocked: #6a4ce2;
+  --cov-open: #858f9b;
 }
 
 :root {
@@ -881,6 +891,216 @@ pre.text {
   max-height: 70vh;
   overflow: auto;
   margin: 0;
+}
+
+/* ------------------------------------------------------------------ coverage and charts */
+
+/* State colors: checked for contrast and color vision deficiency on both surfaces. "Unknown" is
+   hatched, so it can never be mistaken for finished or merely unfinished work. */
+.cov-reviewed { background: var(--cov-reviewed); }
+.cov-concluded { background: var(--cov-concluded); }
+.cov-stale { background: var(--cov-stale); }
+.cov-blocked { background: var(--cov-blocked); }
+.cov-open { background: var(--cov-open); }
+.cov-unknown {
+  background: repeating-linear-gradient(135deg, var(--cov-open) 0 2px, transparent 2px 5px);
+  outline: 1px solid var(--cov-open);
+  outline-offset: -1px;
+}
+.cov-not_applicable {
+  background: transparent;
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
+}
+
+.cov-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  width: 100%;
+}
+
+.cov-bar span {
+  flex: 1 1 0;
+  min-width: 3px;
+  border-radius: 2px;
+}
+
+.cov-bar.tall {
+  height: 24px;
+}
+
+.cov-bar.tall span {
+  border-radius: 4px;
+}
+
+.cov-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin: var(--sp-3) 0 var(--sp-4);
+  padding: 0;
+}
+
+.cov-legend a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cov-legend a:hover {
+  text-decoration: underline;
+}
+
+.cov-legend b {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.cov-key {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.cov-wrap {
+  max-height: 72vh;
+}
+
+table.cov-grid {
+  width: auto;
+  min-width: 100%;
+}
+
+table.cov-grid thead th {
+  z-index: 2;
+}
+
+table.cov-grid th[scope="row"] {
+  position: sticky;
+  left: 0;
+  top: auto;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 400;
+  font-size: var(--fs);
+  max-width: 320px;
+  white-space: normal;
+}
+
+.cov-title {
+  display: block;
+}
+
+.cov-pack th {
+  position: static;
+  background: var(--bg);
+}
+
+.cov-asset {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-weight: 400;
+}
+
+.cov-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 92px;
+  padding: 4px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+.cov-cell:hover {
+  background: var(--accent-soft);
+}
+
+.cov-n {
+  display: flex;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+
+.cov-issue {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.cov-none {
+  color: var(--faint);
+  padding: 4px;
+}
+
+.chart {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--sp-4);
+}
+
+svg.burnup {
+  display: block;
+  width: 100%;
+  max-width: 1200px;
+}
+
+.burnup .gridline {
+  stroke: var(--border);
+}
+
+.burnup .cross {
+  stroke: var(--muted);
+}
+
+.burnup text {
+  font: 12px var(--font);
+  fill: var(--text);
+}
+
+.burnup text.tick {
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.burnup .line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke: var(--text);
+}
+
+.burnup .line-completed { stroke: var(--cov-concluded); }
+.burnup .line-reviewed { stroke: var(--cov-reviewed); }
+.burnup .line-stale { stroke: var(--cov-stale); }
+
+.burnup .mark {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.chart-tip {
+  color: var(--muted);
+  margin: var(--sp-3) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table summary {
+  cursor: pointer;
+}
+
+.chart-table .table-wrap {
+  max-height: 260px;
+  margin-top: var(--sp-3);
 }
 
 /* ------------------------------------------------------------------ graph */

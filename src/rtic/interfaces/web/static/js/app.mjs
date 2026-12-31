@@ -5,12 +5,14 @@ import { toast } from "./ui.mjs";
 import { state, VIEWS, parseHash, href, go, setParams } from "./state.mjs";
 import { renderInspector, onChanged } from "./inspector.mjs";
 import * as work from "./views-work.mjs";
+import { coverage } from "./views-coverage.mjs";
 import * as admin from "./views-admin.mjs";
 
 const RENDERERS = {
   overview: work.overview,
   inventory: work.inventory,
   graph: work.graph,
+  coverage,
   matrix: work.matrix,
   evidence: work.evidence,
   findings: work.findings,
@@ -306,7 +308,7 @@ function showHelp() {
   clear(dlg);
   const rows = [
     ["Ctrl+K", "Command palette: jump, search text, or paste an ID"],
-    ["g then o s i l m e f t r u x", "Go to a section (see the navigation)"],
+    ["g then o s i l c m e f t r u x", "Go to a section (see the navigation)"],
     ["g then ,", "Settings"],
     ["/", "Focus the first filter or search field"],
     ["↑ ↓ or j k", "Move between table rows"],

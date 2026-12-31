@@ -3,6 +3,7 @@ import { api } from "./api.mjs";
 import { h, s, clear, kv, pill, sev, method, fmtTime, plural, section } from "./dom.mjs";
 import { table, filters, pager, load, formDialog, toast } from "./ui.mjs";
 import { state, href, setParams, saveFilters, savedFilters, only } from "./state.mjs";
+import { covBar, covLegend } from "./charts.mjs";
 import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
@@ -34,7 +35,7 @@ function applyFilters(view, keys, values) {
 // ------------------------------------------------------------------ overview
 
 export function overview(main) {
-  load(main, () => api.get(`${E()}/brief`), (b) => {
+  load(main, () => Promise.all([api.get(`${E()}/brief`), api.get(`${E()}/coverage-map`)]), ([b, map]) => {
     const e = b.engagement;
     const c = b.coverage;
     const n = c.counts;
@@ -58,21 +59,16 @@ export function overview(main) {
     );
     out.append(
       h("h2", {}, "Coverage"),
-      h("p", { class: "sub" }, `Denominator: ${c.applicable} applicable obligations. Each number opens the records behind it. Coverage counts obligations, not attack-surface completeness.`),
+      ...(map.controls.length ? [covBar(map.totals, { tall: true }), covLegend(map.states, map.totals, (k) => m({ state: k }))] : []),
+      h("p", { class: "sub" }, `${c.applicable} applicable obligations. Coverage counts planned work, not attack-surface completeness. `, h("a", { href: href("coverage") }, "Open the coverage map")),
       h(
         "div",
         { class: "stats" },
-        stat(c.applicable, "Applicable (denominator)", m({ set: "applicable" })),
         stat(c.evidence_reviewed_coverage.display, "Evidence-reviewed coverage", m({ set: "reviewed" }), `${c.evidence_reviewed_coverage.numerator} / ${c.evidence_reviewed_coverage.denominator}`),
         stat(c.execution_completion.display, "Execution completion", m({ set: "completed" }), `${c.execution_completion.numerator} / ${c.execution_completion.denominator}`),
-        stat(n.incomplete, "Not yet completed", m({ set: "incomplete" })),
-        stat(n.unknown_applicability, "Unknown applicability", m({ set: "unknown_applicability" })),
-        stat(n.not_applicable, "Not applicable", m({ set: "not_applicable" })),
         stat(n.issue_observed, "Issue observed", m({ set: "issue_observed" })),
         stat(n.no_issue_observed, "No issue observed", m({ set: "no_issue_observed" }), "not proof of security"),
         stat(n.inconclusive, "Inconclusive", m({ set: "inconclusive" })),
-        stat(n.blocked, "Blocked", m({ set: "blocked" })),
-        stat(n.stale, "Stale or needs retest", m({ set: "stale" })),
         stat(n.completed_unreviewed, "Completed, review not accepted", m({ set: "completed_unreviewed" })),
         stat(n.completed_without_evidence, "Completed without evidence", m({ set: "completed_without_evidence" })),
       ),
@@ -531,7 +527,7 @@ function drawRadial(g, label, actions) {
 
 // ------------------------------------------------------------------ assessment matrix
 
-const MATRIX_KEYS = ["set", "applicability", "execution", "outcome", "review", "freshness", "control", "subject"];
+const MATRIX_KEYS = ["set", "applicability", "execution", "outcome", "review", "freshness", "state", "control", "subject", "asset"];
 const SET_LABELS = {
   applicable: "applicable (coverage denominator)",
   completed: "completed (execution completion numerator)",
@@ -563,6 +559,7 @@ export function matrix(main) {
   main.append(
     filters(
       [
+        { name: "state", label: "State", options: [["reviewed", "reviewed"], ["concluded", "not yet accepted"], ["stale", "stale"], ["blocked", "blocked"], ["open", "not done"], ["unknown", "applicability unknown"], ["not_applicable", "not applicable"]] },
         { name: "set", label: "Coverage set", options: Object.entries(SET_LABELS) },
         { name: "applicability", label: "Applicability", options: opt("applicability") },
         { name: "execution", label: "Execution", options: opt("execution") },
@@ -571,6 +568,7 @@ export function matrix(main) {
         { name: "freshness", label: "Freshness", options: opt("freshness") },
         { name: "control", label: "Control ID", placeholder: "WEBAPI-AUTHZ-FUNCTION" },
         { name: "subject", label: "Subject ID", placeholder: "opr_…, ifc_… or ent_…" },
+        { name: "asset", label: "Asset ID", placeholder: "ast_…" },
       ],
       values,
       (v) => applyFilters("matrix", MATRIX_KEYS, v),

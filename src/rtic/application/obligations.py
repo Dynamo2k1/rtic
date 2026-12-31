@@ -139,7 +139,7 @@ def list_packs(ctx: ServiceContext) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-def _resolve_pack(ctx: ServiceContext, ref: str) -> sqlite3.Row:
+def resolve_pack(ctx: ServiceContext, ref: str) -> sqlite3.Row:
     row: sqlite3.Row | None
     if is_id(ref, "pck"):
         row = ctx.conn.execute("SELECT * FROM control_pack WHERE id = ?", (ref,)).fetchone()
@@ -386,7 +386,7 @@ def generate_plan(
         problems.append(f"scope is not effective until {scope.effective_from}")
     if problems:
         raise ValidationFailed("no new assessment plans: " + "; ".join(problems), problems=problems)
-    pack = _resolve_pack(ctx, pack_ref)
+    pack = resolve_pack(ctx, pack_ref)
     spec = PackSpec.model_validate_json(pack["content"])
     templates = {
         r["control_id"]: r["id"]
@@ -533,6 +533,7 @@ _OBL_SELECT = (
     " JOIN assessment_context c ON c.id = o.context_id"
     " LEFT JOIN operation op ON op.id = o.subject_id"
     " LEFT JOIN interface si ON si.id = o.subject_id"
+    " LEFT JOIN interface oi ON oi.id = op.interface_id"
     " LEFT JOIN entity en ON en.id = o.subject_id"
 )
 _FILTERS = {
@@ -569,6 +570,46 @@ COVERAGE_SETS = {
     "not_applicable": "o.applicability = 'not_applicable'",
 }
 
+# One partition of all obligations, first match wins: each obligation has exactly one state, so
+# the parts of a chart add up to the whole. "reviewed" equals COVERAGE_SETS["reviewed"].
+STATE_SQL = (
+    "CASE WHEN o.applicability = 'not_applicable' THEN 'not_applicable'"
+    " WHEN o.applicability = 'unknown' THEN 'unknown'"
+    " WHEN o.freshness IN ('stale', 'needs_retest') THEN 'stale'"
+    f" WHEN {COVERAGE_SETS['reviewed']} THEN 'reviewed'"
+    " WHEN o.execution = 'completed' THEN 'concluded'"
+    " WHEN o.execution = 'blocked' THEN 'blocked' ELSE 'open' END"
+)
+STATE_DEFINITIONS = {
+    "reviewed": {
+        "label": "Reviewed",
+        "meaning": "A current, conclusive result with evidence, accepted by a human reviewer.",
+    },
+    "concluded": {
+        "label": "Not yet accepted",
+        "meaning": "A result is recorded, but it is unreviewed, disputed, inconclusive or has no"
+        " evidence.",
+    },
+    "stale": {
+        "label": "Stale",
+        "meaning": "Something material changed since the result; it needs triage or a retest.",
+    },
+    "blocked": {"label": "Blocked", "meaning": "Work cannot continue; the blocker is recorded."},
+    "open": {
+        "label": "Not done",
+        "meaning": "Applicable, with no result: not assessed, planned, in progress or cancelled.",
+    },
+    "unknown": {
+        "label": "Applicability unknown",
+        "meaning": "Nobody has decided yet whether this control applies.",
+    },
+    "not_applicable": {
+        "label": "Not applicable",
+        "meaning": "Decided not to apply, with a recorded reason.",
+    },
+}
+STATES = tuple(STATE_DEFINITIONS)
+
 
 def list_obligations(
     ctx: ServiceContext,
@@ -576,8 +617,10 @@ def list_obligations(
     *,
     filters: dict[str, str] | None = None,
     coverage_set: str | None = None,
+    state: str | None = None,
     control_id: str | None = None,
     subject_id: str | None = None,
+    asset_id: str | None = None,
     freshness: str | None = None,
     after: str | None = None,
     limit: int = 50,
@@ -606,6 +649,14 @@ def list_obligations(
         if coverage_set not in COVERAGE_SETS:
             raise ValidationFailed("unknown coverage set", supported=sorted(COVERAGE_SETS))
         clauses.append("(" + COVERAGE_SETS[coverage_set] + ")")
+    if state:
+        if state not in STATE_DEFINITIONS:
+            raise ValidationFailed("unknown state", supported=list(STATES))
+        clauses.append(STATE_SQL + " = ?")
+        params.append(state)
+    if asset_id:
+        clauses.append("COALESCE(si.asset_id, oi.asset_id, en.asset_id) = ?")
+        params.append(asset_id)
     if control_id:
         clauses.append("t.control_id = ?")
         params.append(control_id)
@@ -1398,7 +1449,7 @@ def coverage(
     )
     clauses, params = ["o.engagement_id = ?"], [eng.id]
     if pack:
-        p = _resolve_pack(ctx, pack)
+        p = resolve_pack(ctx, pack)
         clauses.append("t.pack_row_id = ?")
         params.append(p["id"])
     if context:

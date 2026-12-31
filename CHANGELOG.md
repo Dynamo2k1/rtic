@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The project follows sem
   CLI tables and obligation proposals now cover services and directory objects as well as web operations.
 - Workbench: directory objects throughout (Inventory → Objects, inspector with on, off and not-reported flags,
   matrix, graph, import diff, evidence filter) and SharpHound files in the import form.
+- Workbench: coverage map (`g c`). Every obligation is in exactly one state (reviewed, not yet accepted, stale,
+  blocked, not done, applicability unknown, not applicable), shown in total and per control and asset, and
+  every mark opens its records. A burn-up replays the recorded history: the total rises when imports add work.
+  The Overview leads with the same bar. New obligation filters `state` and `asset`.
 - Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
   no longer re-read a whole view on every change.
 ### Security

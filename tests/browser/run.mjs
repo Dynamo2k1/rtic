@@ -100,7 +100,10 @@ async function view(page, v, query = "", eid = EID) {
 }
 
 let expectedHttp = new Set();
+// `node run.mjs coverage graph` runs only the tests whose name contains one of the words.
+const ONLY = process.argv.slice(2);
 async function test(name, fn, { allowHttp = [] } = {}) {
+  if (ONLY.length && !ONLY.some((w) => name.includes(w))) return;
   expectedHttp = new Set(allowHttp);
   const before = problems.length;
   const t0 = Date.now();
@@ -119,7 +122,7 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
 }
 
-const VIEWS = ["overview", "scope", "inventory", "graph", "matrix", "evidence", "findings", "timeline", "review", "import", "export"];
+const VIEWS = ["overview", "scope", "inventory", "graph", "coverage", "matrix", "evidence", "findings", "timeline", "review", "import", "export"];
 
 // ------------------------------------------------------------------ tests
 
@@ -444,6 +447,50 @@ await test("network services: inventory tab, matrix subjects and service inspect
   await page.context().close();
 });
 
+await test("coverage map: parts add up, every mark opens its records, table and keyboard work", async () => {
+  const page = await newPage();
+  const m = (await page.request.get(`${ORIGIN}/api/e/${EID}/coverage-map`).then((r) => r.json())).result;
+  await view(page, "coverage");
+  const legend = page.locator("#main .cov-legend").first();
+  for (const [state, n] of Object.entries(m.totals)) {
+    const item = legend.locator(`[data-state="${state}"]`);
+    assert((await item.textContent()).includes(String(n)), `legend shows ${state} = ${n}`);
+  }
+  // A total opens exactly its records.
+  await legend.locator('[data-state="stale"]').click();
+  await page.waitForURL(/matrix\?.*state=stale/);
+  await page.waitForSelector("#main tbody tr[data-id]");
+  assert((await page.locator("#main tbody tr[data-id]").count()) === m.totals.stale, "stale rows match the count");
+  // So does a cell of the control and asset table.
+  await view(page, "coverage");
+  const row = m.controls.find((c) => Object.keys(c.cells).length);
+  const [asset, cell] = Object.entries(row.cells)[0];
+  const link = page.locator(`#main table.cov-grid a[data-control="${row.control_id}"][data-asset="${asset}"]`);
+  assert((await link.getAttribute("aria-label")).includes(row.control_id), "cells have full names");
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((x) => (document.documentElement.dataset.theme = x), theme);
+    await page.screenshot({ path: join(ART, "shots", `coverage-map-${theme}.png`) });
+  }
+  await link.click();
+  await page.waitForURL(/asset=ast_/);
+  await page.waitForSelector("#main tbody tr[data-id]");
+  const total = Object.values(cell.counts).reduce((a, b) => a + b, 0);
+  assert((await page.locator("#main tbody tr[data-id]").count()) === total, "cell rows match the count");
+  // The burn-up has a keyboard readout and a table with the same numbers.
+  await view(page, "coverage");
+  await page.focus("#main svg.burnup");
+  await page.keyboard.press("End");
+  const tip = await page.textContent("#main .chart-tip");
+  const applicable = Object.entries(m.totals).filter(([k]) => !["unknown", "not_applicable"].includes(k)).reduce((a, [, n]) => a + n, 0);
+  assert(tip.includes(`${applicable}`) && tip.includes("Applicable"), `readout: ${tip}`);
+  await page.click("#main details.chart-table summary");
+  assert((await page.locator("#main details.chart-table tbody tr").last().textContent()).includes(`${applicable}`), "table ends at the same number");
+  // The overview leads with the same bar.
+  await view(page, "overview");
+  assert((await page.locator("#main .cov-legend [data-state='open']").textContent()).includes(`${m.totals.open}`), "overview shows the same partition");
+  await page.context().close();
+});
+
 await test("directory objects: inventory tab, inspector, matrix, graph and import diff", async () => {
   const page = await newPage();
   await view(page, "inventory", "tab=objects");
@@ -546,6 +593,7 @@ await test("screenshots at 1440x900, 1280x720 and narrow 390x844 without horizon
   const sizes = [[1440, 900], [1280, 720], [390, 844]];
   const shots = [
     ["overview", ""],
+    ["coverage", ""],
     ["matrix", `sel=${seed.concluded_obligations[0]}`],
     ["inventory", `sel=${seed.login_operation}`],
     ["evidence", `sel=${seed.evidence_id}`],

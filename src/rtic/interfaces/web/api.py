@@ -20,6 +20,7 @@ from rtic import __version__
 from rtic.application import (
     audit,
     briefing,
+    coverage_map,
     engagements,
     history,
     imports,
@@ -127,6 +128,20 @@ def brief(req: Request) -> dict[str, Any]:
 @router.get("/e/{eid}/coverage")
 def coverage(req: Request) -> dict[str, Any]:
     return obligations.coverage(
+        req.ctx, req.params["eid"], pack=req.q("pack"), context=req.q("context")
+    )
+
+
+@router.get("/e/{eid}/coverage-map")
+def coverage_by_control(req: Request) -> dict[str, Any]:
+    return coverage_map.coverage_map(
+        req.ctx, req.params["eid"], pack=req.q("pack"), context=req.q("context")
+    )
+
+
+@router.get("/e/{eid}/coverage-trend")
+def coverage_trend(req: Request) -> dict[str, Any]:
+    return coverage_map.coverage_trend(
         req.ctx, req.params["eid"], pack=req.q("pack"), context=req.q("context")
     )
 
@@ -257,6 +272,8 @@ def obligation_list(req: Request) -> dict[str, Any]:
         req.params["eid"],
         filters=filters,
         coverage_set=req.q("set"),
+        state=req.q("state"),
+        asset_id=req.q("asset"),
         control_id=req.q("control"),
         subject_id=req.q("subject"),
         freshness=req.q("freshness"),

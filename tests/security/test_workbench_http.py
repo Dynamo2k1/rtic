@@ -20,6 +20,7 @@ import pytest
 
 import helpers
 from rtic.application import imports as imp
+from rtic.application import obligations as obl
 from rtic.errors import ValidationFailed
 from rtic.interfaces.web.api import router
 from rtic.interfaces.web.server import Workbench
@@ -410,3 +411,24 @@ def test_directory_objects_are_listed_and_filtered(wb: tuple[Client, str]) -> No
     assert client.get(f"/e/{eid}/entities?type=group").json()["result"]["items"] == []
     assert client.get(f"/e/{eid}/brief").json()["result"]["inventory"]["entities"] == 6
     assert client.get(f"/e/{eid}/entities?kind=nonsense").status == 400
+
+
+def test_coverage_map_and_trend_routes(wb: tuple[Client, str]) -> None:
+    client, eid = wb
+    client.login()
+    c = helpers.ctx(client.server.paths, "human:tester")
+    obl.install_builtin(c, "web-api")
+    obl.generate_plan(c, eid, "web-api")
+    m = client.get(f"/e/{eid}/coverage-map").json()["result"]
+    control, asset = m["controls"][0]["control_id"], m["assets"][0]["id"]
+    cell = m["controls"][0]["cells"][asset]["counts"]
+    q = f"control={control}&asset={asset}&limit=200"
+    assert len(client.get(f"/e/{eid}/obligations?{q}").json()["result"]["items"]) == sum(
+        cell.values()
+    )
+    state, n = next(iter(cell.items()))
+    page = client.get(f"/e/{eid}/obligations?{q}&state={state}").json()["result"]
+    assert len(page["items"]) == n
+    trend = client.get(f"/e/{eid}/coverage-trend").json()["result"]
+    assert trend["points"][-1]["applicable"] > 0
+    assert client.get(f"/e/{eid}/coverage-map?pack=nope").status in (400, 404)
