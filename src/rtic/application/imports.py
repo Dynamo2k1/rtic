@@ -212,10 +212,9 @@ def _cap(text: str | None, limit: int) -> tuple[str | None, bool]:
 
 def _scrub_all(scrub: Callable[[str], str], value: Any) -> Any:
     if isinstance(value, str):
-        # Cut first, so a huge text cannot keep the redaction busy, and at a space, so half a
-        # secret that no longer looks like one cannot remain.
+        # A cut text could end inside a secret that then no longer looks like one.
         if len(value) > MAX_SCRUBBED_TEXT:
-            value = value[:MAX_SCRUBBED_TEXT].rsplit(None, 1)[0]
+            return f"[left out: a text of {len(value)} characters]"
         return scrub(value)[:512]
     if isinstance(value, (list, tuple)):
         return [_scrub_all(scrub, v) for v in value[:200]]

@@ -71,7 +71,8 @@ class HttpxAdapter:
             last = self._followed(first, row) if isinstance(first, HttpObservation) else None
             yield first
             if last:
-                last.index = len(rows) + followed  # an entry number that no row uses
+                # An entry number that no row uses.
+                last = replace(last, index=len(rows) + followed)
                 followed += 1
                 yield last
         if followed:
@@ -83,11 +84,13 @@ class HttpxAdapter:
             self.notes.append(f"{silent} probe(s) got no answer; they are not imported")
 
     @staticmethod
-    def _followed(first: HttpObservation, row: dict[str, Any]) -> HttpObservation | None:
+    def _followed(
+        first: HttpObservation, row: dict[str, Any]
+    ) -> HttpObservation | RejectedRow | None:
         """httpx reports a followed redirect under the first URL, but the status, title and type
         belong to the final one. Moves them to an observation of their own."""
         final = first_text(row, "final_url", "final-url")
-        if not final or final == first.url or "://" not in final or len(final) > 16_384:
+        if not final or final == first.url:
             return None
         chain = row.get("chain_status_codes", row.get("chain-status-codes"))
         last = replace(
@@ -108,8 +111,11 @@ class HttpxAdapter:
             chain[0] if isinstance(chain, list) and chain else None, 100, 999
         )
         first.response_media_type = first.response_body_size = None
-        first.redirect_url = final
+        first.redirect_url = first.redirect_url or final
         first.tool_report = {}
+        if "://" not in final or len(final) > 16_384:
+            return RejectedRow(first.index, "the final URL is relative or oversized")
+        first.redirect_url = final
         return last
 
     @staticmethod

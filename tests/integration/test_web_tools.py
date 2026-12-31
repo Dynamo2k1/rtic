@@ -160,20 +160,25 @@ def test_httpx_a_redirect_out_of_scope_brings_nothing_back(tmp_path: Path) -> No
     assert "Admin panel" not in whole_database(c)
 
 
-def test_a_very_long_title_is_cut_before_it_is_searched_for_secrets(tmp_path: Path) -> None:
+def test_httpx_an_unusable_final_address_is_not_ignored(tmp_path: Path) -> None:
+    c, _, s = load(tmp_path, "h.jsonl", followed("//admin.example.test/"), "httpx")
+    assert s["accepted"] == 1 and s["rejected"] == 1
+    first = evidence(c)[0]
+    assert first["response"]["status"] == 302 and "tool_report" not in first
+    assert "Admin panel" not in whole_database(c)
+
+
+@pytest.mark.parametrize("start", ["", "<password>", '"password": "'])
+def test_a_very_long_title_is_left_out_whole(tmp_path: Path, start: str) -> None:
     row = {"url": "https://app.example.test/", "status_code": 200, "failed": False}
-    row["title"] = "a." * 2_000_000 + f" password: {SECRET}"
+    row["title"] = start + f"{SECRET} " * 100_000
     started = time.process_time()
     c, _, s = load(tmp_path, "h.jsonl", json.dumps(row), "httpx")
     assert time.process_time() - started < 5 and s["accepted"] == 1
-    assert len(evidence(c)[0]["tool_report"]["title"]) <= 512
-
-
-def test_a_cut_never_leaves_half_a_secret() -> None:
-    text = "x " * 2030 + "Authorization: Bearer " + "Q7" * 200
-    seen: list[str] = []
-    imp._scrub_all(lambda t: seen.append(t) or t, text)  # type: ignore[func-returns-value]
-    assert len(seen[0]) <= 4096 and "Q7" not in seen[0]
+    assert evidence(c)[0]["tool_report"]["title"] == (
+        f"[left out: a text of {len(str(row['title']).strip())} characters]"
+    )
+    assert SECRET not in whole_database(c)
 
 
 def test_httpx_old_field_names() -> None:
