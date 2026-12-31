@@ -67,8 +67,6 @@ def prepared() -> tuple[ServiceContext, str]:
             source_ref=secret("source"),
             notes=secret("notes"),
             constraints_text=secret("constraints"),
-            permitted_activities=[secret("permitted")],
-            prohibited_activities=[secret("prohibited")],
         ),
     )
     draft = scope_svc.get_version(c, eng.id, "draft")
@@ -149,6 +147,21 @@ def test_a_decision_on_a_change_is_redacted() -> None:
     scope_svc.approve(c, eid, draft.id, draft.row_version)
     change = history.list_changes(c, eid)["items"][0]
     history.decide_change(c, eid, change["id"], "dismiss", secret("change"), change["row_version"])
+    assert stored(c) == []
+
+
+@pytest.mark.parametrize("field", ["permitted_activities", "prohibited_activities"])
+@pytest.mark.parametrize("label", [secret("activity"), "basic authentication brute force"])
+def test_an_activity_is_refused_rather_than_rewritten(field: str, label: str) -> None:
+    """Scope decisions compare activities exactly: a changed prohibition would no longer deny."""
+    c, eid = prepared()
+    fields = scope_svc.DraftFields.model_validate({field: ["testing", label]})
+    with pytest.raises(ValidationFailed, match="activity"):
+        scope_svc.create_draft(c, eid, fields)
+    scope_svc.create_draft(c, eid)
+    draft = scope_svc.get_version(c, eid, "draft")
+    with pytest.raises(ValidationFailed, match="activity"):
+        scope_svc.update_draft(c, eid, fields, draft.row_version)
     assert stored(c) == []
 
 

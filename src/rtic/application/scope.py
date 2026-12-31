@@ -125,11 +125,16 @@ _FREE_TEXT = ("source_ref", "notes", "constraints_text", "retention_text")
 
 
 def _scrubbed(ctx: ServiceContext, fields: DraftFields) -> DraftFields:
-    clean: dict[str, object] = {k: ctx.scrub(v) for k in _FREE_TEXT if (v := getattr(fields, k))}
-    for k in ("permitted_activities", "prohibited_activities"):
-        if v := getattr(fields, k):
-            clean[k] = [ctx.scrub(x) for x in v]
-    return fields.model_copy(update=clean)
+    # Activities are compared exactly when scope is checked, so they are refused, never rewritten:
+    # a changed prohibition would no longer deny.
+    for activity in (*(fields.permitted_activities or ()), *(fields.prohibited_activities or ())):
+        if ctx.scrub(activity) != activity:
+            raise ValidationFailed(
+                "an activity looks like it holds a secret; use a short name for the activity"
+                " (not repeated here)"
+            )
+    text = {k: ctx.scrub(v) for k in _FREE_TEXT if (v := getattr(fields, k))}
+    return fields.model_copy(update=text)
 
 
 def create_draft(
