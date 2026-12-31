@@ -312,6 +312,39 @@ await test("findings: inert script text; supported draft confirmed; unsupported 
   await page.context().close();
 }, { allowHttp: [400] });
 
+await test("findings: rate a draft with the CVSS calculator, then edit it", async () => {
+  const page = await newPage();
+  await view(page, "findings");
+  await page.click("button:has-text('New draft finding')");
+  await page.fill("#dialog input[name=title]", "Rated in the browser");
+  await page.fill("#dialog input[name=cwe_id]", "639");
+  await page.click("#dialog summary:has-text('Calculator')");
+  const pick = { AV: "N", AC: "L", AT: "N", PR: "N", UI: "N", VC: "H", VI: "H", VA: "H", SC: "N", SI: "N", SA: "N" };
+  for (const [k, v] of Object.entries(pick)) await page.selectOption(`#dialog select[data-metric=${k}]`, v);
+  await page.waitForSelector("#dialog .cvss-score:has-text('9.3')");
+  await page.evaluate(AXE);
+  const bad = await page.evaluate(async () => (await window.axe.run("#dialog", { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes[0].html}`));
+  assert(bad.length === 0, `calculator accessibility: ${bad.join("; ")}`);
+  await page.screenshot({ path: join(ART, "shots", "cvss-calculator.png") });
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.waitForSelector("#inspector :text('CWE-639')");
+  const row = (await api(page, `/e/${EID}/findings`)).result.find((f) => f.title === "Rated in the browser");
+  assert(row.cvss.score === 9.3 && row.severity === "critical", `score saved: ${JSON.stringify(row)}`);
+  await page.click("#inspector button:has-text('Edit')");
+  await page.fill("#dialog input[name=cvss_vector]", "CVSS:3.1/AV:N/AC:L");
+  await page.waitForSelector("#dialog .cvss-score:has-text('missing')");
+  await page.fill("#dialog input[name=cvss_vector]", "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N");
+  await page.waitForSelector("#dialog .cvss-score:has-text('4.3')");
+  await page.selectOption("#dialog select[name=severity]", "");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.waitForSelector("#inspector :text('4.3')");
+  const after = (await api(page, `/e/${EID}/findings/${row.id}`)).result;
+  assert(after.severity === "medium" && after.title === "Rated in the browser", "edited in the backend");
+  await page.context().close();
+});
+
 await test("bulk action: set execution on two checked rows", async () => {
   const page = await newPage();
   await view(page, "matrix", "set=incomplete");

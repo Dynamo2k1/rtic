@@ -3,6 +3,7 @@ import { api } from "./api.mjs";
 import { h, clear, kv, pill, sev, method, fmtTime, empty, errorBox } from "./dom.mjs";
 import { formDialog, jsonView, toast } from "./ui.mjs";
 import { state, href, setParams, actorLabel } from "./state.mjs";
+import { findingDialog } from "./finding-form.mjs";
 
 export const ENUMS = {
   applicability: ["unknown", "applicable", "not_applicable"],
@@ -409,6 +410,8 @@ async function finding(id) {
     kv([
       ["Status", pill(f.status, "finding")],
       ["Severity", sev(f.severity)],
+      ["CVSS", f.cvss ? [h("strong", {}, f.cvss.score.toFixed(1)), ` ${f.cvss.severity} (${f.cvss.label}, v${f.cvss.version})`, h("div", { class: "mono wrap" }, f.cvss.vector)] : null],
+      ["Weakness", f.cwe_id],
       ["Severity basis", f.severity_basis || null],
       ["Source", f.source],
       ["Created", `${fmtTime(f.created_at)} by ${actorLabel(f.created_by)}`],
@@ -434,6 +437,7 @@ async function finding(id) {
         { class: "actions" },
         h("button", { type: "button", class: "primary", onclick: () => findingReview(f, "confirmed") }, "Confirm finding"),
         h("button", { type: "button", class: "danger", onclick: () => findingReview(f, "rejected") }, "Reject"),
+        h("button", { type: "button", onclick: () => findingDialog(f, (saved) => act(saved, "Draft saved")) }, "Edit"),
       ),
     );
   }

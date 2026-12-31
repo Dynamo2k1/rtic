@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The project follows sem
   ATT&CK 20.2, CWE 5.1). General CWEs that MITRE discourages for mapping were replaced. Run
   `rtic pack install <name>` to get them. NOTICE file added.
 - `rtic plan --reassess`.
+- Findings: CVSS 3.1 and 4.0 vectors with a computed score, a weakness (CWE), and a required reason when the severity
+  differs from the CVSS rating. A calculator in the workbench. Scores appear in lists, reports and CSV with their
+  version and are never compared across versions. Drafts can be edited (`rtic finding edit`, or Edit in the workbench);
+  reviewed findings cannot. Migration 0009.
 - Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
   no longer re-read a whole view on every change.
 ### Changed

@@ -5,6 +5,7 @@ import { table, filters, pager, load, formDialog, toast } from "./ui.mjs";
 import { state, href, setParams, saveFilters, savedFilters, only } from "./state.mjs";
 import { covBar, covLegend } from "./charts.mjs";
 import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
+import { findingDialog } from "./finding-form.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
 
@@ -750,6 +751,8 @@ export function findings(main) {
         [
           { label: "Title", cell: (f) => f.title, class: "wrap" },
           { label: "Severity", cell: (f) => sev(f.severity) },
+          { label: "CVSS", cell: (f) => (f.cvss ? `${f.cvss.score.toFixed(1)} (v${f.cvss.version})` : "") },
+          { label: "Weakness", cell: (f) => f.cwe_id || "" },
           { label: "Source", cell: (f) => f.source },
           { label: "Created", cell: (f) => fmtTime(f.created_at) },
           { label: "Reviewed", cell: (f) => fmtTime(f.reviewed_at) },
@@ -758,40 +761,5 @@ export function findings(main) {
         { rowId: (f) => f.id, selected: p.sel, onOpen: (f) => setParams({ sel: f.id }), empty: `No ${title.toLowerCase()} findings.` },
       ),
     ]);
-  });
-}
-
-function findingDialog() {
-  formDialog({
-    title: "New draft finding",
-    intro: "A draft is never a confirmed finding. Link the attempts and evidence that support it; confirmation is a separate review step.",
-    fields: [
-      { name: "title", label: "Title", required: true },
-      { name: "severity", label: "Severity", type: "select", options: [["", "not rated"], ["informational", "informational"], ["low", "low"], ["medium", "medium"], ["high", "high"], ["critical", "critical"]] },
-      { name: "severity_basis", label: "Severity basis", hint: "For example: operator judgment; CVSS vector" },
-      { name: "description", label: "Description", type: "textarea" },
-      { name: "impact", label: "Impact", type: "textarea" },
-      { name: "remediation", label: "Remediation", type: "textarea" },
-      { name: "attempt_ids", label: "Derived from attempt IDs", placeholder: "att_…" },
-      { name: "evidence_ids", label: "Supporting evidence IDs", placeholder: "evd_…" },
-      { name: "contradicting_evidence_ids", label: "Contradicting evidence IDs", placeholder: "evd_…" },
-    ],
-    submitLabel: "Create draft",
-    onSubmit: async (v) => {
-      const ids = (x) => x.split(/[\s,]+/).filter(Boolean);
-      const f = await api.post(`${E()}/findings`, {
-        title: v.title,
-        severity: v.severity || null,
-        severity_basis: v.severity_basis,
-        description: v.description,
-        impact: v.impact,
-        remediation: v.remediation,
-        attempt_ids: ids(v.attempt_ids),
-        evidence_ids: ids(v.evidence_ids),
-        contradicting_evidence_ids: ids(v.contradicting_evidence_ids),
-      });
-      toast("Draft finding created");
-      setParams({ sel: f.id });
-    },
   });
 }

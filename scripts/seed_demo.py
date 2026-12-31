@@ -146,6 +146,8 @@ def main() -> int:
         c,
         e.id,
         obl.FindingInput(
+            cvss_vector="CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+            cwe_id="CWE-209",
             title="Synthetic: verbose error on feedback",
             description="SYNTHETIC DEMO finding. <script>alert(1)</script> stays inert text.",
             severity="low",

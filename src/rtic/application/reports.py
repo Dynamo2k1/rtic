@@ -113,6 +113,10 @@ FINDING_COLUMNS = (
     "title",
     "severity",
     "severity_basis",
+    "cvss_version",
+    "cvss_score",
+    "cvss_vector",
+    "cwe_id",
     "source",
     "description",
     "impact",
@@ -158,6 +162,7 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
         f["contradicting"] = links["contradicting_evidence"]
         f["attempts"] = links["derived_from_attempt"]
         f["reviewed_by"] = _actor_label(ctx, f["reviewed_by"])
+        f["cvss"] = obl.rating(f["cvss_vector"])
         out.append(f)
     return out
 
@@ -353,6 +358,10 @@ def render_csv_findings(data: dict[str, Any]) -> str:
                 f["title"],
                 f["severity"],
                 f["severity_basis"],
+                f["cvss"]["version"] if f["cvss"] else None,
+                f["cvss"]["score"] if f["cvss"] else None,
+                f["cvss_vector"],
+                f["cwe_id"],
                 f["source"],
                 f["description"],
                 f["impact"],

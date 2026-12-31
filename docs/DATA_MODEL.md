@@ -57,7 +57,7 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 | `assessment_obligation` | Template × operation × context, with `applicability`, `execution`, `outcome`, `review`, `freshness`, owner, priority, due date, blocker, N/A reason, scope version and deciding attempt | Unique `(engagement, template, subject, context)`; CHECKs: blocked ⇒ blocker, N/A ⇒ reason, completed ⇒ outcome, outcome ⇒ deciding attempt, review ⇒ completed or N/A |
 | `attempt` / `attempt_evidence` | Immutable record of performed work (`recorded`) or an AI or other `proposed` attempt, with outcome, conditions, limitations and evidence | No UPDATE or DELETE (triggers) |
 | `obligation_event` | Append-only history of every dimension change, with reason and attempt | No UPDATE or DELETE |
-| `finding` / `finding_link` | Draft, confirmed or rejected findings linked to attempts and supporting or contradicting evidence | Confirmed or rejected ⇔ reviewer set |
+| `finding` / `finding_link` | Draft, confirmed or rejected findings linked to attempts and supporting or contradicting evidence; optional CVSS vector (the score is computed, never stored) and CWE ID | Confirmed or rejected ⇔ reviewer set |
 
 ## Implemented (migration 0004: proposals)
 | Table | Purpose | Key invariants |

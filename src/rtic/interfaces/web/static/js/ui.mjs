@@ -142,7 +142,8 @@ export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmi
   for (const f of fields) {
     const id = `f-${f.name}`;
     let control;
-    if (f.type === "textarea") control = h("textarea", { id, name: f.name, required: f.required, maxlength: f.max || 10000 }, f.value || "");
+    if (f.render) control = f.render(id); // must contain a control named f.name
+    else if (f.type === "textarea") control = h("textarea", { id, name: f.name, required: f.required, maxlength: f.max || 10000 }, f.value || "");
     else if (f.type === "select") {
       control = h(
         "select",
@@ -153,9 +154,9 @@ export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmi
     else control = h("input", { id, name: f.name, type: f.type || "text", value: f.value ?? "", required: f.required, placeholder: f.placeholder || "", accept: f.accept || null });
     form.append(
       h(
-        "label",
-        { class: "field", for: id },
-        h("span", {}, f.label, f.required ? h("span", { "aria-hidden": "true" }, " *") : null),
+        f.render ? "div" : "label", // a composite holds labels of its own
+        { class: "field", for: f.render ? null : id },
+        h(f.render ? "label" : "span", { for: f.render ? id : null }, f.label, f.required ? h("span", { "aria-hidden": "true" }, " *") : null),
         control,
         f.hint ? h("span", { class: "hint" }, f.hint) : null,
       ),

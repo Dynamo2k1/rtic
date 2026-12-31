@@ -246,7 +246,19 @@ def render_markdown(d: dict[str, Any]) -> str:
                 [
                     [md_cell("ID"), md_code(f["id"])],
                     [md_cell("Severity"), md_cell(f["severity"] or "not rated")],
-                    [md_cell("Severity basis"), md_cell(f["severity_basis"] or "not stated")],
+                    [md_cell("Severity basis"), md_cell(f["severity_basis"] or _basis(f))],
+                    *(
+                        [
+                            [
+                                md_cell(f"CVSS {c['version']}"),
+                                md_cell(f"{c['score']} ({c['severity']}, {c['label']}) ")
+                                + md_code(c["vector"]),
+                            ]
+                        ]
+                        if (c := f["cvss"])
+                        else []
+                    ),
+                    [md_cell("Weakness"), md_cell(f["cwe_id"] or "not stated")],
                     [md_cell("Reviewed"), md_cell(f"{f['reviewed_at']} by {f['reviewed_by']}")],
                     [
                         md_cell("Supporting evidence"),
@@ -327,6 +339,10 @@ def render_markdown(d: dict[str, Any]) -> str:
     lines += [f"- {md_text(x)}" for x in d["limitations"]]
     lines.append("")
     return "\n".join(lines)
+
+
+def _basis(f: dict[str, Any]) -> str:
+    return "CVSS rating" if f["cvss"] else "not stated"
 
 
 def _subject_text(o: dict[str, Any]) -> str:

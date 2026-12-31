@@ -33,6 +33,7 @@ from rtic.application import (
     workspace,
 )
 from rtic.application import portability as port
+from rtic.domain import cvss
 from rtic.errors import ValidationFailed
 from rtic.ingestion import har
 from rtic.ingestion import inventory as inv_adapter
@@ -105,6 +106,18 @@ def adapters(req: Request) -> list[dict[str, Any]]:
 @router.get("/packs")
 def packs(req: Request) -> list[dict[str, Any]]:
     return obligations.list_packs(req.ctx)
+
+
+@router.get("/cvss")
+def cvss_score(req: Request) -> dict[str, Any]:
+    """Score one vector, or list the base metrics for the calculator when none is given."""
+    vector = req.q("vector")
+    if not vector:
+        return {"metrics": cvss.calculator()}
+    try:
+        return cvss.parse(vector).as_dict()
+    except ValueError as exc:  # an unfinished vector is normal while someone is typing
+        return {"problem": str(exc)}
 
 
 @router.get("/engagements")
@@ -396,6 +409,19 @@ def finding(req: Request) -> dict[str, Any]:
 def finding_create(req: Request) -> dict[str, Any]:
     return obligations.create_finding(
         req.ctx, req.params["eid"], body(req, obligations.FindingInput)
+    )
+
+
+class FindingUpdateBody(_In):
+    changes: obligations.FindingUpdate
+    expected_row_version: int
+
+
+@router.post("/e/{eid}/findings/{fid}")
+def finding_update(req: Request) -> dict[str, Any]:
+    b = body(req, FindingUpdateBody)
+    return obligations.update_finding(
+        req.ctx, req.params["eid"], req.params["fid"], b.changes, b.expected_row_version
     )
 
 

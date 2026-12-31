@@ -1520,8 +1520,12 @@ def finding_create(
     remediation: Annotated[str, typer.Option()] = "",
     severity: Annotated[str | None, typer.Option()] = None,
     severity_basis: Annotated[
-        str, typer.Option(help="e.g. CVSS vector, version, assumptions")
+        str, typer.Option(help="Reason for the severity; needed when it differs from CVSS.")
     ] = "",
+    cvss: Annotated[
+        str, typer.Option(help="CVSS 3.1 or 4.0 vector; sets the severity unless one is given.")
+    ] = "",
+    cwe: Annotated[str, typer.Option(help="Weakness, e.g. CWE-639")] = "",
     attempt: Annotated[list[str] | None, typer.Option()] = None,
     evidence: Annotated[list[str] | None, typer.Option()] = None,
     contradicting: Annotated[list[str] | None, typer.Option()] = None,
@@ -1541,12 +1545,55 @@ def finding_create(
                 remediation=remediation,
                 severity=severity,
                 severity_basis=severity_basis,
+                cvss_vector=cvss or None,
+                cwe_id=cwe or None,
                 attempt_ids=attempt or [],
                 evidence_ids=evidence or [],
                 contradicting_evidence_ids=contradicting or [],
             ),
         ),
         lambda f: f"draft finding {f['id']}: {out._safe(f['title'])}",
+    )
+
+
+@finding_app.command("edit")
+def finding_edit(
+    ctx: typer.Context,
+    engagement: _Eng,
+    finding: Annotated[str, typer.Argument()],
+    expected_version: _Expected,
+    title: Annotated[str | None, typer.Option()] = None,
+    description: Annotated[str | None, typer.Option()] = None,
+    impact: Annotated[str | None, typer.Option()] = None,
+    remediation: Annotated[str | None, typer.Option()] = None,
+    severity: Annotated[str | None, typer.Option(help="Empty text clears it.")] = None,
+    severity_basis: Annotated[str | None, typer.Option()] = None,
+    cvss: Annotated[str | None, typer.Option(help="CVSS vector; empty text clears it.")] = None,
+    cwe: Annotated[str | None, typer.Option(help="Weakness; empty text clears it.")] = None,
+) -> None:
+    """Change a draft finding. Only the options that are given change."""
+    from rtic.application.obligations import FindingUpdate, update_finding
+
+    given: dict[str, Any] = {
+        "title": title,
+        "description": description,
+        "impact": impact,
+        "remediation": remediation,
+        "severity": severity,
+        "severity_basis": severity_basis,
+        "cvss_vector": cvss,
+        "cwe_id": cwe,
+    }
+    changes = {k: v for k, v in given.items() if v is not None}
+    for key in ("severity", "cvss_vector", "cwe_id"):
+        if changes.get(key) == "":
+            changes[key] = None
+    _run(
+        ctx,
+        lambda s: update_finding(
+            s, engagement, finding, FindingUpdate(**changes), expected_version
+        ),
+        lambda f: f"finding {f['id']}: saved (row_version {f['row_version']})",
     )
 
 
@@ -1559,8 +1606,19 @@ def finding_list(ctx: typer.Context, engagement: _Eng) -> None:
         ctx,
         lambda s: list_findings(s, engagement),
         lambda items: out.table(
-            ["id", "status", "severity", "source", "title"],
-            [[f["id"], f["status"], f["severity"] or "-", f["source"], f["title"]] for f in items],
+            ["id", "status", "severity", "cvss", "cwe", "source", "title"],
+            [
+                [
+                    f["id"],
+                    f["status"],
+                    f["severity"] or "-",
+                    f"{f['cvss']['score']} (v{f['cvss']['version']})" if f["cvss"] else "-",
+                    f["cwe_id"] or "-",
+                    f["source"],
+                    f["title"],
+                ]
+                for f in items
+            ],
         ),
     )
 

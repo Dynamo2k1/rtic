@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from rtic.application import tasks
 from rtic.application.context import ServiceContext
 from rtic.authorization import scope_policy
+from rtic.domain import cvss
 from rtic.domain.clock import now_text, parse_text, parse_user_datetime, to_text, utcnow
 from rtic.domain.enums import ActorKind, Decision, EngagementStatus, Permission, ScopeStatus
 from rtic.domain.ids import is_id, new_id
@@ -1256,9 +1258,21 @@ def review_obligation(
 # ------------------------------------------------------------------ findings
 
 
-class FindingInput(BaseModel):
+def _cvss_vector(value: str | None) -> str | None:
+    return cvss.parse(value).vector if value else None
+
+
+def _cwe_id(value: str | None) -> str | None:
+    if not value:
+        return None
+    m = re.fullmatch(r"(?:CWE-)?([1-9][0-9]{0,5})", value.strip(), re.IGNORECASE)
+    if m is None:
+        raise ValueError("a weakness looks like CWE-639")
+    return f"CWE-{m[1]}"
+
+
+class _FindingFields(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    title: str = Field(min_length=1, max_length=300)
     description: str = Field(default="", max_length=50_000)
     impact: str = Field(default="", max_length=20_000)
     remediation: str = Field(default="", max_length=20_000)
@@ -1266,9 +1280,48 @@ class FindingInput(BaseModel):
         default=None, pattern=r"^(informational|low|medium|high|critical)$"
     )
     severity_basis: str = Field(default="", max_length=2000)
+    cvss_vector: Annotated[str | None, AfterValidator(_cvss_vector)] = None
+    cwe_id: Annotated[str | None, AfterValidator(_cwe_id)] = None
+
+
+class FindingUpdate(_FindingFields):
+    """New values for a draft. Only the fields that are given change."""
+
+    title: str = Field(default="", min_length=1, max_length=300)
+
+
+class FindingInput(_FindingFields):
+    title: str = Field(min_length=1, max_length=300)
     attempt_ids: list[str] = Field(default_factory=list, max_length=50)
     evidence_ids: list[str] = Field(default_factory=list, max_length=100)
     contradicting_evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+def _severity(severity: str | None, basis: str, vector: str | None) -> str | None:
+    """The CVSS rating unless a human chose another severity and said why."""
+    if vector is None:
+        return severity
+    try:
+        rated = cvss.parse(vector)
+    except ValueError as exc:  # only a restored archive can hold such a vector
+        raise ValidationFailed(str(exc)) from None
+    if severity is not None and severity != rated.severity and not basis:
+        raise ValidationFailed(
+            f"the CVSS score {rated.score} is rated {rated.severity}; to record {severity},"
+            " give the reason in severity_basis",
+            cvss_severity=rated.severity,
+        )
+    return severity or rated.severity
+
+
+def rating(vector: str | None) -> dict[str, Any] | None:
+    """The scored vector for display. A restored archive may hold a vector that does not parse."""
+    if not vector:
+        return None
+    try:
+        return cvss.parse(vector).as_dict()
+    except ValueError:
+        return None
 
 
 def create_finding(ctx: ServiceContext, engagement_id: str, f: FindingInput) -> dict[str, Any]:
@@ -1286,6 +1339,7 @@ def create_finding(ctx: ServiceContext, engagement_id: str, f: FindingInput) -> 
             raise NotFound("attempt not found in this engagement", attempt_id=att[:64])
     support = _check_evidence(ctx, eng.id, f.evidence_ids)
     contra = _check_evidence(ctx, eng.id, f.contradicting_evidence_ids)
+    severity = _severity(f.severity, f.severity_basis, f.cvss_vector)
     r = Redactor(load_or_create_key(ctx.paths.root))
     fid = new_id("fnd")
     stamp = now_text()
@@ -1293,8 +1347,8 @@ def create_finding(ctx: ServiceContext, engagement_id: str, f: FindingInput) -> 
     with ctx.write() as conn:
         conn.execute(
             "INSERT INTO finding(id, engagement_id, title, description, impact, remediation,"
-            " severity, severity_basis, source, created_at, created_by)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " severity, severity_basis, cvss_vector, cwe_id, source, created_at, created_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 fid,
                 eng.id,
@@ -1302,8 +1356,10 @@ def create_finding(ctx: ServiceContext, engagement_id: str, f: FindingInput) -> 
                 r.scrub_unparsed(f.description),
                 r.scrub_unparsed(f.impact),
                 r.scrub_unparsed(f.remediation),
-                f.severity,
-                f.severity_basis,
+                severity,
+                r.scrub_unparsed(f.severity_basis),
+                f.cvss_vector,
+                f.cwe_id,
                 source,
                 stamp,
                 ctx.actor.id,
@@ -1338,6 +1394,7 @@ def get_finding(ctx: ServiceContext, engagement_id: str, finding_id: str) -> dic
     if row is None:
         raise NotFound("finding not found")
     out = dict(row)
+    out["cvss"] = rating(row["cvss_vector"])
     out["links"] = [
         dict(r)
         for r in ctx.conn.execute(
@@ -1355,13 +1412,66 @@ def list_findings(ctx: ServiceContext, engagement_id: str) -> list[dict[str, Any
         Permission.VIEW, action="finding.list", subject_type="finding", engagement_id=eng.id
     )
     return [
-        dict(r)
+        {**dict(r), "cvss": rating(r["cvss_vector"])}
         for r in ctx.conn.execute(
-            "SELECT id, title, status, severity, source, created_at, reviewed_at FROM finding"
+            "SELECT id, title, status, severity, cvss_vector, cwe_id, source, created_at,"
+            " reviewed_at FROM finding"
             " WHERE engagement_id = ? ORDER BY created_at, id LIMIT 1000",
             (eng.id,),
         )
     ]
+
+
+def update_finding(
+    ctx: ServiceContext,
+    engagement_id: str,
+    finding_id: str,
+    changes: FindingUpdate,
+    expected_row_version: int,
+) -> dict[str, Any]:
+    """Change the text or rating of a draft. A reviewed finding stays as it was reviewed."""
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.EDIT,
+        action="finding.update",
+        subject_type="finding",
+        subject_id=finding_id,
+        engagement_id=eng.id,
+    )
+    f = get_finding(ctx, eng.id, finding_id)
+    if f["status"] != "draft":
+        raise InvalidTransition(f"finding is already {f['status']}")
+    new = changes.model_dump(exclude_unset=True)
+    if not new:
+        raise ValidationFailed("nothing to change")
+    followed = f["cvss"] is not None and f["severity"] == f["cvss"]["severity"]
+    if "cvss_vector" in new and "severity" not in new and followed:
+        new["severity"] = None  # the severity came from the old vector, so it moves with it
+    r = Redactor(load_or_create_key(ctx.paths.root))
+    for key in ("title", "description", "impact", "remediation", "severity_basis"):
+        if key in new:
+            new[key] = r.scrub_unparsed(new[key])
+    after = {**f, **new}
+    new["severity"] = _severity(after["severity"], after["severity_basis"], after["cvss_vector"])
+    changed = sorted(k for k, v in new.items() if v != f[k])
+    if not changed:
+        return f
+    with ctx.write() as conn:
+        cur = conn.execute(
+            f"UPDATE finding SET {', '.join(f'{k} = ?' for k in changed)},"  # noqa: S608 - model fields
+            " row_version = row_version + 1 WHERE id = ? AND row_version = ? AND status = 'draft'",
+            (*(new[k] for k in changed), finding_id, expected_row_version),
+        )
+        if cur.rowcount != 1:
+            raise Conflict("finding changed concurrently; reload and retry")
+        ctx.audit(
+            action="finding.update",
+            subject_type="finding",
+            subject_id=finding_id,
+            engagement_id=eng.id,
+            detail={"changed": changed},
+        )
+    return get_finding(ctx, eng.id, finding_id)
 
 
 def review_finding(
