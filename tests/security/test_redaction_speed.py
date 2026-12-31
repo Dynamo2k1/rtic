@@ -19,6 +19,22 @@ def test_long_runs_are_redacted_in_linear_time(unit: str) -> None:
         assert time.process_time() - started < 3, scrub.__name__
 
 
+@pytest.mark.parametrize("unit", ["eyJ", "-eyJ", "eyJa-", "eyJabcde.-", "a.", "AKIA-"])
+def test_token_patterns_read_a_long_run_once(unit: str) -> None:
+    text = unit * (250_000 // len(unit))
+    started = time.process_time()
+    Redactor(b"k" * 32).scrub_text(text)
+    assert time.process_time() - started < 4
+
+
+@pytest.mark.parametrize("before", ["", " ", "-", "_", "token-", "x.", "Bearer ", "eyJ-"])
+def test_a_token_is_found_behind_any_separator(before: str) -> None:
+    token = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJl"
+    r = Redactor(b"k" * 32)
+    out = r.scrub_text(f"see {before}{token} now")
+    assert "eyJhbG" not in out and "c2ln" not in out and out.endswith(" now"), out
+
+
 def test_an_address_after_a_long_run_is_still_found() -> None:
     r = Redactor(b"k" * 32)
     for text in ("x." * 50 + "jane@corp.example", "-jane@corp.example", "<jane@corp.example>"):

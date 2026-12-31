@@ -91,7 +91,15 @@ _VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S
         ),
     ),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")),
+    # The look-ahead reads a run of these characters once and skips it if no second part follows.
+    # Trying every "eyJ" in a long run would read the rest of the run again each time.
+    (
+        "jwt",
+        re.compile(
+            r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{5,}\.)(?P<before>[A-Za-z0-9_-]*?)"
+            r"eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"
+        ),
+    ),
     ("bearer", re.compile(r"(?i)\b(bearer|basic|digest|negotiate|ntlm)\s+[A-Za-z0-9._~+/=-]{8,}")),
     ("aws_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("github_token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
@@ -184,6 +192,8 @@ class Redactor:
     def _replacer(self, reason: str) -> Callable[[re.Match[str]], str]:
         if reason == "email":
             return lambda m: self.marker(m[0], reason) if "@" in m[0] else m[0]
+        if reason == "jwt":
+            return lambda m: m["before"] + self.marker(m[0][len(m["before"]) :], reason)
         return lambda m: self.marker(m[0], reason)
 
     def scrub_text(self, text: str) -> str:

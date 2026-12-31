@@ -89,3 +89,28 @@ def test_a_secret_across_the_cut_is_redacted(
     dump = "\n".join(c.conn.iterdump())
     assert KEY[:5] not in dump
     assert "word word" in dump
+
+
+def test_every_text_of_a_service_scan_is_redacted_and_bounded(tmp_path: Path) -> None:
+    c = helpers.ctx(helpers.workspace())
+    eng = helpers.engagement(c)
+    helpers.approved_scope(c, eng, ["192.0.2.0/24"], [])
+
+    def port(number: int, text: str) -> str:
+        return (
+            f'<port protocol="tcp" portid="{number}"><state state="open"/><service name="{text}"'
+            f' product="{text}" version="{text}" extrainfo="{text}"><cpe>{text}</cpe>'
+            "</service></port>"
+        )
+
+    p = tmp_path / "scan.xml"
+    p.write_text(
+        f'<nmaprun version="{KEY}"><host starttime="1788000000"><status state="up"/>'
+        '<address addr="192.0.2.9" addrtype="ipv4"/><ports>'
+        + port(80, f"a {KEY} b")
+        + port(81, "left " * 100_000)
+        + "</ports></host></nmaprun>"
+    )
+    assert imp.import_file(c, eng.id, p, adapter="nmap")["accepted"] == 2
+    dump = "\n".join(c.conn.iterdump())
+    assert KEY not in dump and "left left left" not in dump and "left out" in dump

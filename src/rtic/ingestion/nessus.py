@@ -206,7 +206,7 @@ class NessusAdapter:
             if not port or transport not in ("tcp", "udp", "sctp"):
                 continue
             seen = ports.setdefault((transport, port), {"service": None, "tls": False})
-            service = (item.get("svc_name") or "").strip().lower()[:100]
+            service = (item.get("svc_name") or "").strip().lower()
             if service and not service.endswith("?") and service not in ("unknown", "general"):
                 seen["service"] = seen["service"] or _SERVICE.get(service, service)
             seen["tls"] = seen["tls"] or item.get("pluginID") in _TLS_PLUGINS

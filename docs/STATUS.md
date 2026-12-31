@@ -62,7 +62,7 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
 - **Prowler import and the `cloud` pack:** verified with a synthetic file and Prowler's published AWS, Azure and Google
   Cloud samples (ADR-0017, docs/integrations/prowler.md, R-ING-14).
 - **Proof, baseline and quotes:** done (migration 0011, R-OBL-10 in REQUIREMENTS.md).
-- **Test status:** `uv run pytest -q` → 715 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Test status:** `uv run pytest -q` → 730 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
   Browser: `cd tests/browser && npm ci && node run.mjs` → 29 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
