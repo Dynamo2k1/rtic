@@ -23,7 +23,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, quote, urlsplit
 
-REDACTION_POLICY_VERSION = "redaction/2"  # 2: URL-valued headers (Location, Referer) redacted
+# 2: URL-valued headers (Location, Referer) redacted. 3: whole header values in free text redacted.
+REDACTION_POLICY_VERSION = "redaction/3"
 # Headers whose value is a URL. Their query values can carry tokens (for example a redirect).
 URL_HEADERS = frozenset({"location", "content-location", "referer"})
 KEY_FILE = "redaction.key"
@@ -107,6 +108,25 @@ _KV_RE = re.compile(
     r"""(?P<q>["']?)(?P<name>[A-Za-z0-9_.\-]{1,64})(?P=q)\s*(?P<sep>[:=])\s*"""
     r"""(?P<vq>["']?)(?P<value>[^"'&\s,;}<>]{1,4096})(?P=vq)"""
 )
+# A header copied into free text: a line of an HTTP message, or a quoted one ('Cookie: a=b' in a
+# curl command, "Authorization": "x" in code). Its value runs to the end of the line or quote.
+_HEADER_RE = re.compile(
+    r"""(?im)(?P<open>^[ \t>]*|["'])(?P<name>"""
+    + "|".join(sorted(SENSITIVE_HEADERS, key=len, reverse=True))
+    + r""")(?P<close>["']?)[ \t]*:[ \t]*(?P<vq>["']?)"""
+)
+# The same in the middle of a sentence, where the end of the value has to be guessed.
+_AUTH_INLINE_RE = re.compile(
+    r"""(?i)(?P<head>\b(?:proxy-)?authorization["']?\s*[:=]\s*["']?)(?P<value>(?:(?:bearer|basic|"""
+    r"""digest|negotiate|ntlm|token|api-?key|hmac|aws4-hmac-sha256)\s+)?[^\s"'<>,;]*[^\s"'<>,;.)])"""
+)
+_COOKIE_INLINE_RE = re.compile(
+    r"""(?i)(?P<head>\b(?P<set>set-)?cookie\s*:\s*)"""
+    r"""(?P<value>[^=\s;"']+=[^\s;"']*(?:;[ \t]*[^=\s;"']+=[^\s;"']*)*)"""
+)
+# "Authorization: not enforced on this path" is a sentence, not a header.
+_PROSE_RE = re.compile(r"(?!(?:bearer|basic|digest|token|hmac)\b)[a-z]+(?: [\w/.,'()-]{1,16}){2,}")
+_REDACTED_VALUE_RE = re.compile(rf"(?:[^=\s]{{1,64}}=)?{MARKER_RE.pattern}")
 # <password>x</password> style elements
 _XML_RE = re.compile(r"<(?P<name>[A-Za-z0-9_.:\-]{1,64})>(?P<value>[^<]{1,4096})</(?P=name)>")
 
@@ -176,7 +196,7 @@ class Redactor:
         """For bodies that could not be parsed: redact sensitive name/value pairs, then patterns."""
 
         def kv(m: re.Match[str]) -> str:
-            if not is_sensitive_name(m.group("name")):
+            if not is_sensitive_name(m.group("name")) or _REDACTED_VALUE_RE.fullmatch(m["value"]):
                 return m.group(0)
             start, end = m.span("value")
             whole = m.group(0)
@@ -190,7 +210,34 @@ class Redactor:
             name = m.group("name")
             return f"<{name}>{self.marker(m.group('value'), 'sensitive_field')}</{name}>"
 
-        return self.scrub_text(_XML_RE.sub(xml, _KV_RE.sub(kv, text)))
+        return self.scrub_text(_XML_RE.sub(xml, _KV_RE.sub(kv, self._pasted_headers(text))))
+
+    def _pasted_headers(self, text: str) -> str:
+        out: list[str] = []
+        pos = 0
+        while m := _HEADER_RE.search(text, pos):
+            quote_char = m["vq"] or ("" if m["close"] else m["open"].strip(" \t>"))
+            end = re.compile(rf"(?<!\\){quote_char}|[\r\n]" if quote_char else r"[\r\n]|$").search(
+                text, m.end()
+            )
+            stop = end.start() if end else len(text)
+            value = text[m.end() : stop]
+            if not (quote_char or m["close"]) and _PROSE_RE.fullmatch(value.strip()):
+                red = value
+            else:
+                red = self._header_once(m["name"], value)
+            out += [text[pos : m.end()], red]
+            pos = stop
+        rest = "".join([*out, text[pos:]])
+        rest = _COOKIE_INLINE_RE.sub(
+            lambda m: m["head"] + self.cookie_header(m["value"], set_cookie=bool(m["set"])), rest
+        )
+        return _AUTH_INLINE_RE.sub(
+            lambda m: m["head"] + self._header_once("authorization", m["value"]), rest
+        )
+
+    def _header_once(self, name: str, value: str) -> str:
+        return value if MARKER_RE.fullmatch(value.strip()) else self.header(name, value)
 
     def field_value(self, name: str, value: str) -> str:
         if is_sensitive_name(name) and value != "":
@@ -236,7 +283,8 @@ class Redactor:
                 out.append(part.strip())  # attributes: Path, Secure, HttpOnly, Expires...
                 continue
             if sep:
-                masked = self.marker(val.strip(), "cookie") if val.strip() else ""
+                val = val.strip()
+                masked = val if not val or MARKER_RE.fullmatch(val) else self.marker(val, "cookie")
                 out.append(f"{name.strip()}={masked}")
             else:
                 out.append(part.strip())

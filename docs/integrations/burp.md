@@ -28,7 +28,7 @@ headers. **Response bodies are never stored:** only their size and SHA-256 are k
   part in change detection, as they do for HAR.
 - `<comment>` (operator notes in Burp) is **not imported**. Notes can hold anything, including secrets.
 - URL-valued headers (`Location`, `Content-Location`, `Referer`) have their query values redacted (redaction
-  policy `redaction/2`).
+  policy `redaction/3`).
 
 ## Safety
 - Parsed with `defusedxml` in streaming mode. **Entity declarations are refused**, which blocks XXE and entity

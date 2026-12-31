@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -139,3 +140,61 @@ def test_malformed_json_body_still_scrubbed() -> None:
 def test_unparsed_text_bodies(body: str) -> None:
     out = r().body(body, "text/plain")
     assert "RTICFAKE" not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sent Authorization: Bearer RTICFAKEtoken123 to the API",
+        "authorization: bearer RTICFAKE1",  # shorter than the generic bearer pattern
+        "Authorization: Token RTICFAKEtoken123",
+        "Authorization: RTICFAKEtoken123",
+        "Proxy-Authorization: Basic RTICFAKEdXNlcg==",
+        'Authorization: Digest username="u", realm="r", response="RTICFAKEresponse"',
+        "Authorization: AWS4-HMAC-SHA256 Credential=x/y, SignedHeaders=host, Signature=RTICFAKE1",
+        "curl -H 'Authorization: Bearer RTICFAKEtoken123' https://a.example.test/",
+        'headers = {"Authorization": "Bearer RTICFAKEtoken123"}',
+        "GET / HTTP/1.1\r\nHost: a.example.test\r\nAuthorization: Custom a RTICFAKE1\r\n\r\n",
+        "Cookie: theme=RTICFAKE1; lang=RTICFAKE2",
+        "curl -b x -H 'cookie: a=b; plain=RTICFAKE1' https://a.example.test/",
+        "Set-Cookie: plain=RTICFAKE1; Path=/; HttpOnly",
+        "X-Api-Key: RTICFAKE1 RTICFAKE2",
+    ],
+)
+def test_pasted_headers_in_free_text_leave_no_secret(text: str) -> None:
+    out = Redactor(b"k" * 32).scrub_unparsed(text)
+    assert "RTICFAKE" not in out and "[REDACTED:" in out, out
+
+
+def test_free_text_around_a_header_stays_readable() -> None:
+    r = Redactor(b"k" * 32)
+    out = r.scrub_unparsed("As user A, sent Authorization: Bearer RTICFAKEtoken123 to /orders/1.")
+    assert out.startswith("As user A, sent Authorization: [REDACTED:")
+    assert out.endswith("] to /orders/1.")
+    assert out.count("[REDACTED:") == 1
+    out = r.scrub_unparsed("Set-Cookie: sid=RTICFAKE1; Path=/; HttpOnly\nThe flag was present.")
+    assert "Path=/; HttpOnly\nThe flag was present." in out and "sid=" in out
+    host = "GET / HTTP/1.1\nHost: a.example.test\nAuthorization: Bearer RTICFAKE1\n\nbody text"
+    out = r.scrub_unparsed(host)
+    assert "Host: a.example.test\n" in out and out.endswith("\n\nbody text")
+    plain = "The authorization check was missing: any user could read the order."
+    assert r.scrub_unparsed(plain) == plain
+
+
+def test_redacting_twice_changes_nothing() -> None:
+    r = Redactor(b"k" * 32)
+    once = r.scrub_unparsed("Cookie: a=RTICFAKE1; b=2\nAuthorization: Bearer RTICFAKEtoken123")
+    assert r.scrub_unparsed(once) == once
+
+
+def test_a_sentence_about_authorization_is_not_a_header() -> None:
+    text = "Authorization: not enforced on this path for user B."
+    assert "enforced on this path for user B." in Redactor(b"k" * 32).scrub_unparsed(text)
+
+
+def test_header_scan_is_linear_on_hostile_input() -> None:
+    r = Redactor(b"k" * 32)
+    start = time.perf_counter()
+    for unit in ("'Cookie: ", "Cookie: a=", "a=b;", "Authorization: ", "\n> ", "Cookie: a=b; "):
+        r.scrub_unparsed(unit * 6000)
+    assert time.perf_counter() - start < 5

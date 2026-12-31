@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The project follows sem
 - Installing a newer pack version no longer duplicates planned or assessed work (ADR-0015). A bare pack name in
   coverage filters covers all installed versions.
 ### Security
+- **Redaction of pasted headers.** In free text (attempt summaries, findings, notes, proposals) and in bodies that
+  could not be parsed, `Authorization: Bearer <token>` lost only the word "Bearer" and kept the token, and
+  `Cookie: a=1; b=2` kept every cookie after the first unless its name looked sensitive. Whole header values are now
+  redacted, also in curl commands and code (policy `redaction/3`). Imported HAR and Burp headers were not affected.
+  Text saved by earlier versions is not changed: search it for `Authorization` and `Cookie`, and rotate what you find.
 - MCP setup mode: an agent can import files only from folders named with `--import-root` (none by default).
   **Existing `--allow-setup` configurations need this flag to import.**
 - MCP setup mode: `--engagement` now also blocks creating programs and engagements and installing packs.
