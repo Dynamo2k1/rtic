@@ -543,9 +543,10 @@ function summaryView(s) {
 export function exportView(main) {
   clear(main);
   main.append(...head("Reports and export", "Downloads are audited exports under your name. Reports state scope, sources, exclusions, unknowns, denominators, definitions and limitations; evidence stays redacted."));
-  const btn = (label, path) =>
+  const btn = (label, path, cls = null) =>
     h("button", {
       type: "button",
+      class: cls,
       onclick: async (ev) => {
         ev.target.disabled = true;
         try {
@@ -564,7 +565,9 @@ export function exportView(main) {
       { class: "cols" },
       section(
         "Report",
-        h("p", { class: "sub" }, "Markdown and JSON reports, plus spreadsheet-safe CSV (formula injection neutralized)."),
+        h("p", { class: "sub" }, "One HTML file with findings, coverage charts, what was not tested, retests and a timeline. It opens without a network and prints cleanly."),
+        h("div", { class: "actions" }, btn("HTML report", `${E()}/report/html`, "primary")),
+        h("p", { class: "sub" }, "For other tools: Markdown, JSON, and CSV that spreadsheets cannot run as formulas."),
         h("div", { class: "actions" }, btn("Markdown", `${E()}/report/markdown`), btn("JSON", `${E()}/report/json`), btn("CSV: obligations", `${E()}/report/csv-obligations`), btn("CSV: findings", `${E()}/report/csv-findings`)),
       ),
       section(
@@ -574,9 +577,39 @@ export function exportView(main) {
       ),
     ),
   );
+  const checks = h("div");
+  main.append(h("h2", {}, "Before you send it"), checks);
+  load(checks, () => api.get(`${E()}/report-checks`), reportChecks);
   const prev = h("div");
   main.append(h("h2", {}, "Report preview (Markdown source, shown as plain text)"), prev);
   load(prev, () => api.get(`${E()}/report-preview`), (r) => h("pre", { class: "text", tabindex: "0", "aria-label": "Report preview" }, r.markdown));
+}
+
+/** Where all the records behind a check are; without a view, the first ones are linked. */
+const CHECK_VIEW = {
+  scanner_results_new: ["results", { status: "new" }],
+  stale: ["matrix", { state: "stale" }],
+  not_accepted: ["matrix", { state: "concluded" }],
+  blocked: ["matrix", { state: "blocked" }],
+  not_done: ["matrix", { state: "open" }],
+  unknown_applicability: ["matrix", { state: "unknown" }],
+  open_proposals: ["review", {}],
+  scope_missing: ["scope", {}],
+  scope_expired: ["scope", {}],
+};
+
+function reportChecks(r) {
+  if (!r.items.length) return h("p", {}, "Nothing to settle.");
+  const list = (level) =>
+    h("ul", { class: "plain" }, r.items.filter((x) => x.level === level).map((x) => {
+      const view = CHECK_VIEW[x.code];
+      const links = view ? [h("a", { href: href(...view) }, "Show")] : x.ids.slice(0, 5).flatMap((id) => [recordLink(id), " "]);
+      return h("li", { "data-check": x.code }, h("b", {}, String(x.count)), ` ${x.message} `, links);
+    }));
+  return [
+    r.ready ? h("p", {}, "Nothing to fix.") : [h("h3", {}, "Fix first"), list("fix")],
+    r.items.some((x) => x.level === "open") ? [h("h3", {}, "Still open"), h("p", { class: "sub" }, "You can send the report with these. It states them."), list("open")] : null,
+  ];
 }
 
 // ------------------------------------------------------------------ settings and engagements

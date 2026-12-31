@@ -63,6 +63,9 @@ j inventory operations "$A" --limit 200 | python3 -c "import json,sys; ops=json.
 echo "--- reports ---"
 r report "$A" --output "$RTIC_HOME/a.md"
 r report "$A" --format csv-obligations --output "$RTIC_HOME/a.csv"
+r report "$A" --output "$RTIC_HOME/a.html"
+grep -q "^<!DOCTYPE html>" "$RTIC_HOME/a.html" && ! grep -qi "<script" "$RTIC_HOME/a.html" && echo "html report has no scripts"
+r report "$A" --check
 grep -q "## Limitations" "$RTIC_HOME/a.md" && echo "markdown report has limitations section"
 echo "--- export and restore into an isolated workspace ---"
 r export "$A" --output "$RTIC_HOME/a.rticx" | head -1

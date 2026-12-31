@@ -2224,19 +2224,40 @@ def export_cmd(
 def report_cmd(
     ctx: typer.Context,
     engagement: _Eng,
-    output: Annotated[Path, typer.Option(help="Destination file.")],
+    output: Annotated[Path | None, typer.Option(help="Destination file.")] = None,
     kind: Annotated[
-        str,
-        typer.Option("--format", help="markdown | json | csv-obligations | csv-findings"),
-    ] = "markdown",
+        str | None,
+        typer.Option(
+            "--format",
+            help="html | markdown | json | csv-obligations | csv-findings. Default: html for "
+            "an .html file, otherwise markdown.",
+        ),
+    ] = None,
+    check: Annotated[
+        bool, typer.Option("--check", help="Only list what to settle before sending a report.")
+    ] = False,
     overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
 ) -> None:
-    """Write a report (humans only; audited). CSV is spreadsheet-safe; Markdown is escaped."""
-    from rtic.application.reports import write_report
+    """Write a report (humans only; audited). HTML is one safe file that needs no network; CSV is
+    spreadsheet-safe; Markdown is escaped."""
+    from rtic.application.reports import report_checks, write_report
 
+    def checks(r: dict[str, Any]) -> str:
+        rows = [[x["level"], x["count"], x["message"], " ".join(x["ids"][:3])] for x in r["items"]]
+        verdict = "nothing to fix" if r["ready"] else "fix the items marked 'fix' before sending"
+        return (out.table(["level", "count", "what", "first ids"], rows) + "\n" if rows else "") + (
+            verdict
+        )
+
+    if check:
+        _run(ctx, lambda s: report_checks(s, engagement), checks)
+        return
+    if output is None:
+        raise typer.BadParameter("give --output FILE, or --check", param_hint="--output")
+    fmt = kind or ("html" if output.suffix.lower() in (".html", ".htm") else "markdown")
     _run(
         ctx,
-        lambda s: write_report(s, engagement, output, kind, overwrite=overwrite),
+        lambda s: write_report(s, engagement, output, fmt, overwrite=overwrite),
         lambda r: f"wrote {r['format']} report {r['path']} ({r['bytes']} bytes)",
     )
 

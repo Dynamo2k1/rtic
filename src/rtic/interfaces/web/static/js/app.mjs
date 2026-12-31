@@ -145,7 +145,9 @@ function renderSwitcher() {
   for (const e of state.engagements) sel.append(h("option", { value: e.id, selected: e.id === state.eid }, `${e.name} (${e.status})`));
 }
 
+let statusRun = 0;
 async function renderStatus() {
+  const run = ++statusRun;
   const bar = $("status");
   clear(bar);
   const conn = {
@@ -182,6 +184,7 @@ async function renderStatus() {
   if (state.eid && connection === "ok") {
     try {
       const b = await api.get(`/e/${encodeURIComponent(state.eid)}/brief`);
+      if (run !== statusRun) return; // a newer refresh has rebuilt the bar
       bar.append(
         h("span", {}, b.scope ? `Scope v${b.scope.version_no}${b.scope_draft_pending ? " (draft pending)" : ""}` : "No approved scope"),
         h("span", {}, b.latest_imports[0] ? `Last import ${fmtTime(b.latest_imports[0].created_at)}` : "No imports"),

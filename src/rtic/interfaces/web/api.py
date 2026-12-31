@@ -698,6 +698,11 @@ def report_download(req: Request) -> Download:
     return Download(data, media, f"{req.params['eid']}-report.{ext}")
 
 
+@router.get("/e/{eid}/report-checks")
+def report_checks(req: Request) -> dict[str, Any]:
+    return reports.report_checks(req.ctx, req.params["eid"])
+
+
 @router.get("/e/{eid}/report-preview")
 def report_preview(req: Request) -> dict[str, Any]:
     """The report's Markdown text, for an in-page preview (VIEW; nothing is written)."""

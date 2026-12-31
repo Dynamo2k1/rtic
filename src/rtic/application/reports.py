@@ -14,18 +14,23 @@ from pathlib import Path
 from typing import Any
 
 from rtic import __version__
+from rtic.application import coverage_map, scanner_results
 from rtic.application import obligations as obl
-from rtic.application import scanner_results
 from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
 from rtic.domain.enums import Permission, RuleEffect, ScopeStatus
 from rtic.errors import Conflict, ValidationFailed
+from rtic.evidence.redaction import Redactor, load_or_create_key
+from rtic.reporting.html_report import render_html
 from rtic.reporting.render import render_markdown, to_csv
 from rtic.storage import repositories as repo
 from rtic.storage.db import read_snapshot
 
-FORMATS = ("markdown", "json", "csv-obligations", "csv-findings")
+FORMATS = ("html", "markdown", "json", "csv-obligations", "csv-findings")
 MAX_ATTENTION = 200
+MAX_RESIDUAL = 200  # rows listed per state; totals are always complete
+MAX_RETESTS = 200
+MAX_CHECK_IDS = 20
 
 STATEMENT = (
     "This is a record of operator-recorded assessment work, not a certification. RTIC performs no "
@@ -58,7 +63,8 @@ OUTCOME_DEFINITIONS = {
 }
 
 _MATRIX_SQL = (
-    "SELECT o.id, t.control_id, t.title AS control_title, p.pack_id || '@' || p.version AS pack,"
+    "SELECT o.id, " + obl.STATE_SQL + " AS state,"  # noqa: S608 - constant fragments only
+    " t.control_id, t.title AS control_title, p.pack_id || '@' || p.version AS pack,"
     " c.label AS context, o.subject_type, op.method, op.path, op.graphql_operation_name,"
     " coalesce(i.identity_key, ea.identity_key) AS origin,"
     " CASE WHEN i.kind = 'network_service' THEN trim(coalesce(i.service_name, 'unknown') || ' '"
@@ -170,6 +176,68 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
     return out
 
 
+_RETEST_SQL = (
+    "SELECT a.id, a.obligation_id, a.outcome, a.performed_at, a.summary, b.id AS b_id,"
+    " b.outcome AS b_outcome, b.performed_at AS b_performed_at, b.summary AS b_summary"
+    " FROM attempt a LEFT JOIN attempt b ON b.id = (SELECT p.id FROM attempt p"
+    " WHERE p.obligation_id = a.obligation_id AND p.status = 'recorded' AND p.rowid < a.rowid"
+    " ORDER BY p.rowid DESC LIMIT 1)"
+    " WHERE a.engagement_id = ? AND a.status = 'recorded' AND a.is_retest = 1"
+    " ORDER BY a.rowid DESC LIMIT ?"
+)
+
+
+def _retests(ctx: ServiceContext, eid: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Newest first, each beside the attempt it repeats. Attempts are immutable, so both stand."""
+    by_id = {r["id"]: r for r in rows}
+    return [
+        {
+            "obligation": by_id[r["obligation_id"]],
+            "before": {k: r[f"b_{k}"] for k in ("id", "outcome", "performed_at", "summary")}
+            if r["b_id"]
+            else None,
+            "after": {k: r[k] for k in ("id", "outcome", "performed_at", "summary")},
+        }
+        for r in ctx.conn.execute(_RETEST_SQL, (eid, MAX_RETESTS))
+    ]
+
+
+def _residual(rows: list[dict[str, Any]], reasons: dict[str, str]) -> dict[str, Any]:
+    """Everything that is not a reviewed, current result, by state, with the recorded reason."""
+    out = {}
+    for state in ("blocked", "open", "stale", "concluded", "unknown"):
+        items = [r for r in rows if r["state"] == state]
+        out[state] = {
+            "total": len(items),
+            "items": [
+                {
+                    **r,
+                    "note": r["blocker"]
+                    if state == "blocked"
+                    else reasons.get(r["id"], r["freshness"])
+                    if state == "stale"
+                    else f"{r['outcome']}, {r['review']}"
+                    if state == "concluded"
+                    else "",
+                }
+                for r in items[:MAX_RESIDUAL]
+            ],
+        }
+    return out
+
+
+def _not_applicable(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    groups: dict[tuple[str, str, str], int] = {}
+    for r in rows:
+        if r["state"] == "not_applicable":
+            key = (r["control_id"], r["control_title"], r["na_reason"] or "")
+            groups[key] = groups.get(key, 0) + 1
+    return [
+        {"control_id": c, "control_title": t, "reason": why, "count": n}
+        for (c, t, why), n in groups.items()
+    ]
+
+
 def _attention(rows: list[dict[str, Any]], pred: Any, note: Any) -> dict[str, Any]:
     items = [{**r, "note": note(r)} for r in rows if pred(r)]
     return {
@@ -219,8 +287,11 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
                 }
             )
         cov = obl.coverage(ctx, eng.id)
+        cov_map = coverage_map.coverage_map(ctx, eng.id)
+        trend = coverage_map.coverage_trend(ctx, eng.id)
         rows = _matrix(ctx, eng.id)
         findings = _findings(ctx, eng.id)
+        retests = _retests(ctx, eng.id, rows)
         scanner = scanner_results.summary(ctx, eng.id)
         quarantined = conn.execute(
             "SELECT count(*) FROM source_record WHERE engagement_id = ? AND status = 'quarantined'",
@@ -302,6 +373,11 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         },
         "coverage": cov,
         "outcome_breakdown": breakdown,
+        "coverage_map": cov_map,
+        "coverage_trend": trend,
+        "residual": _residual(rows, change_reasons),
+        "not_applicable": _not_applicable(rows),
+        "retests": retests,
         "findings": {
             "confirmed": [f for f in findings if f["status"] == "confirmed"],
             "unconfirmed": [
@@ -335,12 +411,133 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
     }
 
 
+# ------------------------------------------------------------------ before sending
+
+_FINDING_TEXT = ("title", "description", "impact", "remediation", "severity_basis")
+_ATTEMPT_TEXT = ("summary", "conditions", "limitations")
+
+
+def _possible_secrets(ctx: ServiceContext, eid: str) -> list[str]:
+    """Records whose text today's redaction would still change: older versions let more through."""
+    r = Redactor(load_or_create_key(ctx.paths.root))
+    hits = []
+    for table, fields in (("finding", _FINDING_TEXT), ("attempt", _ATTEMPT_TEXT)):
+        for row in ctx.conn.execute(
+            f"SELECT id, {', '.join(fields)} FROM {table} WHERE engagement_id = ?",  # noqa: S608
+            (eid,),
+        ):
+            if any(row[f] and r.scrub_unparsed(row[f]) != row[f] for f in fields):
+                hits.append(row["id"])
+    return hits
+
+
+def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
+    """What to settle before a report leaves the building.
+
+    ``fix`` items make a report wrong, incomplete or unsafe. ``open`` items are fine to send: the
+    report states them, and the list only makes sure that nobody is surprised."""
+    data = report_data(ctx, engagement_id)
+    eid = data["engagement"]["id"]
+    items: list[dict[str, Any]] = []
+
+    def add(code: str, level: str, message: str, ids: list[str], count: int | None = None) -> None:
+        n = len(ids) if count is None else count
+        if n:
+            items.append(
+                {
+                    "code": code,
+                    "level": level,
+                    "message": message,
+                    "count": n,
+                    "ids": ids[:MAX_CHECK_IDS],
+                }
+            )
+
+    scope = data["scope"]
+    confirmed = data["findings"]["confirmed"]
+    add("scope_missing", "fix", "No approved scope: the work has no authorization.", [], not scope)
+    add(
+        "possible_secret",
+        "fix",
+        "Text that looks like it holds a password, token or cookie. Remove it and rotate the "
+        "secret.",
+        _possible_secrets(ctx, eid),
+    )
+    add(
+        "finding_incomplete",
+        "fix",
+        "Confirmed findings without a severity, description, impact or remediation.",
+        [
+            f["id"]
+            for f in confirmed
+            if not all(f[k] for k in ("severity", "description", "impact", "remediation"))
+        ],
+    )
+    linked = {
+        r[0]
+        for r in ctx.conn.execute(
+            "SELECT a.obligation_id FROM finding_link l JOIN attempt a ON a.id = l.target_id"
+            " JOIN finding f ON f.id = l.finding_id WHERE l.engagement_id = ?"
+            " AND l.link_type = 'derived_from_attempt' AND f.status != 'rejected'",
+            (eid,),
+        )
+    }
+    add(
+        "issue_without_finding",
+        "fix",
+        "An issue was observed, but no finding describes it.",
+        [
+            r["id"]
+            for r in data["_matrix"]
+            if r["applicability"] == "applicable"
+            and r["outcome"] == "issue_observed"
+            and r["id"] not in linked
+        ],
+    )
+    drafts = data["findings"]["unconfirmed"]
+    add(
+        "draft_findings",
+        "open",
+        "Draft findings. The report only lists their titles.",
+        [f["id"] for f in drafts],
+    )
+    waiting = [
+        r[0]
+        for r in ctx.conn.execute(
+            "SELECT id FROM proposal WHERE engagement_id = ? AND status = 'open' UNION ALL"
+            " SELECT a.id FROM attempt a WHERE a.engagement_id = ? AND a.status = 'proposed'"
+            " AND NOT EXISTS (SELECT 1 FROM attempt b WHERE b.accepted_from = a.id)",
+            (eid, eid),
+        )
+    ]
+    add("open_proposals", "open", "Proposals that nobody accepted or rejected.", waiting)
+    new = data["scanner_results"]["by_status"]["new"]
+    ids = [r["id"] for r in scanner_results.list_results(ctx, eid, status="new", limit=20)["items"]]
+    add("scanner_results_new", "open", "Scanner results that nobody reviewed.", ids, new)
+    for code, state, message in (
+        ("stale", "stale", "Results that a later change made stale."),
+        ("not_accepted", "concluded", "Results that no reviewer accepted."),
+        ("blocked", "blocked", "Blocked work."),
+        ("not_done", "open", "Applicable work that was not done."),
+        ("unknown_applicability", "unknown", "Controls nobody decided to apply or not."),
+    ):
+        left = data["residual"][state]
+        add(code, "open", message, [o["id"] for o in left["items"]], left["total"])
+    if scope and scope["expires_at"] and scope["expires_at"] < data["generated_at"]:
+        add("scope_expired", "open", "The approved scope has expired.", [scope["id"]])
+    items.sort(key=lambda x: x["level"] != "fix")
+    return {"ready": not any(x["level"] == "fix" for x in items), "items": items}
+
+
 def render_report(data: dict[str, Any], fmt: str) -> str:
+    if fmt == "html":
+        return render_html(data)
     if fmt == "markdown":
         return render_markdown(data)
     if fmt == "json":
         public = {k: v for k, v in data.items() if not k.startswith("_")}
         public["obligations"] = data["_matrix"]
+        del public["residual"]  # the obligations below carry the state
         return json.dumps(public, indent=1, sort_keys=True, ensure_ascii=False, default=str) + "\n"
     if fmt == "csv-obligations":
         return render_csv_obligations(data)
@@ -427,6 +624,7 @@ def write_report(
 
 
 _MEDIA = {
+    "html": ("text/html; charset=utf-8", "html"),
     "markdown": ("text/markdown; charset=utf-8", "md"),
     "json": ("application/json", "json"),
     "csv-obligations": ("text/csv; charset=utf-8", "obligations.csv"),

@@ -26,7 +26,7 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
   explainable import diff, material-change staleness only for dependent conclusions (and scope changes),
   human triage of false alarms, retest as a new attempt, review-task leases with one winner across processes,
   MCP contract v1.1 (21 tools), archive format v2.
-- **Reports:** verified (docs/phases/phase-5b-reports.md): Markdown, JSON, CSV (obligations, findings).
+- **Reports:** verified (docs/phases/phase-5b-reports.md): HTML (one offline file), Markdown, JSON, CSV (obligations, findings), and checks before sending.
 - **Phase 2b adapters** (docs/phases/phase-2b-adapters.md, ADR-0011):
   - **OpenAPI** (3.0/3.1, Swagger 2.0; JSON or YAML; local `$ref` only): **verified** against five OpenAPI
     Initiative example documents and synthetic fixtures that pass `openapi-spec-validator`. Declared operations
@@ -56,15 +56,15 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
     pending a push.
 - **Scanner results and Nuclei import:** verified with synthetic files (ADR-0016, docs/integrations/nuclei.md); genuine
   Nuclei output is not tested yet. Migration 0010, archive format v4.
-- **Test status:** `uv run pytest -q` → 550 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-  Browser: `cd tests/browser && npm ci && node run.mjs` → 25 passed. GitHub Actions runs on the private repository
+- **Test status:** `uv run pytest -q` → 562 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 27 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
   "the first" obligation, and IDs created in the same millisecond sort randomly; when that obligation was
   not-applicable, a review UPDATE was legitimately allowed. The first GitHub CI run exposed it, and it
   reproduced locally 10 times in 60 runs. It now selects an applicable obligation explicitly (0 failures in 60).
   The product logic was correct.
-- **Not implemented yet:** HTML report; research notebook. Release owner items are open (docs/release/CHECKLIST.md). Gemini CLI and MCP Inspector are not tested (not installed).
+- **Not implemented yet:** research notebook. Release owner items are open (docs/release/CHECKLIST.md). Gemini CLI and MCP Inspector are not tested (not installed).
 
 ## Next task
 v0.1.0 is released (tag `v0.1.0`, GitHub Release, public repository). Work toward 0.2:

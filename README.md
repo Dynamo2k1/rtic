@@ -2,76 +2,63 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/dynamo2k1-rtic-desqph?v=9cd9742a19e756b28053152309045829)](https://m8ven.ai/mcp/dynamo2k1-rtic-desqph?s=readme)
 
-> **v0.1.0** (alpha). Implemented: foundation, evidence and web inventory (HAR, OpenAPI, Burp, inventory),
-> obligations and honest coverage, an MCP server for AI clients, export and recovery, historical intelligence
-> (versions, diff, stale results, retests, task leases), a local browser workbench, and release engineering.
-> Not independently security-reviewed. See [Status](docs/STATUS.md) for what is verified, and
-> [CHANGELOG](CHANGELOG.md).
+**The record of an authorized security assessment: what was allowed, what was tested, what was not, and who
+accepted each result.** RTIC runs on your computer, works with the tools you already use, and gives AI agents a
+shared memory in which only people approve results.
 
-**RTIC is a local-first system of record for authorized security assessments.** It keeps the
-scope, authorization, evidence, assessment coverage and change history of an engagement, so that a
-human or any MCP-capable AI client can resume the work without the previous conversation.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/coverage-map-light.png">
+  <img alt="The coverage map in the RTIC workbench: one bar for all planned checks (52 reviewed, 5 blocked, 8 not done, 73 undecided), and a table of controls by asset." src="docs/img/coverage-map-dark.png">
+</picture>
 
-Tools collect information. People and AI interpret it. RTIC preserves the evidence, decisions and
-history that must outlive both. **RTIC performs no actions against targets.** It sends no requests, runs no
-scanners, provides no shell, and has no exploitation features.
+Try it with synthetic data. You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/):
 
-## What works today (verified)
-- A local workspace (one SQLite file, owner-only permissions) and a `doctor` health check.
-- Programs and engagements with a required authorization reference, status lifecycle and designated approvers.
-- **Versioned scope** with human-only approval. Approved versions are immutable, and history is kept.
-- **Deterministic scope classification** (`allow` / `deny` / `needs_review`) with matching rule IDs and
-  reasons. Exclusions win, and ambiguous input (alternate IP encodings, IDNA tricks, userinfo, dot segments,
-  encoded slashes) is never silently allowed. There is no DNS lookup and no network access.
-- An append-only audit trail that includes denied attempts, for example an AI agent trying to approve scope.
-- **Imports** of HAR files, OpenAPI 3.x and Swagger 2.0 definitions (JSON or YAML, local `$ref` only), Burp Suite
-  *Save items* XML, and JSON/CSV endpoint inventories, with a `--dry-run` preview that runs the full pipeline.
-  Operations declared in a definition are counted apart from observed traffic. The Burp adapter is verified
-  against genuine Burp Suite Community 2026.3.3 exports ([details](docs/integrations/burp.md)). Secrets
-  are redacted **before** storage. Every entry is classified against the approved scope, and out-of-scope entries are
-  quarantined, never inventoried. Re-imports are idempotent.
-- **Web inventory** (host → origin → operation → parameter names, GraphQL operations kept distinct) with provenance
-  back to each source entry, redacted inert evidence, bounded relationship graph and full-text search.
-- **Assessment obligations** from versioned, data-only control packs. Each obligation has five independent
-  dimensions (applicability, execution, outcome, review, freshness) and records why it applies, is N/A or is unknown.
-  Attempts are immutable. AI proposals change nothing until a human accepts them. Findings can only be confirmed with
-  reviewed evidence.
-- **Honest coverage:** execution completion and evidence-reviewed coverage with visible denominators, and unknown,
-  N/A, blocked, stale and inconclusive counted separately. An empty denominator shows "not available", and there is no
-  overall "security score".
+```bash
+git clone https://github.com/Dynamo2k1/rtic && cd rtic && uv sync --all-extras && scripts/demo.sh
+```
 
-- **MCP server for AI clients** (`rtic mcp serve --actor agent:<client>`, stdio). Clients read bounded, redacted
-  context and submit proposals. They cannot approve, review, confirm, import or export anything. Verified with the
-  official MCP Python SDK client, Claude Code 2.1.332 and Codex CLI 0.166.0
-  ([client setup](docs/integrations/mcp-clients.md)).
+## What it does
+1. **Import** what your tools saved: HAR, Burp, OpenAPI, nmap, SharpHound, Nuclei, or a CSV or JSON list. RTIC checks
+   every entry against the approved scope and removes secrets before it stores anything.
+2. **Plan** with control packs for web APIs, networks and Active Directory. RTIC says for each place whether a check
+   applies, does not apply, or is undecided, and why.
+3. **Record** attempts, with evidence. When the target changes, the results that depend on it become stale.
+4. **Report** in one HTML file that opens offline: findings with CVSS, coverage charts, what was *not* tested and why,
+   and retests beside the original result. See the [sample report](docs/examples/report.html) (download it to view).
 
-- **What changed since last time:** each import records the observed state of every operation. `rtic import diff`
-  explains what is new, changed or not re-observed. Conclusions on materially changed operations (a new parameter,
-  a new authentication pattern such as an unauthenticated request, a new response type) become **stale** with a
-  reason. A human confirms (retest needed) or dismisses the change as a false alarm, and a retest is a new attempt.
-  Review tasks have bounded claim leases, so concurrent clients get exactly one winner.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/report-light.png">
+  <img alt="The first page of the sample report: three confirmed findings, and 52 of 65 applicable checks with an accepted result." src="docs/img/report-dark.png" width="720">
+</picture>
 
-- **Reports:** Markdown, JSON and CSV that state scope, sources, exclusions, unknowns, denominators, definitions
-  and limitations, and keep *no issue observed*, *not assessed* and *inconclusive* apart. CSV is safe against
-  spreadsheet formula injection.
+## What it refuses to do
+- **RTIC never touches a target.** It sends no requests, starts no scanner and has no shell.
+- **An AI agent cannot approve scope, accept a result or confirm a finding.** It reads through
+  [MCP](docs/MCP.md) and makes proposals. People decide. The code enforces this, not a prompt.
+- **A scanner result is not a finding**, and a result missing from a later scan is not a fix.
+- **There is no security score.** Every number shows what it is out of, and "undecided" is a number too.
 
-- **Local workbench** (`rtic ui`): a loopback-only browser workbench for the same human actor. It has an overview
-  where every number opens its records, a scope editor, inventory, relationships, the assessment matrix with
-  bulk actions, an evidence library, findings, timeline and diff, a review queue, import, and reports and export.
-  It is keyboard-first (Ctrl+K), has dark and light themes, and renders evidence as inert text. The
-  relationship view draws a tree (asset → origin → operation → parameter). Open views update live when new
-  imports, results or AI proposals arrive. It needs no
-  build step and no extra dependency ([details](docs/phases/phase-6.md)).
+RTIC is alpha software (v0.1.0; the features above include unreleased work on `main`) and has had no independent
+security review. [Status](docs/STATUS.md) says what is verified, and the [changelog](CHANGELOG.md) what is new.
 
-- **Export and recovery:** a verifiable redacted engagement archive (`rtic export` / `restore`) and consistent
-  workspace backups (`rtic backup` / `restore-backup`). Restores are checked for identical IDs, counts and evidence
-  hashes.
+## Features
+- **Scope:** versioned rules that only a person can approve, and an answer (*allow*, *deny*, *needs review*) with its
+  reasons for any target. Unclear input is never allowed silently.
+- **Evidence:** redacted before storage, linked to its source file, safe to import twice. Burp and nmap imports are
+  tested with files from the real tools; Nuclei so far only with synthetic files.
+- **Assessment:** five separate facts per check (applies, done, outcome, reviewed, still current). Attempts cannot be
+  edited, only repeated.
+- **Changes:** `rtic import diff` explains what is new or changed since the last import, and which results are stale.
+- **Workbench:** `rtic ui` opens a local browser app: overview, coverage map, matrix, relationship graph, evidence,
+  scanner results, findings, timeline and review queue. It works by keyboard and has dark and light themes.
+- **AI clients:** tested with Claude Code and Codex CLI ([setup](docs/integrations/mcp-clients.md)). Several agents can
+  share one record, with leases so that two never take the same task.
+- **Reports and export:** HTML, Markdown, JSON, spreadsheet-safe CSV, and a checked archive that restores elsewhere.
+  `rtic report <engagement> --check` lists what to settle before you send one.
 
-## Roadmap (not implemented)
-HTML report · research notebook · CI and release packaging.
-See [docs/ROADMAP.md](docs/ROADMAP.md).
+Next: more importers, saved views and a better graph. See the [roadmap](docs/ROADMAP.md).
 
-## Try the synthetic demo
+## The demo
 ```bash
 scripts/demo.sh            # builds a labeled synthetic workspace in ~/.cache/rtic-demo, opens the workbench
 scripts/demo.sh --reset    # start over (only ever deletes the marked demo directory)
@@ -115,7 +102,8 @@ uv run rtic coverage $ENG
 uv run rtic import file $ENG fixtures/synthetic/web-a-revised.har   # one week later
 uv run rtic import diff $ENG                    # what changed, and which conclusions are stale
 uv run rtic change list $ENG --status open      # confirm or dismiss each change
-uv run rtic report $ENG --output report.md      # Markdown report (also json, csv-obligations, csv-findings)
+uv run rtic report $ENG --check                 # what to settle before sending a report
+uv run rtic report $ENG --output report.html    # also markdown, json, csv-obligations, csv-findings
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive
 uv run rtic ui                                  # browser workbench; open the printed login link
 uv run rtic watch $ENG ~/drop                   # auto-import new Burp/HAR/OpenAPI/nmap exports saved into ~/drop

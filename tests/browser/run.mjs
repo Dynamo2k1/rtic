@@ -341,6 +341,33 @@ await test("scanner results: dismiss with a reason, reopen, and make one draft o
   await page.context().close();
 });
 
+await test("report: checks before sending, and an HTML file that is safe, offline and accessible", async () => {
+  const page = await newPage();
+  await view(page, "export");
+  await page.waitForSelector("[data-check=scanner_results_new] a");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('HTML report')")]);
+  const saved = join(ART, "report.html");
+  await file.saveAs(saved);
+  for (const [scheme, width] of [["light", 1280], ["dark", 1280], ["light", 390]]) {
+    const context = await browser.newContext({ colorScheme: scheme, viewport: { width, height: 900 } });
+    const doc = await context.newPage();
+    const noise = [];
+    doc.on("console", (m) => noise.push(m.text()));
+    doc.on("request", (r) => r.url().startsWith("file:") || noise.push(r.url()));
+    await doc.goto(`file://${saved}`);
+    assert((await doc.locator("h2").count()) === 9, "nine sections");
+    assert(await doc.evaluate(() => getComputedStyle(document.querySelector("nav ul")).display === "flex"), "the policy allows the report's own style");
+    assert(await doc.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scrolling at ${width}`);
+    await doc.screenshot({ path: join(ART, "shots", `report-${scheme}-${width}.png`), fullPage: true });
+    assert(noise.length === 0, noise.join("; "));
+    await doc.evaluate(AXE);
+    const bad = await doc.evaluate(async () => (await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes[0].html}`));
+    assert(bad.length === 0, bad.join("; "));
+    await context.close();
+  }
+  await page.context().close();
+});
+
 await test("findings: rate a draft with the CVSS calculator, then edit it", async () => {
   const page = await newPage();
   await view(page, "findings");
@@ -580,6 +607,20 @@ await test("directory objects: inventory tab, inspector, matrix, graph and impor
   await page.waitForSelector("#main h2:has-text('New directory objects and cloud resources (6)')");
   await view(page, "evidence", "kind=directory_object");
   assert((await page.locator("#main tbody tr").count()) === 6, "evidence filter knows the kind");
+  await page.context().close();
+});
+
+await test("status bar: overlapping refreshes show each fact once", async () => {
+  const page = await newPage();
+  await view(page, "coverage");
+  // Slow answers make the refreshes overlap.
+  await page.route("**/brief", async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
+  for (let i = 0; i < 3; i += 1) {
+    await page.evaluate(() => window.dispatchEvent(new Event("rtic:refresh")));
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(1800);
+  assert((await page.locator("#status :text('Scope v')").count()) === 1, "one scope entry");
   await page.context().close();
 });
 

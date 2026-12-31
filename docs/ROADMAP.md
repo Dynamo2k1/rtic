@@ -1,5 +1,33 @@
 # Roadmap
 
+## Toward 0.2
+Order: first make results trustworthy and presentable, then read more tools, then exchange data with others. Every
+item reads a local file or an existing record; nothing here contacts a target.
+
+| Item | Status |
+|---|---|
+| MCP contract 1.5: rules first, concise lists, prompts | done |
+| Packs with dated references; upgrades that keep work | done |
+| Coverage map and burn-up | done |
+| CVSS 3.1 and 4.0, weaknesses, editable drafts | done |
+| Scanner results apart from findings; Nuclei importer | done (genuine Nuclei output not tested) |
+| HTML report and checks before sending | done |
+| Evidence quotes checked against the stored text; evidence roles; variants not tried | next |
+| Record-health review; `rtic brief` in the terminal | planned |
+| Importers: ffuf, httpx, subfinder; Prowler with a cloud pack; SARIF; Nessus | planned |
+| Saved views, sorting, batch triage | planned |
+| Graph: focus, expand, group, path between records, export | planned |
+| Retest view; risk acceptance that expires | planned |
+| WSTG and ASVS packs | planned |
+| Offline KEV, EPSS and CWE data; Caido, ZAP, Katana and Amass importers | later |
+| Word export; write-up library; recorded attack chains | later |
+| Exports for DefectDojo, SARIF, ATT&CK Navigator and BloodHound OpenGraph | later |
+
+Not planned, on purpose: running or replaying tests, pulling from scanner APIs, letting agents decide results, closing
+results because a scan did not repeat them, a single security score, a hosted portal, built-in cloud AI.
+
+## Phases to 0.1.0
+
 Statuses: `not started`, `in progress`, `implemented`, `verified`, `blocked`, `deferred`.
 A phase is `verified` only when its exit-gate tests ran and passed (evidence in `docs/phases/`).
 
