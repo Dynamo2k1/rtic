@@ -427,6 +427,7 @@ const ADAPTERS = [
   ["ffuf", "ffuf JSON (-of json)"],
   ["httpx", "httpx JSON Lines (-json)"],
   ["subfinder", "subfinder JSON Lines (-oJ)"],
+  ["prowler", "Prowler OCSF JSON (-M json-ocsf)"],
   ["inventory-json", "Inventory JSON"],
   ["inventory-csv", "Inventory CSV"],
 ];

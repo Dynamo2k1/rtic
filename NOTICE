@@ -8,6 +8,8 @@ The MITRE Corporation. ATT&CK terms of use: https://attack.mitre.org/resources/l
 Common Weakness Enumeration (CWE): (c) The MITRE Corporation. Terms of use: https://cwe.mitre.org/about/termsofuse.html
 OWASP Web Security Testing Guide, OWASP Application Security Verification Standard and OWASP API Security
 Top 10: (c) The OWASP Foundation, CC BY-SA 4.0. https://owasp.org
+FINOS Common Cloud Controls: (c) the FINOS Common Cloud Controls contributors, Community Specification License 1.0.
+https://github.com/finos/common-cloud-controls
 
 CVSS is owned by FIRST.Org, Inc. (https://www.first.org/cvss/). src/rtic/domain/cvss.py follows FIRST's
 cvss-v4-calculator (https://github.com/FIRSTdotorg/cvss-v4-calculator), under this licence:

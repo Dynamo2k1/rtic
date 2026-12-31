@@ -15,7 +15,8 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Evidence quotes checked against the stored text; evidence roles; variants not tried | done |
 | Record-health review; `rtic brief` in the terminal | done |
 | Importers: ffuf, httpx, subfinder | done (large genuine files not tested) |
-| Importers: Prowler with a cloud pack; SARIF; Nessus | next |
+| Importer: Prowler, with a cloud pack | done (published samples only) |
+| Importers: SARIF; Nessus | next |
 | Saved views, sorting, batch triage | planned |
 | Graph: focus, expand, group, path between records, export | planned |
 | Retest view; risk acceptance that expires | planned |

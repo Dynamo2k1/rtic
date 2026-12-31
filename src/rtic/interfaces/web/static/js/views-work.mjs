@@ -292,7 +292,7 @@ function objectsTab(body, p) {
         rowId: (r) => r.id,
         selected: p.sel,
         onOpen: (r) => setParams({ sel: r.id }),
-        empty: p.type ? "No objects of this type." : "No directory objects yet. Import SharpHound JSON files.",
+        empty: p.type ? "No objects of this type." : "No directory objects or cloud accounts yet. Import SharpHound or Prowler files.",
       },
     ),
     pager(page, (after) => setParams({ after }), p.after ? () => setParams({ after: null }) : null),

@@ -463,7 +463,7 @@ def generate_plan(
             excluded[key] = excluded.get(key, 0) + 1
             continue
         for control in spec.controls:
-            if control.subject != subject_type:
+            if control.subject != subject_type or not control.concerns(facts):
                 continue
             result, because = evaluate(control.applicability, facts)
             for cid, _label in ctx_ids:

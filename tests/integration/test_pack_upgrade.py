@@ -85,6 +85,7 @@ ID_FORMATS = {
     ("OWASP WSTG", "4.2"): r"WSTG-[A-Z]{4}-\d{2}",
     ("OWASP API Security Top 10", "2023"): r"API\d+:2023",
     ("OWASP ASVS", "5.0.0"): r"\d+\.\d+",
+    ("FINOS CCC Core", "v2025.10"): r"CCC\.Core\.CN\d{2}",
 }
 # CWE marks these "Discouraged" for mapping: too general to say what is wrong.
 DISCOURAGED = {"CWE-269", "CWE-284", "CWE-285", "CWE-287"}

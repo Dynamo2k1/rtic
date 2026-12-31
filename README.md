@@ -8,7 +8,7 @@ shared memory in which only people approve results.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/coverage-map-light.png">
-  <img alt="The coverage map in the RTIC workbench: one bar for all planned checks (52 reviewed, 5 blocked, 8 not done, 73 undecided), and a table of controls by asset." src="docs/img/coverage-map-dark.png">
+  <img alt="The coverage map in the RTIC workbench: one bar for all planned checks (50 reviewed, 7 blocked, 26 not done, 79 undecided), and a table of controls by asset." src="docs/img/coverage-map-dark.png">
 </picture>
 
 Try it with synthetic data. You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/):
@@ -18,17 +18,17 @@ git clone https://github.com/Dynamo2k1/rtic && cd rtic && uv sync --all-extras &
 ```
 
 ## What it does
-1. **Import** what your tools saved: HAR, Burp, OpenAPI, nmap, SharpHound, Nuclei, ffuf, httpx, subfinder, or a
+1. **Import** what your tools saved: HAR, Burp, OpenAPI, nmap, SharpHound, Nuclei, ffuf, httpx, subfinder, Prowler, or a
    CSV or JSON list. RTIC checks every entry against the approved scope and removes secrets before it stores anything.
-2. **Plan** with control packs for web APIs, networks and Active Directory. RTIC says for each place whether a check
-   applies, does not apply, or is undecided, and why.
+2. **Plan** with control packs for web APIs, networks, Active Directory and cloud accounts. RTIC says for each place
+   whether a check applies, does not apply, or is undecided, and why.
 3. **Record** attempts, with evidence. When the target changes, the results that depend on it become stale.
 4. **Report** in one HTML file that opens offline: findings with CVSS, coverage charts, what was *not* tested and why,
    and retests beside the original result. See the [sample report](docs/examples/report.html) (download it to view).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/report-light.png">
-  <img alt="The first page of the sample report: three confirmed findings, and 52 of 65 applicable checks with an accepted result." src="docs/img/report-dark.png" width="720">
+  <img alt="The first page of the sample report: three confirmed findings, and 50 of 84 applicable checks with an accepted result." src="docs/img/report-dark.png" width="720">
 </picture>
 
 ## What it refuses to do
@@ -45,8 +45,7 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
 - **Scope:** versioned rules that only a person can approve, and an answer (*allow*, *deny*, *needs review*) with its
   reasons for any target. Unclear input is never allowed silently.
 - **Evidence:** redacted before storage, linked to its source file, safe to import twice. Burp and nmap imports are
-  tested with files from the real tools; Nuclei, ffuf, httpx and subfinder so far with synthetic files and short
-  published samples.
+  tested with files from the real tools; the others so far with synthetic files and short published samples.
 - **Assessment:** five separate facts per check (applies, done, outcome, reviewed, still current). Attempts cannot be
   edited, only repeated. An attempt can quote its proof: RTIC refuses words that are not in the stored evidence.
 - **Changes:** `rtic import diff` explains what is new or changed since the last import, and which results are stale.

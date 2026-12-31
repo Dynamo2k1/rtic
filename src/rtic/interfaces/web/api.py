@@ -97,6 +97,7 @@ def adapters(req: Request) -> list[dict[str, Any]]:
         ("ffuf", ""),
         ("httpx", ""),
         ("subfinder", ""),
+        ("prowler", ""),
     ):
         try:
             mod = __import__(f"rtic.ingestion.{module}", fromlist=["INFO"])

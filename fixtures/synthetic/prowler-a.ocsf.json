@@ -1,0 +1,829 @@
+[
+ {
+  "message": "Bucket synthetic-exports allows public read.",
+  "metadata": {
+   "event_code": "s3_bucket_public_access",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 5,
+  "severity": "Critical",
+  "status": "New",
+  "status_code": "FAIL",
+  "status_detail": "Bucket synthetic-exports allows public read.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {
+    "CIS-7.0": [
+     "3.1.4"
+    ]
+   },
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "S3 bucket is not public",
+   "types": [],
+   "uid": "prowler-aws-s3_bucket_public_access-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "s3"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "synthetic-exports",
+    "type": "AwsS3Bucket",
+    "uid": "arn:aws:s3:::synthetic-exports"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: S3 bucket is not public.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: S3 bucket is not public.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Bucket synthetic-logs blocks public access.",
+  "metadata": {
+   "event_code": "s3_bucket_public_access",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 5,
+  "severity": "Critical",
+  "status": "New",
+  "status_code": "PASS",
+  "status_detail": "Bucket synthetic-logs blocks public access.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "S3 bucket is not public",
+   "types": [],
+   "uid": "prowler-aws-s3_bucket_public_access-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "s3"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "synthetic-logs",
+    "type": "AwsS3Bucket",
+    "uid": "arn:aws:s3:::synthetic-logs"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: S3 bucket is not public.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: S3 bucket is not public.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Bucket synthetic-exports uses encryption at rest.",
+  "metadata": {
+   "event_code": "s3_bucket_default_encryption",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 3,
+  "severity": "Medium",
+  "status": "New",
+  "status_code": "PASS",
+  "status_detail": "Bucket synthetic-exports uses encryption at rest.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "S3 bucket is encrypted at rest",
+   "types": [],
+   "uid": "prowler-aws-s3_bucket_default_encryption-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "s3"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "synthetic-exports",
+    "type": "AwsS3Bucket",
+    "uid": "arn:aws:s3:::synthetic-exports"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: S3 bucket is encrypted at rest.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: S3 bucket is encrypted at rest.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "MFA is not enabled for the root user.",
+  "metadata": {
+   "event_code": "iam_root_mfa_enabled",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 5,
+  "severity": "Critical",
+  "status": "New",
+  "status_code": "FAIL",
+  "status_detail": "MFA is not enabled for the root user.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {
+    "CIS-7.0": [
+     "2.5"
+    ]
+   },
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "The root user has MFA",
+   "types": [],
+   "uid": "prowler-aws-iam_root_mfa_enabled-111122223333-us-east-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "us-east-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "iam"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "root",
+    "type": "AwsIamUser",
+    "uid": "arn:aws:iam::111122223333:root"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "us-east-1"
+  },
+  "remediation": {
+   "desc": "Fix: The root user has MFA.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: The root user has MFA.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "User build has an access key unused for 120 days.",
+  "metadata": {
+   "event_code": "iam_user_accesskey_unused",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 3,
+  "severity": "Medium",
+  "status": "Suppressed",
+  "status_code": "FAIL",
+  "status_detail": "User build has an access key unused for 120 days.",
+  "status_id": 3,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "Unused access keys are disabled",
+   "types": [],
+   "uid": "prowler-aws-iam_user_accesskey_unused-111122223333-us-east-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "us-east-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "iam"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "user/build",
+    "type": "AwsIamUser",
+    "uid": "arn:aws:iam::111122223333:user/build"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "us-east-1"
+  },
+  "remediation": {
+   "desc": "Fix: Unused access keys are disabled.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: Unused access keys are disabled.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Trail main covers every region.",
+  "metadata": {
+   "event_code": "cloudtrail_multi_region_enabled",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 4,
+  "severity": "High",
+  "status": "New",
+  "status_code": "PASS",
+  "status_detail": "Trail main covers every region.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "CloudTrail covers every region",
+   "types": [],
+   "uid": "prowler-aws-cloudtrail_multi_region_enabled-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "cloudtrail"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "trail/main",
+    "type": "AwsCloudTrailTrail",
+    "uid": "arn:aws:cloudtrail:eu-west-1:111122223333:trail/main"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: CloudTrail covers every region.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: CloudTrail covers every region.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Security group sg-0synthetic allows TCP 22 from 0.0.0.0/0.",
+  "metadata": {
+   "event_code": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 4,
+  "severity": "High",
+  "status": "New",
+  "status_code": "FAIL",
+  "status_detail": "Security group sg-0synthetic allows TCP 22 from 0.0.0.0/0.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "SSH is not open to the internet",
+   "types": [],
+   "uid": "prowler-aws-ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "ec2"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "security-group/sg-0synthetic",
+    "type": "AwsEc2SecurityGroup",
+    "uid": "arn:aws:ec2:eu-west-1:111122223333:security-group/sg-0synthetic"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: SSH is not open to the internet.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: SSH is not open to the internet.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Instance i-0synthetic requires IMDSv2.",
+  "metadata": {
+   "event_code": "ec2_instance_imdsv2_enabled",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 4,
+  "severity": "High",
+  "status": "New",
+  "status_code": "PASS",
+  "status_detail": "Instance i-0synthetic requires IMDSv2.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "Instances require IMDSv2",
+   "types": [],
+   "uid": "prowler-aws-ec2_instance_imdsv2_enabled-111122223333-eu-west-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "eu-west-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "ec2"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "instance/i-0synthetic",
+    "type": "AwsEc2Instance",
+    "uid": "arn:aws:ec2:eu-west-1:111122223333:instance/i-0synthetic"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "eu-west-1"
+  },
+  "remediation": {
+   "desc": "Fix: Instances require IMDSv2.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: Instances require IMDSv2.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ },
+ {
+  "message": "Sign in to the console and check the contact details.",
+  "metadata": {
+   "event_code": "account_maintain_current_contact_details",
+   "product": {
+    "name": "Prowler",
+    "uid": "prowler",
+    "vendor_name": "Prowler",
+    "version": "5.55.0"
+   },
+   "profiles": [
+    "cloud",
+    "datetime"
+   ],
+   "tenant_uid": "",
+   "version": "1.5.0"
+  },
+  "severity_id": 3,
+  "severity": "Medium",
+  "status": "New",
+  "status_code": "MANUAL",
+  "status_detail": "Sign in to the console and check the contact details.",
+  "status_id": 1,
+  "unmapped": {
+   "provider": "aws",
+   "provider_uid": "111122223333",
+   "compliance": {},
+   "categories": [],
+   "scan_id": "019b0000-0000-7000-8000-000000000001"
+  },
+  "activity_name": "Create",
+  "activity_id": 1,
+  "finding_info": {
+   "created_time": 1788000000,
+   "title": "Contact details are current",
+   "types": [],
+   "uid": "prowler-aws-account_maintain_current_contact_details-111122223333-us-east-1-x"
+  },
+  "resources": [
+   {
+    "cloud_partition": "aws",
+    "region": "us-east-1",
+    "data": {
+     "details": "",
+     "metadata": {
+      "Environment": {
+       "DB_PASSWORD": "synthetic-Value-7731"
+      }
+     }
+    },
+    "group": {
+     "name": "account"
+    },
+    "labels": [
+     "owner:jane@corp.example.test"
+    ],
+    "name": "root",
+    "type": "Other",
+    "uid": "arn:aws:iam::111122223333:root"
+   }
+  ],
+  "category_name": "Findings",
+  "category_uid": 2,
+  "class_name": "Detection Finding",
+  "class_uid": 2004,
+  "cloud": {
+   "account": {
+    "name": "synthetic",
+    "type": "AWS Account",
+    "type_id": 10,
+    "uid": "111122223333",
+    "labels": []
+   },
+   "org": {
+    "name": "",
+    "uid": ""
+   },
+   "provider": "aws",
+   "region": "us-east-1"
+  },
+  "remediation": {
+   "desc": "Fix: Contact details are current.",
+   "references": [
+    "https://docs.example.test/fix"
+   ]
+  },
+  "risk_details": "Risk of: Contact details are current.",
+  "time": 1788000000,
+  "type_uid": 200401,
+  "type_name": "Detection Finding: Create"
+ }
+]

@@ -66,6 +66,8 @@ ENTITY_FLAGS = frozenset(
         "privileged_group",
         "has_trusts",
         "sid_filtering_disabled",
+        # Cloud accounts (Prowler): the import reported resources of this area
+        "resources_reported",
     }
 )
 _COMBINATORS = frozenset({"all", "any"})
@@ -121,10 +123,22 @@ class ControlSpec(Strict):
     expected_evidence: list[str] = Field(default_factory=list, max_length=20)
     references: list[Reference] = Field(default_factory=list, max_length=20)
     applicability: ApplicabilitySpec
+    # Entities only: the object types this control is about. Others are not planned, like an
+    # operation is not planned for a control about interfaces. Empty = every type.
+    object_types: list[str] = Field(default_factory=list, max_length=20)
+
+    def concerns(self, facts: OperationFacts | InterfaceFacts | EntityFacts) -> bool:
+        return (
+            not self.object_types
+            or not isinstance(facts, EntityFacts)
+            or facts.object_type in self.object_types
+        )
 
     @model_validator(mode="after")
     def _predicates_fit_subject(self) -> ControlSpec:
         allowed = _SUBJECT_PREDICATES[self.subject]
+        if self.object_types and self.subject != "entity":
+            raise ValueError(f"control {self.control_id}: object_types needs an entity subject")
         for rule in self.applicability.rules:
             wrong = sorted(_predicate_names(rule.when) - allowed - _COMBINATORS)
             if wrong:

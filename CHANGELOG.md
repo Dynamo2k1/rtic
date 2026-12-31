@@ -38,6 +38,9 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **Prowler importer and a cloud pack** (`--format prowler`, `rtic pack install cloud`, docs/integrations/prowler.md,
+  ADR-0017). A cloud account becomes six subjects with 25 obligations for AWS, Azure or Google Cloud. Failed checks are
+  scanner results, also when they were muted; passed checks are evidence. A later pass is shown and closes nothing.
 - **ffuf, httpx and subfinder importers** (`--format ffuf|httpx|subfinder`, docs/integrations/web-tools.md). Command
   lines, headers, POST data and raw traffic in these files are never read.
 - **Proof you can check.** An attempt can name its proof and its baseline (the normal result), quote the exact words,

@@ -149,10 +149,17 @@ export async function resultDetail(id, idLink) {
     text("Remediation from the scanner", r.remediation),
     h("h3", {}, "Seen"),
     h("ul", { class: "plain" }, r.sightings.map((x) => h("li", {}, `${fmtTime(x.imported_at)} in ${x.source_name}, `, sev(x.severity)))),
+    r.passed_later.length
+      ? [
+          h("h3", {}, "Passed later"),
+          h("p", { class: "muted" }, "The same check passed on the same place in a later file. Nothing was closed: retest, then record the retest."),
+          h("ul", { class: "plain" }, r.passed_later.map((x) => h("li", {}, `${fmtTime(x.imported_at)} in ${x.source_name} `, idLink(x.evidence_id)))),
+        ]
+      : null,
     h("h3", {}, "Evidence"),
     h("ul", { class: "plain" }, r.evidence.map((x) => h("li", {}, idLink(x)))),
     h("h3", {}, "Why rows count as this result"),
-    h("p", { class: "muted" }, `Recipe ${r.recipe}: the same rule, matcher and place${f.parameters.length ? ", with the same parameter names" : ""}.`),
-    h("pre", { class: "text", tabindex: "0", "aria-label": "Fields compared" }, Object.entries(f).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n")),
+    h("p", { class: "muted" }, `Recipe ${r.recipe}: the same rule, matcher and place${f.parameters?.length ? ", with the same parameter names" : ""}.`),
+    h("pre", { class: "text", tabindex: "0", "aria-label": "Fields compared" }, Object.entries(f).filter(([, v]) => v?.length).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n")),
   );
 }

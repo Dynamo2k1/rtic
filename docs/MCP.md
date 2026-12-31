@@ -92,7 +92,7 @@ are not registered, and the services refuse them too.
 | `create_engagement` | setup | `program` (id or name), `name`, `objective`, `owner`, `authorization_ref`, `starts_on`?, `ends_on`? | Engagement; the operator is its scope approver |
 | `draft_scope` | setup | `engagement_id`, `rules` (1–200 of `{effect, value, kind?, ports?, schemes?, note?}`), `source_ref`?, `notes`?, `expires_at`? | Draft (created if missing) and `next_step`: a human approves |
 | `import_file` | setup | `engagement_id`, `path`, `format`, `dry_run`=false, `base_url`? | Import summary (untrusted); needs an approved scope |
-| `install_pack` | setup | `name` (`web-api`, `network`, `active-directory`) | Installed pack |
+| `install_pack` | setup | `name` (`web-api`, `network`, `active-directory`, `cloud`) | Installed pack |
 | `generate_plan` | setup | `engagement_id`, `pack`="web-api", `contexts`?, `dry_run`=false | Plan summary |
 
 Still human-only with setup enabled: approving scope, designating approvers, accepting proposals, recording or

@@ -1,0 +1,1140 @@
+{
+  "schema_version": 1,
+  "pack_id": "cloud",
+  "version": "0.1.0",
+  "title": "Cloud account assessment obligations (starter pack)",
+  "maturity": "experimental",
+  "description": "Control-level assessment objectives for cloud accounts, written to fit AWS, Azure and Google Cloud. Each objective is planned once per account for the area it is about (account, storage, database, network, compute, keys), not once per resource. An area without reported resources stays unknown; it is never assumed to be empty. A posture tool's verdict is evidence, not a conclusion. References are identifiers only; a mapping never means the control was assessed.",
+  "reference_note": "Identifiers only: MITRE ATT&CK 20.2, CWE 5.1 and FINOS Common Cloud Controls Core v2025.10 (see NOTICE). The choice of references is this project's own.",
+  "controls": [
+    {
+      "control_id": "CLOUD-IDENTITY-MFA",
+      "title": "People sign in with more than a password",
+      "objective": "Confirm that every person who can sign in to the account, directly or through single sign-on, needs a second factor that resists phishing, and that no older sign-in path avoids it.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "list of people who can sign in and their factors",
+        "sign-in policy or conditional access rules",
+        "attempted sign-in without the second factor"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1078.004"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1621"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-308"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-IDENTITY-ROOT",
+      "title": "The highest account is locked away",
+      "objective": "Confirm that the root user or the highest administrator is not used for daily work, has no access keys, needs a hardware-backed second factor and raises an alert when it is used.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "last use of the root user or global administrator",
+        "keys and factors of that account",
+        "alert for its use"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1078.004"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-250"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-IDENTITY-LEAST-PRIVILEGE",
+      "title": "Permissions fit the work",
+      "objective": "Confirm that roles and policies give people and workloads only what they need, and that nobody can raise their own permissions, for example by attaching a policy or passing a stronger role.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "roles with administrator or wildcard rights and who holds them",
+        "paths by which a weaker identity can gain a stronger role",
+        "owner confirmation for each broad permission"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1098.003"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-266"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-IDENTITY-KEYS",
+      "title": "Long-lived keys are rare, recent and used",
+      "objective": "Confirm that long-lived access keys exist only where no temporary credential is possible, are rotated, and are removed when they are no longer used.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "age and last use of each key",
+        "reason for each key that remains"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1098.001"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1552.001"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-262"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-IDENTITY-EXTERNAL",
+      "title": "Access from outside the organization is intended",
+      "objective": "Confirm that every trust in another account, tenant, guest or identity provider is known, limited to what it needs, and protected against use by the wrong customer of a third party.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "trust policies and guests with their owners",
+        "conditions on third-party access"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1199"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1537"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-863"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-LOG-CONTROL-PLANE",
+      "title": "Changes to the account are recorded everywhere",
+      "objective": "Confirm that administrative actions are recorded for every region and service, including regions nobody uses.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "log configuration for all regions",
+        "a test action found in the log"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1685.002"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1535"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-778"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-LOG-INTEGRITY",
+      "title": "Logs outlive an attacker with administrator rights",
+      "objective": "Confirm that an administrator of this account cannot change, delete or stop the logs unnoticed, that they are kept long enough to investigate, and that few people can read them.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "where the logs are stored and who can change them",
+        "retention period",
+        "result of an attempt to change the logs with the tested role"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1685.002"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1485"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-732"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN09"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-LOG-DATA",
+      "title": "Access to sensitive data and network traffic is recorded",
+      "objective": "Confirm that reads of sensitive stores and connections in sensitive networks are recorded, and that the client knows which ones are not.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "data access and flow log settings for the sensitive resources",
+        "list of what is not recorded"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1530"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1046"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-778"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-ALERTING",
+      "title": "Someone notices a dangerous change",
+      "objective": "Confirm that changes to logging, permissions, network rules and keys raise an alert that a person receives and acts on.",
+      "subject": "entity",
+      "object_types": [
+        "account"
+      ],
+      "expected_evidence": [
+        "alert rules for these changes",
+        "time from a test change to a person's reaction"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1685.002"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1686.001"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1098.003"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-778"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN16"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every cloud account needs this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "CLOUD-NETWORK-ADMIN",
+      "title": "Administration is not open to the internet",
+      "objective": "Confirm that remote administration such as SSH, RDP and database consoles cannot be reached from any address, over IPv4 and IPv6.",
+      "subject": "entity",
+      "object_types": [
+        "network"
+      ],
+      "expected_evidence": [
+        "rules that allow administration ports and from where",
+        "reachability from an address outside the allowed ranges"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1190"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1110"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1327"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no network resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported network resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-NETWORK-SEGMENTATION",
+      "title": "Networks separate what should not meet",
+      "objective": "Confirm that default networks are unused, that environments and tiers are separated, and that a workload can only reach what it needs, including outbound.",
+      "subject": "entity",
+      "object_types": [
+        "network"
+      ],
+      "expected_evidence": [
+        "networks in use and what connects them",
+        "reachability between two parts that should be separate"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1046"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1188"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-653"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no network resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported network resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-NETWORK-PRIVATE",
+      "title": "Platform services are reached privately",
+      "objective": "Confirm that workloads use private endpoints for storage, databases and key services where the client requires it, and that these endpoints cannot be used to copy data to a foreign account.",
+      "subject": "entity",
+      "object_types": [
+        "network"
+      ],
+      "expected_evidence": [
+        "endpoints and their policies",
+        "result of a copy to an account outside the organization, if the scope allows it"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1530"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1537"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-923"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no network resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported network resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-STORAGE-PUBLIC",
+      "title": "Stored files are not public by accident",
+      "objective": "Confirm that no bucket, container, share, snapshot or image can be read or changed by everyone unless its owner wants that, and that a block on public access is active for the account.",
+      "subject": "entity",
+      "object_types": [
+        "storage"
+      ],
+      "expected_evidence": [
+        "public access settings of the account and of each exception",
+        "anonymous request to each store that should be private",
+        "owner confirmation for each store that is public"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1530"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1619"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-732"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-552"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no storage; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported storage in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-STORAGE-ENCRYPTION",
+      "title": "Stored files are encrypted with the right key",
+      "objective": "Confirm that stored files are encrypted at rest, and that sensitive ones use a key the client controls.",
+      "subject": "entity",
+      "object_types": [
+        "storage"
+      ],
+      "expected_evidence": [
+        "encryption settings and key owner for the sensitive stores"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1530"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-312"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no storage; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported storage in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-STORAGE-TRANSIT",
+      "title": "Files travel only over TLS",
+      "objective": "Confirm that stores refuse connections without TLS and with old TLS versions.",
+      "subject": "entity",
+      "object_types": [
+        "storage"
+      ],
+      "expected_evidence": [
+        "policy that refuses unencrypted requests",
+        "result of an unencrypted request"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1040"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-319"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no storage; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported storage in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-STORAGE-RECOVERY",
+      "title": "Files can be restored after deletion",
+      "objective": "Confirm that important files can be restored after an attacker with write access deleted or encrypted them, and that a restore was tested.",
+      "subject": "entity",
+      "object_types": [
+        "storage"
+      ],
+      "expected_evidence": [
+        "versioning, retention and deletion protection of the important stores",
+        "record of the last restore test"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1485"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1490"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN14"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no storage; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported storage in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-DATABASE-EXPOSURE",
+      "title": "Databases are not reachable from the internet",
+      "objective": "Confirm that no database, data warehouse, search cluster or snapshot is public or reachable from any address, and that each needs a sign-in.",
+      "subject": "entity",
+      "object_types": [
+        "database"
+      ],
+      "expected_evidence": [
+        "public access flag and network rules of each database",
+        "sharing settings of snapshots and data sets"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1190"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1213.006"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-306"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1327"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no databases; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported databases in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-DATABASE-ENCRYPTION",
+      "title": "Databases and their copies are encrypted",
+      "objective": "Confirm that databases, replicas, backups and snapshots are encrypted at rest, and that sensitive ones use a key the client controls.",
+      "subject": "entity",
+      "object_types": [
+        "database"
+      ],
+      "expected_evidence": [
+        "encryption settings of databases and snapshots"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1530"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-312"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no databases; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported databases in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-DATABASE-TRANSIT",
+      "title": "Database connections need TLS",
+      "objective": "Confirm that databases refuse connections without TLS and that clients check the certificate.",
+      "subject": "entity",
+      "object_types": [
+        "database"
+      ],
+      "expected_evidence": [
+        "server setting that requires TLS",
+        "result of a connection without TLS"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1040"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-319"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no databases; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported databases in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-DATABASE-RECOVERY",
+      "title": "Databases can be restored",
+      "objective": "Confirm that databases have recent backups that an attacker with the application's or an operator's rights cannot delete, and that a restore was tested.",
+      "subject": "entity",
+      "object_types": [
+        "database"
+      ],
+      "expected_evidence": [
+        "backup schedule, retention and deletion protection",
+        "record of the last restore test"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1485"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1490"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN14"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no databases; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported databases in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-COMPUTE-METADATA",
+      "title": "Applications cannot leak the machine's credentials",
+      "objective": "Confirm that a request made by an application on a user's behalf cannot fetch credentials from the instance metadata service, for example because session tokens or special headers are required and hop limits are set.",
+      "subject": "entity",
+      "object_types": [
+        "compute"
+      ],
+      "expected_evidence": [
+        "metadata service settings of machines and templates",
+        "result of a metadata request through the application, if the scope allows it"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1552.005"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-918"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no compute resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported compute resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-COMPUTE-IDENTITY",
+      "title": "Workloads use their own limited identity",
+      "objective": "Confirm that machines, containers and functions use an identity made for them with only the permissions they need, and not stored keys or the default identity.",
+      "subject": "entity",
+      "object_types": [
+        "compute"
+      ],
+      "expected_evidence": [
+        "identity and permissions of the exposed workloads",
+        "search for stored keys in images, variables and start scripts"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1078.004"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1552.005"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-250"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no compute resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported compute resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-COMPUTE-SECRETS",
+      "title": "Secrets are not in code, images or variables",
+      "objective": "Confirm that passwords and keys come from a managed store when they are needed, and are not readable in environment variables, start scripts, images or templates.",
+      "subject": "entity",
+      "object_types": [
+        "compute"
+      ],
+      "expected_evidence": [
+        "where each exposed workload gets its secrets",
+        "settings that a read-only role can see"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1552.001"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1555.006"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-798"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no compute resources; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported compute resources in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-KEYS-MANAGEMENT",
+      "title": "Encryption keys are guarded",
+      "objective": "Confirm that few identities can use, change or delete encryption keys, that administrators of a key are not its users, that keys are rotated, and that a deletion can be stopped.",
+      "subject": "entity",
+      "object_types": [
+        "keys"
+      ],
+      "expected_evidence": [
+        "key policies with users and administrators",
+        "rotation and deletion settings"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1486"
+        },
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1485"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-324"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-732"
+        },
+        {
+          "framework": "FINOS CCC Core",
+          "version": "v2025.10",
+          "id": "CCC.Core.CN11"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no keys or secret stores; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported keys or secret stores in this account"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "CLOUD-KEYS-SECRETS",
+      "title": "Stored secrets are limited and rotated",
+      "objective": "Confirm that each stored secret can be read only by the workloads that need it, is rotated, and that reading it is recorded.",
+      "subject": "entity",
+      "object_types": [
+        "keys"
+      ],
+      "expected_evidence": [
+        "who can read each sensitive secret",
+        "rotation settings and last change",
+        "log entry for a read"
+      ],
+      "references": [
+        {
+          "framework": "MITRE ATT&CK",
+          "version": "20.2",
+          "id": "T1555.006"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-732"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "the import reported no keys or secret stores; find out whether the account has any"
+        },
+        "rules": [
+          {
+            "when": {
+              "flag_true": [
+                "resources_reported"
+              ]
+            },
+            "result": "applicable",
+            "because": "the import reported keys or secret stores in this account"
+          }
+        ]
+      }
+    }
+  ]
+}

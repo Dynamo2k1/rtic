@@ -332,7 +332,7 @@ await test("findings: inert script text; supported draft confirmed; unsupported 
 
 await test("scanner results: dismiss with a reason, reopen, and make one draft of two results", async () => {
   const page = await newPage();
-  await view(page, "results", "status=new");
+  await view(page, "results", "status=new&tool=nuclei");
   const first = page.locator("tbody tr").first();
   assert((await first.textContent()).includes("Exposed Configuration File"), "most severe first");
   await first.click();
@@ -600,11 +600,29 @@ await test("coverage map: parts add up, every mark opens its records, table and 
   await page.context().close();
 });
 
+await test("cloud account: areas, planned topics and failed checks", async () => {
+  const page = await newPage();
+  await view(page, "inventory", "tab=objects");
+  const area = page.locator("#main tbody tr", { hasText: "Databases in aws:111122223333" });
+  assert((await area.textContent()).includes("not reported"), "an area without resources is unknown, not empty");
+  await page.locator("#main tbody tr", { hasText: "Storage in aws:111122223333" }).click();
+  await page.waitForSelector("#inspector li:has-text('resources_reported')");
+  await page.screenshot({ path: join(ART, "shots", "cloud-account.png") });
+  await view(page, "matrix", "control=CLOUD-DATABASE-EXPOSURE");
+  assert((await page.locator("#main tbody tr").count()) === 1, "one obligation per account and topic");
+  await view(page, "results", "tool=prowler");
+  assert((await page.locator("#main tbody tr").count()) === 4, "only failed checks are results");
+  await page.locator("#main tbody tr", { hasText: "synthetic-exports" }).click();
+  await page.waitForSelector("#inspector :text('Recipe prowler/1')");
+  await page.screenshot({ path: join(ART, "shots", "cloud-result.png") });
+  await page.context().close();
+});
+
 await test("directory objects: inventory tab, inspector, matrix, graph and import diff", async () => {
   const page = await newPage();
   await view(page, "inventory", "tab=objects");
   const rows = page.locator("#main tbody tr");
-  assert((await rows.count()) === 6, "six synthetic users");
+  assert((await rows.count()) === 12, "six synthetic users and one cloud account with five areas");
   const partial = page.locator("#main tbody tr", { hasText: "PARTIAL@CORP.EXAMPLE.TEST" });
   assert((await partial.textContent()).includes("not reported"), "unreported flags are shown as such");
   await page.locator("#main tbody tr", { hasText: "SVC_SQL@CORP.EXAMPLE.TEST" }).click();

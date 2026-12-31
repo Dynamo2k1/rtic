@@ -64,6 +64,8 @@ def detect_format(path: Path, head: bytes) -> str | None:
             return tool
     if name.endswith(".json"):
         compact = "".join(text[:HEAD_BYTES].split())
+        if compact.startswith("[") and '"product":{"name":"Prowler"' in compact:
+            return "prowler"
         if '"openapi":' in compact or '"swagger":' in compact:
             return "openapi"
         # SharpHound: {"meta": {"methods": ...}} first, or {"data": [{"Properties": ...}]}

@@ -1,8 +1,8 @@
 # Auto-import folder (`rtic watch`)
 
 Point RTIC at a folder, and every new export you save there is imported automatically: Burp *Save items* XML,
-HAR from a browser or proxy, OpenAPI or Swagger definitions, nmap, SharpHound, Nuclei, ffuf, httpx and subfinder output,
-and JSON or CSV inventories. Open workbench
+HAR from a browser or proxy, OpenAPI or Swagger definitions, nmap, SharpHound, Nuclei, ffuf, httpx, subfinder and
+Prowler output, and JSON or CSV inventories. Open workbench
 pages refresh within about 5 seconds (live updates).
 
 ```bash
@@ -18,7 +18,7 @@ rtic watch <engagement-id> <folder> --base-url https://staging.example.test/api 
   refuses imports, and the watcher reports that and keeps going.
 - **Format detection** from the extension and the first 4 KiB: `.har`; `.xml` with an `<items>` root (Burp);
   `.yaml`/`.yml`/`.json` with `openapi`/`swagger`; `.json` HAR (`"log"`) or inventory lists; `.csv` with a
-  `url` column; nmap XML and the JSON of SharpHound, Nuclei, ffuf, httpx and subfinder by their first keys. Anything else is reported as `skipped` and never guessed.
+  `url` column; nmap XML and the JSON of SharpHound, Nuclei, ffuf, httpx, subfinder and Prowler by their first keys. Anything else is reported as `skipped` and never guessed.
 - **Waits for complete files.** A file is imported only after its size and modification time are unchanged
   across a full poll and it is at least `--settle` seconds old (default 2). A Burp export still being written
   is not read half-finished.

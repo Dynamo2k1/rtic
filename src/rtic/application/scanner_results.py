@@ -162,6 +162,24 @@ def get_result(ctx: ServiceContext, engagement_id: str, result_id: str) -> dict[
             (result_id, eid),
         )
     ]
+    # The same check on the same place passed in a later file. That closes nothing.
+    out["passed_later"] = [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT DISTINCT e.id AS evidence_id, b.source_name, b.created_at AS imported_at"
+            " FROM scanner_sighting s JOIN source_record x ON x.id = s.source_record_id"
+            " JOIN source_record y ON y.engagement_id = x.engagement_id"
+            "  AND y.source_key = x.source_key AND y.id != x.id"
+            " JOIN import_batch b ON b.id = y.import_batch_id"
+            " JOIN import_batch last ON last.id = ?"
+            " JOIN evidence_artifact e ON e.source_record_id = y.id AND e.kind = 'cloud_check'"
+            " WHERE s.result_id = ? AND b.adapter = ? AND (b.created_at, b.id) >"
+            " (last.created_at, last.id) AND CASE WHEN json_valid(e.content)"
+            " THEN json_extract(e.content, '$.check.verdict') END = 'pass'"
+            " ORDER BY b.created_at DESC LIMIT 20",
+            (out["last_seen_batch"], result_id, out["adapter"]),
+        )
+    ]
     out["notice"] = NOTICE
     return out
 

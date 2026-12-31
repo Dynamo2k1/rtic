@@ -82,6 +82,8 @@ def main() -> int:
         ("exclude", "admin.example.test"),
     ):
         scope.add_rule(c, e.id, scope.AddRule.model_validate({"effect": effect, "value": value}))
+    account = {"effect": "include", "kind": "asset_id", "value": "aws:111122223333"}
+    scope.add_rule(c, e.id, scope.AddRule.model_validate(account))
     d = scope.get_version(c, e.id, "draft")
     scope.approve(c, e.id, d.id, d.row_version)
     imp.import_file(c, e.id, FIX / "web-a.har")
@@ -173,6 +175,10 @@ def main() -> int:
     imp.import_file(c, e.id, FIX / "ad-corp.users.json", adapter="sharphound")
     obl.install_builtin(c, "active-directory")
     obl.generate_plan(c, e.id, "active-directory")
+    # A synthetic Prowler scan of one AWS account, and the cloud pack on top.
+    imp.import_file(c, e.id, FIX / "prowler-a.ocsf.json", adapter="prowler")
+    obl.install_builtin(c, "cloud")
+    obl.generate_plan(c, e.id, "cloud")
     agent = open_context(paths, "agent:demo-client")
     proposals.create_proposal(
         agent,

@@ -158,6 +158,36 @@ class EntityObservation:
 
 
 @dataclass
+class CloudCheck:
+    """One verdict of a cloud posture tool about one resource. ``fail`` becomes a scanner result;
+    ``pass`` and ``manual`` are evidence only."""
+
+    index: int
+    source_key: str  # the same check on the same resource has the same key in every scan
+    original_sha256: str
+    original_size: int
+    tool: str
+    provider: str
+    account: str
+    region: str
+    area: str  # account | storage | database | network | compute | keys | cluster
+    service: str
+    resource: str
+    resource_type: str
+    check_id: str
+    title: str
+    verdict: str  # pass | fail | manual
+    muted: bool
+    severity: str | None
+    message: str
+    risk: str
+    remediation: str
+    compliance: tuple[str, ...]
+    observed_at: str | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ScannerResult:
     """One problem reported by a scanner. It is a claim by a tool, never a finding.
 
@@ -194,7 +224,12 @@ class RejectedRow:
 
 
 Observation = (
-    HttpObservation | ServiceObservation | HostObservation | EntityObservation | ScannerResult
+    HttpObservation
+    | ServiceObservation
+    | HostObservation
+    | EntityObservation
+    | CloudCheck
+    | ScannerResult
 )
 ParseResult = Observation | RejectedRow
 
