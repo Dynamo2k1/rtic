@@ -16,6 +16,7 @@ from rtic.application import obligations as obl
 from rtic.application import scanner_results as sr
 from rtic.application.context import ServiceContext
 from rtic.application.watch import detect_format
+from rtic.domain.ids import new_id
 from rtic.errors import Conflict, PermissionDenied, ValidationFailed
 from rtic.evidence.redaction import Redactor
 from rtic.ingestion.base import RejectedRow
@@ -334,9 +335,10 @@ def test_evidence_cut_at_the_size_limit_does_not_block_reindexing() -> None:
     """Any adapter can reach the limit; the stored text is then not valid JSON."""
     c, eid = engagement_with_work()
     c.conn.execute(
-        "INSERT INTO evidence_artifact SELECT 'evd_' || substr(id, 5, 25) || 'Z', engagement_id,"
+        "INSERT INTO evidence_artifact SELECT ?, engagement_id,"
         " import_batch_id, source_record_id, kind, media_type, original_sha256, original_size,"
         " derived_sha256, derived_size, retention_class, 0, 1, redaction_policy,"
-        " substr(content, 1, 40), created_at FROM evidence_artifact LIMIT 1"
+        " substr(content, 1, 40), created_at FROM evidence_artifact LIMIT 1",
+        (new_id("evd"),),
     )
     assert inventory.rebuild_search_index(c, eid)["evidence"] > 0
