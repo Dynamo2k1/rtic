@@ -413,20 +413,39 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ before sending
 
-_FINDING_TEXT = ("title", "description", "impact", "remediation", "severity_basis")
-_ATTEMPT_TEXT = ("summary", "conditions", "limitations")
+# Text that people or agents typed and that a report or an export can show.
+_TYPED_TEXT = {
+    "engagement": ("name", "objective", "authorization_ref"),
+    "scope_version": ("source_ref", "notes", "constraints_text", "retention_text"),
+    "scope_rule": ("note",),
+    "finding": (
+        "title",
+        "description",
+        "impact",
+        "remediation",
+        "severity_basis",
+        "review_note",
+    ),
+    "attempt": ("summary", "conditions", "limitations"),
+    "assessment_obligation": ("applicability_rationale", "na_reason", "blocker"),
+}
 
 
 def _possible_secrets(ctx: ServiceContext, eid: str) -> list[str]:
     """Records whose text today's redaction would still change: older versions let more through."""
     r = Redactor(load_or_create_key(ctx.paths.root))
     hits = []
-    for table, fields in (("finding", _FINDING_TEXT), ("attempt", _ATTEMPT_TEXT)):
+    clean: set[str] = {""}  # most reasons repeat, for example the ones a control pack gives
+    for table, fields in _TYPED_TEXT.items():
+        owner = "id" if table == "engagement" else "engagement_id"
         for row in ctx.conn.execute(
-            f"SELECT id, {', '.join(fields)} FROM {table} WHERE engagement_id = ?",  # noqa: S608
+            f"SELECT id, {', '.join(fields)} FROM {table} WHERE {owner} = ?",  # noqa: S608
             (eid,),
         ):
-            if any(row[f] and r.scrub_unparsed(row[f]) != row[f] for f in fields):
+            texts = {row[f] or "" for f in fields} - clean
+            dirty = {t for t in texts if r.scrub_unparsed(t) != t}
+            clean |= texts - dirty
+            if dirty:
                 hits.append(row["id"])
     return hits
 

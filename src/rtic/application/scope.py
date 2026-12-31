@@ -121,6 +121,14 @@ def _draft(ctx: ServiceContext, engagement_id: str) -> ScopeVersion:
 # ------------------------------------------------------------------ commands
 
 
+_FREE_TEXT = ("source_ref", "notes", "constraints_text", "retention_text")
+
+
+def _scrubbed(ctx: ServiceContext, fields: DraftFields) -> DraftFields:
+    text = {k: ctx.scrub(v) for k in _FREE_TEXT if (v := getattr(fields, k))}
+    return fields.model_copy(update=text)
+
+
 def create_draft(
     ctx: ServiceContext,
     engagement_id: str,
@@ -135,7 +143,7 @@ def create_draft(
     if repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.DRAFT) is not None:
         raise Conflict("a draft scope version already exists for this engagement")
     base = repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.APPROVED) if copy_active else None
-    f = fields or DraftFields()
+    f = _scrubbed(ctx, fields or DraftFields())
     sid = new_id("scv")
     now = now_text()
 
@@ -224,7 +232,7 @@ def update_draft(
         engagement_id=eng.id,
     )
     draft = _draft(ctx, eng.id)
-    changes = fields.model_dump(exclude_none=True)
+    changes = _scrubbed(ctx, fields).model_dump(exclude_none=True)
     if not changes:
         return draft
     cols: list[str] = []
@@ -333,7 +341,7 @@ def add_rule(ctx: ServiceContext, engagement_id: str, cmd: AddRule) -> ScopeRule
                 nr.value_norm,
                 ports,
                 schemes,
-                cmd.note,
+                ctx.scrub(cmd.note),
                 position,
                 ctx.actor.id,
             )

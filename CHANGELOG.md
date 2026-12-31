@@ -44,6 +44,9 @@ All notable changes to this project are documented here. The project follows sem
 - Installing a newer pack version no longer duplicates planned or assessed work (ADR-0015). A bare pack name in
   coverage filters covers all installed versions.
 ### Security
+- Notes and reasons that people or agents type are redacted before they are stored, everywhere: blockers, "not
+  applicable" reasons, review notes, decisions, tasks, program and engagement text, and scope notes. Before, only
+  attempts, findings and proposals were. `rtic report <engagement> --check` now also looks for old secrets in them.
 - **Redaction of pasted headers.** In free text (attempt summaries, findings, notes, proposals) and in bodies that
   could not be parsed, `Authorization: Bearer <token>` lost only the word "Bearer" and kept the token, and
   `Cookie: a=1; b=2` kept every cookie after the first unless its name looked sensitive. Whole header values are now

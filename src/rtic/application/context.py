@@ -21,6 +21,7 @@ from rtic.domain.enums import ActorKind, Permission
 from rtic.domain.ids import new_id
 from rtic.domain.models import Actor, Engagement, Workspace
 from rtic.errors import NotFound, PermissionDenied, ValidationFailed, WorkspaceError
+from rtic.evidence.redaction import Redactor, load_or_create_key
 from rtic.storage import migrate as migrations
 from rtic.storage import repositories as repo
 from rtic.storage.db import connect, transaction
@@ -57,6 +58,11 @@ class ServiceContext:
     # choose files directly and are not limited.
     import_roots: tuple[Path, ...] = ()
     _writing: bool = field(default=False, repr=False)
+
+    def scrub(self, text: str) -> str:
+        """Free text as it may be stored. Every note, reason and description goes through here:
+        notes are pasted from terminals, and models, reports and exports read them later."""
+        return Redactor(load_or_create_key(self.paths.root)).scrub_unparsed(text)
 
     # ------------------------------------------------------------- audit + guards
 

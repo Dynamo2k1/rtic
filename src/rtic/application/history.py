@@ -593,7 +593,7 @@ def decide_change(
     target = {"confirm": "confirmed", "dismiss": "dismissed"}.get(decision)
     if target is None:
         raise ValidationFailed("decision must be 'confirm' or 'dismiss'")
-    note = note.strip()
+    note = ctx.scrub(note.strip())
     if not note:
         raise ValidationFailed(f"'{decision}' requires a note explaining the decision")
     row = ctx.conn.execute(

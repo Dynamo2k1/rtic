@@ -95,7 +95,7 @@ def create_proposal(ctx: ServiceContext, engagement_id: str, p: ProposalInput) -
     for evd in p.evidence_ids:
         if not subject_exists(ctx, eng.id, evd) or not evd.startswith("evd_"):
             raise NotFound("evidence not found in this engagement", evidence_id=evd[:64])
-    payload = dict(p.payload)
+    payload = {ctx.scrub(k): ctx.scrub(v) for k, v in p.payload.items()}
     if p.kind == "obligation":
         _validate_obligation_payload(ctx, eng.id, p.subject_id, payload)
     r = Redactor(load_or_create_key(ctx.paths.root))
@@ -232,7 +232,7 @@ def decide_proposal(
                 "accepted" if accept else "rejected",
                 stamp,
                 ctx.actor.id,
-                note.strip()[:2000],
+                ctx.scrub(note.strip())[:2000],
                 result_id,
                 p["id"],
             ),

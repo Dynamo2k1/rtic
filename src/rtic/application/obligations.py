@@ -850,6 +850,7 @@ def set_applicability(
     reason = reason.strip()
     if not reason:
         raise ValidationFailed("a reason is required to change applicability")
+    reason = ctx.scrub(reason)
     ob = _load(ctx, eng.id, obligation_id)
     changes: dict[str, Any] = {
         "applicability": target.value,
@@ -906,6 +907,7 @@ def set_execution(
         raise ValidationFailed(f"leaving '{current}' requires a reason")
     if target is Execution.BLOCKED and not blocker.strip():
         raise ValidationFailed("blocked requires a blocker description")
+    reason, blocker = ctx.scrub(reason), ctx.scrub(blocker)
     changes: dict[str, Any] = {"execution": target.value}
     if target is Execution.BLOCKED:
         changes["blocker"] = blocker.strip()[:2000]
@@ -1244,7 +1246,7 @@ def review_obligation(
     if target in (Review.DISPUTED, Review.REJECTED) and not note.strip():
         raise ValidationFailed(f"'{target}' requires a note explaining why")
     with ctx.write():
-        _update(ctx, ob, expected_row_version, {"review": target.value}, note)
+        _update(ctx, ob, expected_row_version, {"review": target.value}, ctx.scrub(note))
         ctx.audit(
             action="obligation.review",
             subject_type="assessment_obligation",
@@ -1537,7 +1539,7 @@ def review_finding(
                 decision,
                 now_text(),
                 ctx.actor.id,
-                note.strip()[:5000],
+                ctx.scrub(note.strip())[:5000],
                 finding_id,
                 expected_row_version,
             ),

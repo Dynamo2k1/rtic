@@ -135,8 +135,8 @@ def create_task(ctx: ServiceContext, engagement_id: str, cmd: CreateTask) -> dic
                     eng.id,
                     cmd.kind,
                     cmd.subject_id,
-                    cmd.title,
-                    cmd.note,
+                    ctx.scrub(cmd.title),
+                    ctx.scrub(cmd.note),
                     now_text(),
                     ctx.actor.id,
                 ),
@@ -267,7 +267,7 @@ def release(
         subject_id=task_id,
         engagement_id=eng.id,
     )
-    note = note.strip()[:2000]
+    note = ctx.scrub(note.strip())[:2000]
     with ctx.write() as conn:
         cur = conn.execute(
             "UPDATE review_task SET status = 'open', claimed_by = NULL, lease_expires_at = NULL,"
@@ -311,7 +311,7 @@ def close(
     if row["status"] in ("done", "cancelled"):
         raise InvalidTransition(f"task is already {row['status']}")
     with ctx.write():
-        close_for_subject_row(ctx, row, status, note.strip())
+        close_for_subject_row(ctx, row, status, ctx.scrub(note.strip()))
         ctx.audit(
             action=f"task.{status}",
             subject_type="review_task",

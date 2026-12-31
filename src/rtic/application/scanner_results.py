@@ -16,7 +16,6 @@ from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
 from rtic.domain.enums import Permission
 from rtic.errors import Conflict, NotFound, ValidationFailed
-from rtic.evidence.redaction import Redactor, load_or_create_key
 
 STATUSES = ("new", "dismissed", "promoted")
 SEVERITIES = ("critical", "high", "medium", "low", "informational")
@@ -255,7 +254,7 @@ def dismiss(ctx: ServiceContext, engagement_id: str, ids: list[str], reason: str
         subject_type="scanner_result",
         engagement_id=eng.id,
     )
-    reason = Redactor(load_or_create_key(ctx.paths.root)).scrub_unparsed(reason.strip())[:2000]
+    reason = ctx.scrub(reason.strip())[:2000]
     if not reason:
         raise ValidationFailed("dismissing a scanner result needs a reason")
     ids = _batch(ids)
