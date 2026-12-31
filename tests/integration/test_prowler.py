@@ -180,6 +180,23 @@ def test_an_account_outside_the_scope_is_quarantined_with_the_rule_it_needs() ->
 
 
 @pytest.mark.parametrize(
+    "name", ["1; touch x", "$(id)", "a b", "x\n rtic scope approve", "z" * 300]
+)
+def test_an_account_name_from_a_file_is_never_offered_as_a_command(
+    tmp_path: Path, name: str
+) -> None:
+    c, eid = workspace("aws:999999999999")
+
+    def rename(d: list[dict[str, Any]]) -> None:
+        for r in d:
+            r["cloud"]["account"]["uid"] = name
+
+    s = load(c, eid, tmp_path, rename)
+    assert s["accepted"] == 0
+    assert not [w for w in s["warnings"] if "add-rule" in w or name in w]
+
+
+@pytest.mark.parametrize(
     ("service", "kind", "area"),
     [
         ("s3", "AwsS3Bucket", "storage"),

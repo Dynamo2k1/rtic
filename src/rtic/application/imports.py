@@ -12,11 +12,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import stat
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal, get_args
 from urllib.parse import parse_qsl, urlsplit
@@ -94,6 +96,7 @@ AdapterName = Literal[
     "openapi",
     "burp",
     "nmap",
+    "nessus",
     "sharphound",
     "nuclei",
     "ffuf",
@@ -132,6 +135,10 @@ def adapter_for(name: str, *, base_url: str | None = None) -> Adapter:
             from rtic.ingestion.nmap import NmapAdapter  # noqa: PLC0415 - optional defusedxml
 
             return NmapAdapter()
+        if name == "nessus":
+            from rtic.ingestion.nessus import NessusAdapter  # noqa: PLC0415 - optional defusedxml
+
+            return NessusAdapter()
         if name == "sharphound":
             from rtic.ingestion.sharphound import SharpHoundAdapter  # noqa: PLC0415
 
@@ -139,7 +146,7 @@ def adapter_for(name: str, *, base_url: str | None = None) -> Adapter:
         if name in ("inventory-json", "inventory-csv"):
             return InventoryAdapter(name.split("-", 1)[1])
     except ImportError as exc:
-        extra = "openapi" if name == "openapi" else "burp"  # nmap also uses defusedxml
+        extra = "openapi" if name == "openapi" else "burp"  # nmap and nessus also use defusedxml
         raise ValidationFailed(
             f"the {name} adapter needs an optional dependency; install rtic[{extra}]",
             adapter=name,
@@ -150,6 +157,7 @@ def adapter_for(name: str, *, base_url: str | None = None) -> Adapter:
 
 
 MAX_SCRUBBED_TEXT = 4096
+MAX_TOOL_TEXT = 256 * 1024  # characters of one text from a scanner; longer ones are left out
 
 
 class _DryRun(Exception):  # control-flow signal for dry-run rollback
@@ -214,6 +222,14 @@ def _cap(text: str | None, limit: int) -> tuple[str | None, bool]:
     return text[:limit], True
 
 
+def _free_text(r: Redactor, text: str, limit: int = 4000) -> str:
+    """Text written by a tool or rule author. It is redacted as a whole and cut afterwards: a cut
+    text could end inside a secret that then no longer looks like one."""
+    if len(text) > MAX_TOOL_TEXT:
+        return f"[left out: a text of {len(text)} characters]"
+    return r.scrub_unparsed(text)[:limit]
+
+
 def _scrub_all(scrub: Callable[[str], str], value: Any) -> Any:
     if isinstance(value, str):
         # A cut text could end inside a secret that then no longer looks like one.
@@ -227,6 +243,7 @@ def _scrub_all(scrub: Callable[[str], str], value: Any) -> Any:
     return value
 
 
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._/@-]{0,199}")
 CLOUD_AREAS = ("storage", "database", "network", "compute", "keys")
 CLOUD_LABELS = {
     "account": "Account",
@@ -711,7 +728,7 @@ class _Importer:
                 "method": obs.method,
                 "url": _redact_url(r, obs.url),
                 "headers": [[k[:256], r.header(k, v)[:2048]] for k, v in obs.request_headers[:200]],
-                "media_type": obs.request_media_type,
+                "media_type": r.scrub_text(obs.request_media_type or "")[:200] or None,
                 "body": red_body,
                 "body_truncated": body_truncated or cut,
             },
@@ -720,12 +737,12 @@ class _Importer:
                 "headers": [
                     [k[:256], r.header(k, v)[:2048]] for k, v in obs.response_headers[:200]
                 ],
-                "media_type": obs.response_media_type,
+                "media_type": r.scrub_text(obs.response_media_type or "")[:200] or None,
                 "body_size": obs.response_body_size,
                 "body_sha256": obs.response_body_sha256,
                 "body_retained": False,
             },
-            "redirect_url": _redact_url(r, obs.redirect_url) if obs.redirect_url else None,
+            "redirect_url": _redact_url(r, obs.redirect_url)[:4096] if obs.redirect_url else None,
         }
         if obs.tool_report:
             content["tool_report"] = _scrub_all(r.scrub_unparsed, obs.tool_report)
@@ -842,11 +859,12 @@ class _Importer:
         scrub = self.r.scrub_text
         facts = {
             "service_name": obs.service_name,
-            "product": scrub(obs.product) if obs.product else None,
-            "version": scrub(obs.version) if obs.version else None,
+            "product": scrub(obs.product)[:200] if obs.product else None,
+            "version": scrub(obs.version)[:200] if obs.version else None,
             "tls": int(obs.tls),
         }
         ifc_key = f"{obs.transport}://{host}:{obs.port}"
+        keep = obs.port_only and self._service_identified(ifc_key)
         ifc_id, ifc_new = self._upsert(
             "interface",
             "ifc",
@@ -867,8 +885,7 @@ class _Importer:
             {
                 "last_seen_batch": self.batch,
                 "last_seen_at": seen_at,
-                "scheme": obs.service_name or "unknown",
-                **facts,
+                **({} if keep else {"scheme": obs.service_name or "unknown", **facts}),
             },
         )
         if ifc_new:
@@ -880,7 +897,8 @@ class _Importer:
             )
         self._edge("asset", asset_id, "exposes", "interface", ifc_id)
         self.asset_states.setdefault(asset_id, set()).add(ifc_key)
-        self.service_states[ifc_id] = {"transport": obs.transport, **facts}
+        if not keep:
+            self.service_states[ifc_id] = {"transport": obs.transport, **facts}
         self.service_observations[ifc_id] += 1
         self._link(rid, "asset", asset_id)
         self._link(rid, "interface", ifc_id)
@@ -898,7 +916,7 @@ class _Importer:
             "service": {
                 **facts,
                 "tls": obs.tls,
-                "extrainfo": scrub(obs.extrainfo) if obs.extrainfo else None,
+                "extrainfo": scrub(obs.extrainfo)[:200] if obs.extrainfo else None,
             },
             "cpe": list(obs.cpes)[:20],
         }
@@ -910,6 +928,15 @@ class _Importer:
             content,
             truncated=False,
             index_text=f"{ifc_key} {obs.service_name or 'unknown'} {facts['product'] or ''}",
+        )
+
+    def _service_identified(self, ifc_key: str) -> bool:
+        return bool(
+            self.conn.execute(
+                "SELECT 1 FROM interface WHERE engagement_id = ? AND identity_key = ?"
+                " AND coalesce(service_name, product, version) IS NOT NULL",
+                (self.eid, ifc_key),
+            ).fetchone()
         )
 
     def host(self, obs: HostObservation) -> None:
@@ -1091,9 +1118,14 @@ class _Importer:
         if admitted is None:
             if key not in self.refused_accounts:
                 self.refused_accounts.add(key)
+                # The name comes from the file, so it is only offered as part of a command when
+                # it cannot mean anything else to a shell.
                 self.stats.warn(
-                    f"{key[:200]} is not in the approved scope. If it should be, a person adds it"
-                    f" with: rtic scope add-rule <engagement> include --kind asset_id {key[:200]}"
+                    f"{key} is not in the approved scope. If it should be, a person adds it"
+                    f" with: rtic scope add-rule <engagement> include --kind asset_id {key}"
+                    if _PLAIN_NAME.fullmatch(key)
+                    else "a cloud account with an unusual name is not in the approved scope;"
+                    " see the quarantined entries"
                 )
             return
         rid, _ = admitted
@@ -1104,7 +1136,7 @@ class _Importer:
         self._link(rid, "entity", ent_id)
         # An ARN such as "...:secret:name" reads like a password in free text, so names get the
         # treatment of structured values.
-        resource = self.r.scrub_text(obs.resource)
+        resource = self.r.scrub_text(obs.resource)[:2000]
         region = self.r.scrub_text(obs.region)
         # A resource name that holds the account (most ARNs) also holds its region.
         between = "" if obs.account in obs.resource or not region else f"{region} "
@@ -1141,7 +1173,7 @@ class _Importer:
                 asset_id=asset_id,
                 place=place,
                 fields={
-                    "rule": self.r.scrub_unparsed(obs.check_id),
+                    "rule": _free_text(self.r, obs.check_id, 300),
                     "matcher": "",
                     "target": place[:2048],
                     "region": region,
@@ -1150,7 +1182,7 @@ class _Importer:
             return
         if obs.verdict == "pass" and obs.source_key in self._earlier_failures():
             self.now_passing.add(obs.source_key)
-        free = self.r.scrub_unparsed
+        free = partial(_free_text, self.r)
         self._write_evidence(
             rid,
             "cloud_check",
@@ -1164,14 +1196,14 @@ class _Importer:
                 "asset": {"kind": "cloud_account", "identity": key},
                 "entity": {"object_type": obs.area, "name": ent_name},
                 "check": {
-                    "check_id": free(obs.check_id),
-                    "title": free(obs.title),
+                    "check_id": free(obs.check_id, 300),
+                    "title": free(obs.title, 300),
                     "verdict": obs.verdict,
                     "severity": obs.severity,
                     "message": free(obs.message),
                     "region": region,
                     "resource": resource,
-                    "resource_type": free(obs.resource_type),
+                    "resource_type": free(obs.resource_type, 200),
                     "compliance": [free(x) for x in obs.compliance],
                 },
             },
@@ -1259,13 +1291,13 @@ class _Importer:
         op_id = self._known_operation(ifc_id, scrub(t.path or "/")) if web else None
         names = {scrub(k)[:200] for k, _ in parse_qsl(urlsplit(obs.target).query, True)}
         fields: dict[str, Any] = {
-            "rule": self.r.scrub_unparsed(obs.rule_id),
-            "matcher": self.r.scrub_unparsed(obs.matcher),
+            "rule": _free_text(self.r, obs.rule_id, 300),
+            "matcher": _free_text(self.r, obs.matcher, 300),
             "target": place[:2048],
             "parameters": sorted(names) if web else [],
         }
         if obs.fuzzed_parameter:
-            fields["fuzzed_parameter"] = self.r.scrub_unparsed(obs.fuzzed_parameter)
+            fields["fuzzed_parameter"] = _free_text(self.r, obs.fuzzed_parameter, 200)
         self._store_result(
             obs,
             rid,
@@ -1295,12 +1327,15 @@ class _Importer:
         url: str | None = None,
     ) -> None:
         """The result, this sighting of it and its evidence. ``fields`` decide what is the same."""
+
         # Text written by a rule author can quote a login or a header, so it gets the stricter
         # treatment of unparsed text.
-        free = self.r.scrub_unparsed
+        def free(text: str, limit: int = 4000) -> str:
+            return _free_text(self.r, text, limit)
+
         fingerprint = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
         latest = {
-            "title": free(obs.title),
+            "title": free(obs.title, 300),
             "severity": obs.severity,
             "cvss_vector": obs.cvss_vector,
             "cwe_id": obs.cwe_id,

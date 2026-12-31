@@ -92,6 +92,7 @@ def adapters(req: Request) -> list[dict[str, Any]]:
         ("openapi", "openapi"),
         ("burp", "burp"),
         ("nmap", "burp"),
+        ("nessus", "burp"),
         ("sharphound", ""),
         ("nuclei", ""),
         ("ffuf", ""),

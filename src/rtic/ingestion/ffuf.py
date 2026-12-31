@@ -126,7 +126,7 @@ class FfufAdapter:
             url=url,
             observed_at=saved_at,
             response_status=whole_number(row.get("status"), 100, 999),
-            response_media_type=first_text(row, "content-type")[:200] or None,
+            response_media_type=first_text(row, "content-type") or None,
             response_body_size=whole_number(row.get("length"), 0, 2**53),
             redirect_url=absolute_redirect(url, first_text(row, "redirectlocation")),
             evidence_kind="inventory_row",

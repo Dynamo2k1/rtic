@@ -146,7 +146,7 @@ class HarAdapter:
                     ).hexdigest()
             redirect = resp.get("redirectURL")
             if isinstance(redirect, str) and redirect:
-                obs.redirect_url = redirect[:4096]
+                obs.redirect_url = redirect
         try:
             split = urlsplit(url)
             query_pairs = parse_qsl(split.query, keep_blank_values=True)

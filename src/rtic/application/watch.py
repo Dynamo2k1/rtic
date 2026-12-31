@@ -48,7 +48,9 @@ def detect_format(path: Path, head: bytes) -> str | None:
     text = head.decode("utf-8", "ignore").lstrip("﻿ \t\r\n")
     if name.endswith(".har"):
         return "har"
-    if name.endswith(".xml"):
+    if name.endswith((".xml", ".nessus")):
+        if "<NessusClientData_v2" in text:
+            return "nessus"
         if "<nmaprun" in text:
             return "nmap"
         return "burp" if "<items" in text else None

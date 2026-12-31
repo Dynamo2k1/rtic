@@ -38,6 +38,8 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **Nessus importer** (`--format nessus`, docs/integrations/nessus.md): rated items become scanner results and open ports
+  become services. The scan policy and raw output are never stored.
 - **Prowler importer and a cloud pack** (`--format prowler`, `rtic pack install cloud`, docs/integrations/prowler.md,
   ADR-0017). A cloud account becomes six subjects with 25 obligations for AWS, Azure or Google Cloud. Failed checks are
   scanner results, also when they were muted; passed checks are evidence. A later pass is shown and closes nothing.
@@ -61,6 +63,8 @@ All notable changes to this project are documented here. The project follows sem
 - Installing a newer pack version no longer duplicates planned or assessed work (ADR-0015). A bare pack name in
   coverage filters covers all installed versions.
 ### Security
+- Long scanner texts are redacted before they are cut. Before, the cut could leave the first part of a key or token in the
+  database (scanner importers, unreleased versions only).
 - An import with a very long run of letters and dots could keep the redaction busy for minutes or hours. The search for
   e-mail addresses now needs time in proportion to the length.
 - Notes and reasons that people or agents type are redacted before they are stored, everywhere: blockers, "not

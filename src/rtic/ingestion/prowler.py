@@ -86,7 +86,7 @@ def _compliance(value: Any) -> tuple[str, ...]:
     out = []
     for framework, ids in list(_obj(value).items())[:40]:
         if isinstance(ids, list):
-            out.append(f"{str(framework)[:80]}: {', '.join(str(i) for i in ids[:20])[:200]}")
+            out.append(f"{framework}: {', '.join(str(i) for i in ids[:20])}")
     return tuple(out)
 
 
@@ -191,16 +191,16 @@ class ProwlerAdapter:
             region=region[:100],
             area="cluster" if provider == "kubernetes" else area_of(service, kind),
             service=service[:100],
-            resource=resource[:2000],
-            resource_type=kind[:200],
-            check_id=check[:300],
-            title=(first_text(info, "title") or check)[:300],
+            resource=resource,
+            resource_type=kind,
+            check_id=check,
+            title=(first_text(info, "title") or check),
             verdict=verdict,
             muted=row.get("status_id") == 3,
             severity=_SEVERITY.get(whole_number(row.get("severity_id"), 1, 5) or 0),
-            message=(first_text(row, "message") or first_text(row, "status_detail"))[:4000],
-            risk=first_text(row, "risk_details")[:4000],
-            remediation=first_text(_obj(row.get("remediation")), "desc")[:4000],
+            message=first_text(row, "message") or first_text(row, "status_detail"),
+            risk=first_text(row, "risk_details"),
+            remediation=first_text(_obj(row.get("remediation")), "desc"),
             compliance=_compliance(more.get("compliance")),
             observed_at=(
                 datetime.fromtimestamp(seconds, UTC).isoformat().replace("+00:00", "Z")

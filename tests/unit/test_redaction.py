@@ -194,10 +194,10 @@ def test_a_sentence_about_authorization_is_not_a_header() -> None:
 
 def test_header_scan_is_linear_on_hostile_input() -> None:
     r = Redactor(b"k" * 32)
-    start = time.perf_counter()
+    start = time.process_time()
     for unit in ("'Cookie: ", "Cookie: a=", "a=b;", "Authorization: ", "\n> ", "Cookie: a=b; "):
         r.scrub_unparsed(unit * 6000)
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
 
 
 @pytest.mark.parametrize(
@@ -223,6 +223,6 @@ def test_a_harmless_name_does_not_hide_the_secret_after_it(text: str) -> None:
 
 
 def test_scrubbing_long_chains_of_names_stays_fast() -> None:
-    started = time.perf_counter()
+    started = time.process_time()
     Redactor(KEY).scrub_unparsed("a:" * 200_000)
-    assert time.perf_counter() - started < 5
+    assert time.process_time() - started < 5

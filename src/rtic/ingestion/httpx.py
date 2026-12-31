@@ -143,7 +143,7 @@ class HttpxAdapter:
             url=url,
             observed_at=first_text(row, "timestamp")[:64] or None,
             response_status=whole_number(row.get("status_code", row.get("status-code")), 100, 999),
-            response_media_type=first_text(row, "content_type", "content-type")[:200] or None,
+            response_media_type=first_text(row, "content_type", "content-type") or None,
             response_body_size=whole_number(
                 row.get("content_length", row.get("content-length")), 0, 2**53
             ),

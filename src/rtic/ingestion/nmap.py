@@ -52,14 +52,10 @@ INFO = AdapterInfo(
     ),
 )
 
-_MAX_TEXT = 200
-
 
 def _text(value: str | None) -> str | None:
-    if value is None:
-        return None
-    value = value.strip()
-    return value[:_MAX_TEXT] if value else None
+    """Never cut here: the importer redacts first and cuts afterwards."""
+    return (value or "").strip() or None
 
 
 class NmapAdapter:

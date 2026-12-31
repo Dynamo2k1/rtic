@@ -18,8 +18,8 @@ git clone https://github.com/Dynamo2k1/rtic && cd rtic && uv sync --all-extras &
 ```
 
 ## What it does
-1. **Import** what your tools saved: HAR, Burp, OpenAPI, nmap, SharpHound, Nuclei, ffuf, httpx, subfinder, Prowler, or a
-   CSV or JSON list. RTIC checks every entry against the approved scope and removes secrets before it stores anything.
+1. **Import** what your tools saved: HAR, Burp, OpenAPI, nmap, Nessus, SharpHound, Nuclei, ffuf, httpx, subfinder, Prowler,
+   or a CSV or JSON list. RTIC checks every entry against the approved scope and removes secrets before it stores anything.
 2. **Plan** with control packs for web APIs, networks, Active Directory and cloud accounts. RTIC says for each place
    whether a check applies, does not apply, or is undecided, and why.
 3. **Record** attempts, with evidence. When the target changes, the results that depend on it become stale.

@@ -687,6 +687,7 @@ _ADAPTER_FOR_KIND = {
     "openapi": "openapi",
     "burp": "burp",
     "nmap": "nmap",
+    "nessus": "nessus",
     "sharphound": "sharphound",
     "nuclei": "nuclei",
     "ffuf": "ffuf",
@@ -836,9 +837,9 @@ def import_file_cmd(
         typer.Option(help="openapi only: resolves relative or missing server URLs."),
     ] = None,
 ) -> None:
-    """Import a HAR, OpenAPI, Burp XML, nmap XML, SharpHound, Nuclei, ffuf, httpx, subfinder,
-    Prowler or inventory file: redact, classify scope, commit atomically. Nothing is fetched or
-    contacted."""
+    """Import a HAR, OpenAPI, Burp XML, nmap XML, Nessus, SharpHound, Nuclei, ffuf, httpx,
+    subfinder, Prowler or inventory file: redact, classify scope, commit atomically. Nothing is
+    fetched or contacted."""
     from rtic.application.imports import import_file
     from rtic.errors import ValidationFailed
 

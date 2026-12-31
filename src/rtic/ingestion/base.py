@@ -110,6 +110,9 @@ class ServiceObservation:
     cpes: tuple[str, ...] = ()
     observed_at: str | None = None
     scanner: str = ""
+    # The tool saw an open port and says little about the service. Such an observation never
+    # replaces what a service scan identified.
+    port_only: bool = False
     warnings: list[str] = field(default_factory=list)
 
 
@@ -288,7 +291,7 @@ def text_list(value: Any) -> list[str]:
         value = value.split(",")
     if not isinstance(value, list):
         return []
-    return [v.strip()[:500] for v in value[:50] if isinstance(v, str) and v.strip()]
+    return [v.strip() for v in value[:50] if isinstance(v, str) and v.strip()]
 
 
 def whole_number(value: Any, low: int, high: int) -> int | None:

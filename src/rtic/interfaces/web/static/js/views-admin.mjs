@@ -422,6 +422,7 @@ const ADAPTERS = [
   ["openapi", "OpenAPI / Swagger (JSON or YAML)"],
   ["burp", "Burp Suite 'Save items' XML"],
   ["nmap", "nmap XML (-oX)"],
+  ["nessus", "Nessus export (.nessus)"],
   ["sharphound", "SharpHound JSON (users, computers, groups or domains)"],
   ["nuclei", "Nuclei JSON (-jsonl or -json-export)"],
   ["ffuf", "ffuf JSON (-of json)"],

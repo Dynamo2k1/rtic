@@ -235,7 +235,7 @@ class BurpAdapter:
             obs.response_body_sha256 = hashlib.sha256(resp_body).hexdigest()
             location = _header(resp_headers, "location")
             if location:
-                obs.redirect_url = location[:4096]
+                obs.redirect_url = location
         if obs.response_status is None and fields.get("status", "").isdigit():
             status = int(fields["status"])
             obs.response_status = status if 0 <= status <= 999 else None
