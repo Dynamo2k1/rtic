@@ -107,9 +107,9 @@ _VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 # A name before ':' or '='. Only the name is matched, so a harmless one ("https:", "url=") cannot
 # hide a sensitive one inside its value. Existing markers are matched first and left alone.
 _NAME_RE = re.compile(
-    MARKER_RE.pattern
-    + r"""|(?P<q>["']?)(?P<name>[A-Za-z0-9_.\-]{1,64})(?P=q)\s*[:=]\s*(?P<vq>["']?)"""
+    MARKER_RE.pattern + r"""|(?P<name>[A-Za-z0-9_.\-]{1,64})(?:\\*["'])?\s*[:=]"""
 )
+_VALUE_OPEN_RE = re.compile(r"""\s*\\*(?P<quote>["']?)""")
 _PLAIN_VALUE_RE = re.compile(r"""[^"'&\s,;}<>]{1,4096}""")
 _QUOTED_VALUE_RE = {q: re.compile(rf"[^{q}\r\n]{{1,4096}}") for q in "\"'"}
 # A header copied into free text: a line of an HTTP message, or a quoted one ('Cookie: a=b' in a
@@ -215,7 +215,10 @@ class Redactor:
             pos = m.end()
             if not m["name"] or not is_sensitive_name(m["name"]):
                 continue
-            v = (_QUOTED_VALUE_RE[m["vq"]] if m["vq"] else _PLAIN_VALUE_RE).match(text, pos)
+            opened = _VALUE_OPEN_RE.match(text, pos)
+            quote_char = opened["quote"] if opened else ""
+            value_re = _QUOTED_VALUE_RE[quote_char] if quote_char else _PLAIN_VALUE_RE
+            v = value_re.match(text, opened.end() if opened else pos)
             if not v:
                 continue
             pos = v.end()

@@ -209,6 +209,11 @@ def test_header_scan_is_linear_on_hostile_input() -> None:
         "note:password=RTICFAKE1",
         "a=b:c=d:secret=RTICFAKE1",
         'password="two words RTICFAKE1"',
+        'Example: "password": "RTICFAKE1"',
+        "Example:\n'password': 'RTICFAKE1'",
+        'data="token=RTICFAKE1"',
+        r"{\"password\": \"RTICFAKE1\"}",
+        'a = "b" : "secret" = "RTICFAKE1"',
     ],
 )
 def test_a_harmless_name_does_not_hide_the_secret_after_it(text: str) -> None:

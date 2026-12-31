@@ -300,7 +300,13 @@ def test_text_from_the_scanner_is_redacted_like_unparsed_text(tmp_path: Path) ->
         "reference": ["https://docs.example.test/?token=RTICFAKEref5"],
         "tags": ["password=RTICFAKEtag6"],
     }
-    row = {**base, "info": info, "matcher-name": "password=RTICFAKEm7"}
+    row = {
+        **base,
+        "info": info,
+        "matcher-name": "password=RTICFAKEm7",
+        "template-id": "x password=RTICFAKEid8",
+        "fuzzing_parameter": "password=RTICFAKEfp9",
+    }
     imp.import_file(c, eid, write(tmp_path, [row]), adapter="nuclei")
     dump = "\n".join(c.conn.iterdump())
     assert "RTICFAKE" not in dump

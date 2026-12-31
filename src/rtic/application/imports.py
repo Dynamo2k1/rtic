@@ -317,7 +317,7 @@ class _Importer:
                 self.eid,
                 self.batch,
                 idx,
-                self.r.scrub_text(key)[:300],
+                self.r.scrub_unparsed(key)[:300],
                 sha,
                 observed,
                 target,
@@ -1027,7 +1027,7 @@ class _Importer:
             "parameters": sorted(names) if web else [],
         }
         if obs.fuzzed_parameter:
-            fields["fuzzed_parameter"] = scrub(obs.fuzzed_parameter)
+            fields["fuzzed_parameter"] = free(obs.fuzzed_parameter)
         fingerprint = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
         latest = {
             "title": free(obs.title),
