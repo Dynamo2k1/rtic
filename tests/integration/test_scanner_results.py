@@ -284,3 +284,53 @@ def test_one_draft_can_hold_a_full_batch_of_long_results(tmp_path: Path) -> None
     f = sr.promote(c, eid, ids)
     assert len([x for x in f["links"] if x["link_type"] == "scanner_result"]) == sr.MAX_BATCH
     assert f"and {sr.MAX_BATCH - sr.MAX_PLACES} more" in f["description"]
+
+
+def test_text_from_the_scanner_is_redacted_like_unparsed_text(tmp_path: Path) -> None:
+    """Template text can quote a login or a header; pattern checks alone would miss these."""
+    c, eid = engagement_with_work()
+    base = rows_of()[4]
+    leak = "password=RTICFAKEpw1 and\nAuthorization: Bearer RTICFAKEtok2\nCookie: a=RTICFAKEck3"
+    info = {
+        **base["info"],
+        "name": "Login with password=RTICFAKEpw4",
+        "description": leak,
+        "remediation": leak,
+        "impact": leak,
+        "reference": ["https://docs.example.test/?token=RTICFAKEref5"],
+        "tags": ["password=RTICFAKEtag6"],
+    }
+    row = {**base, "info": info, "matcher-name": "password=RTICFAKEm7"}
+    imp.import_file(c, eid, write(tmp_path, [row]), adapter="nuclei")
+    dump = "\n".join(c.conn.iterdump())
+    assert "RTICFAKE" not in dump
+
+
+def test_a_very_large_result_stays_readable_and_restores(tmp_path: Path) -> None:
+    c, eid = engagement_with_work()
+    base = rows_of()[4]
+    big = '"\\\n' * 3000  # characters that grow when written as JSON
+    info = {
+        **base["info"],
+        **dict.fromkeys(("description", "remediation", "impact"), big),
+        "reference": [f"https://docs.example.test/{i}/{'r' * 480}" for i in range(50)],
+        "tags": [f"{i}{'t' * 490}" for i in range(50)],
+    }
+    imp.import_file(c, eid, write(tmp_path, [{**base, "info": info}]), adapter="nuclei")
+    content = c.conn.execute(
+        "SELECT content FROM evidence_artifact WHERE kind = 'scanner_result'"
+    ).fetchone()[0]
+    assert json.loads(content)["result"]["rule_id"] == base["template-id"]
+    inventory.rebuild_search_index(c, eid)
+
+
+def test_evidence_cut_at_the_size_limit_does_not_block_reindexing() -> None:
+    """Any adapter can reach the limit; the stored text is then not valid JSON."""
+    c, eid = engagement_with_work()
+    c.conn.execute(
+        "INSERT INTO evidence_artifact SELECT 'evd_' || substr(id, 5, 25) || 'Z', engagement_id,"
+        " import_batch_id, source_record_id, kind, media_type, original_sha256, original_size,"
+        " derived_sha256, derived_size, retention_class, 0, 1, redaction_policy,"
+        " substr(content, 1, 40), created_at FROM evidence_artifact LIMIT 1"
+    )
+    assert inventory.rebuild_search_index(c, eid)["evidence"] > 0

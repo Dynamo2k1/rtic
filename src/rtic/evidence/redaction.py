@@ -104,10 +104,14 @@ _VALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 
 # key: value / key=value pairs in unparsed text ("password": "x", token=x, secret: x)
-_KV_RE = re.compile(
-    r"""(?P<q>["']?)(?P<name>[A-Za-z0-9_.\-]{1,64})(?P=q)\s*(?P<sep>[:=])\s*"""
-    r"""(?P<vq>["']?)(?P<value>[^"'&\s,;}<>]{1,4096})(?P=vq)"""
+# A name before ':' or '='. Only the name is matched, so a harmless one ("https:", "url=") cannot
+# hide a sensitive one inside its value. Existing markers are matched first and left alone.
+_NAME_RE = re.compile(
+    MARKER_RE.pattern
+    + r"""|(?P<q>["']?)(?P<name>[A-Za-z0-9_.\-]{1,64})(?P=q)\s*[:=]\s*(?P<vq>["']?)"""
 )
+_PLAIN_VALUE_RE = re.compile(r"""[^"'&\s,;}<>]{1,4096}""")
+_QUOTED_VALUE_RE = {q: re.compile(rf"[^{q}\r\n]{{1,4096}}") for q in "\"'"}
 # A header copied into free text: a line of an HTTP message, or a quoted one ('Cookie: a=b' in a
 # curl command, "Authorization": "x" in code). Its value runs to the end of the line or quote.
 _HEADER_RE = re.compile(
@@ -195,22 +199,30 @@ class Redactor:
     def scrub_unparsed(self, text: str) -> str:
         """For bodies that could not be parsed: redact sensitive name/value pairs, then patterns."""
 
-        def kv(m: re.Match[str]) -> str:
-            if not is_sensitive_name(m.group("name")) or _REDACTED_VALUE_RE.fullmatch(m["value"]):
-                return m.group(0)
-            start, end = m.span("value")
-            whole = m.group(0)
-            offset = m.start()
-            red = self.marker(m.group("value"), "sensitive_field")
-            return whole[: start - offset] + red + whole[end - offset :]
-
         def xml(m: re.Match[str]) -> str:
             if not is_sensitive_name(m.group("name").split(":")[-1]):
                 return m.group(0)
             name = m.group("name")
             return f"<{name}>{self.marker(m.group('value'), 'sensitive_field')}</{name}>"
 
-        return self.scrub_text(_XML_RE.sub(xml, _KV_RE.sub(kv, self._pasted_headers(text))))
+        return self.scrub_text(_XML_RE.sub(xml, self._pairs(self._pasted_headers(text))))
+
+    def _pairs(self, text: str) -> str:
+        """Redact the value after every sensitive name."""
+        out: list[str] = []
+        done = pos = 0
+        while m := _NAME_RE.search(text, pos):
+            pos = m.end()
+            if not m["name"] or not is_sensitive_name(m["name"]):
+                continue
+            v = (_QUOTED_VALUE_RE[m["vq"]] if m["vq"] else _PLAIN_VALUE_RE).match(text, pos)
+            if not v:
+                continue
+            pos = v.end()
+            if not _REDACTED_VALUE_RE.fullmatch(v[0]):
+                out += [text[done : v.start()], self.marker(v[0], "sensitive_field")]
+                done = pos
+        return "".join([*out, text[done:]])
 
     def _pasted_headers(self, text: str) -> str:
         out: list[str] = []

@@ -198,3 +198,26 @@ def test_header_scan_is_linear_on_hostile_input() -> None:
     for unit in ("'Cookie: ", "Cookie: a=", "a=b;", "Authorization: ", "\n> ", "Cookie: a=b; "):
         r.scrub_unparsed(unit * 6000)
     assert time.perf_counter() - start < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://a.example.test/?token=RTICFAKE1",
+        "see https://a.example.test/cb?access_token=RTICFAKE1&state=2 for details",
+        "url=https://a.example.test/?api_key=RTICFAKE1",
+        "note:password=RTICFAKE1",
+        "a=b:c=d:secret=RTICFAKE1",
+        'password="two words RTICFAKE1"',
+    ],
+)
+def test_a_harmless_name_does_not_hide_the_secret_after_it(text: str) -> None:
+    out = Redactor(KEY).scrub_unparsed(text)
+    assert "RTICFAKE1" not in out and "[REDACTED:sensitive_field:" in out
+    assert Redactor(KEY).scrub_unparsed(out) == out  # markers are left alone
+
+
+def test_scrubbing_long_chains_of_names_stays_fast() -> None:
+    started = time.perf_counter()
+    Redactor(KEY).scrub_unparsed("a:" * 200_000)
+    assert time.perf_counter() - started < 5

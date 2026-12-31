@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The project follows sem
   `Cookie: a=1; b=2` kept every cookie after the first unless its name looked sensitive. Whole header values are now
   redacted, also in curl commands and code (policy `redaction/3`). Imported HAR and Burp headers were not affected.
   Text saved by earlier versions is not changed: search it for `Authorization` and `Cookie`, and rotate what you find.
+- **Redaction of secrets behind a harmless name.** In free text, the first query parameter of a URL
+  (`https://host/?token=…`), chained names (`note:password=…`) and quoted values with spaces kept their secret. They
+  are redacted now. As above, text saved by earlier versions is not changed: also search it for `token=`, `key=` and
+  `password`.
 - MCP setup mode: an agent can import files only from folders named with `--import-root` (none by default).
   **Existing `--allow-setup` configurations need this flag to import.**
 - MCP setup mode: `--engagement` now also blocks creating programs and engagements and installing packs.

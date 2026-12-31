@@ -504,9 +504,11 @@ def reindex_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict[str
             "SELECT id, title || ' ' || rule_id || ' ' || target FROM scanner_result"
             " WHERE engagement_id = ?"
         ),
-        # The same text the import pipeline indexes, per evidence kind.
+        # The same text the import pipeline indexes, per evidence kind. Evidence cut at the
+        # size limit is not valid JSON: it gets no search text instead of failing the rebuild.
         "evidence": (
-            "SELECT id, CASE kind"
+            "SELECT id, CASE CASE WHEN json_valid(content) THEN kind ELSE 'cut' END"
+            " WHEN 'cut' THEN ''"
             " WHEN 'service_scan' THEN json_extract(content, '$.transport') || '://' ||"
             " json_extract(content, '$.host') || ':' || json_extract(content, '$.port') || ' ' ||"
             " COALESCE(json_extract(content, '$.service.service_name'), 'unknown') || ' ' ||"
