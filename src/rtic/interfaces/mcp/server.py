@@ -68,8 +68,9 @@ Work like this
    Directory objects, cloud resources). list_scanner_results shows what scanners reported: claims
    to check, not findings.
 4. Record work the operator performed: submit_attempt_record(obligation_id, outcome, summary,
-   conditions, limitations, evidence_ids). In conditions say what was tried; in limitations say what
-   was not tried. Never turn a few failed attempts into "not vulnerable".
+   conditions, not_tried, evidence). In conditions say what was tried; in not_tried what was not.
+   Give each evidence a role (proof, or baseline = the normal result) and quote its exact words;
+   a quote that is not there is refused. Never turn a few failed attempts into "not vulnerable".
 5. Share what you notice: propose_observation, propose_obligation (a missing test), add_review_note.
 6. Several agents: list_review_tasks, claim_review_task before working on one (a lease; one winner),
    release_review_task when done or giving up.
@@ -108,7 +109,8 @@ PROMPTS: dict[str, tuple[str, str]] = {
         "Record work in RTIC engagement {eid}. Ask me what was tested if I have not said. Find the"
         " matching obligation with list_obligations or search_records. Then call"
         " submit_attempt_record with the outcome, the exact conditions (what was tried, as which"
-        " role, from where), the limitations (what was not tried), and evidence IDs. Use"
+        " role, from where), not_tried (what was not tried), and the evidence with its role: the"
+        " proof with an exact quote, and the baseline that shows the normal result. Use"
         " 'inconclusive' when the result does not settle the question.",
     ),
     "review_stale": (
@@ -126,6 +128,7 @@ OptText = Annotated[str, Field(max_length=4000)]
 Limit = Annotated[int, Field(ge=1, le=MAX_LIMIT)]
 Key = Annotated[str | None, Field(default=None, min_length=1, max_length=100)]
 EvidenceIds = Annotated[list[str] | None, Field(default=None, max_length=50)]
+EvidenceUses = Annotated[list[obl.EvidenceUse] | None, Field(default=None, max_length=50)]
 
 _READ = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
@@ -671,8 +674,12 @@ class RticMCP:
             limitations: OptText = "",
             evidence_ids: EvidenceIds = None,
             client_key: Key = None,
+            not_tried: OptText = "",
+            evidence: EvidenceUses = None,
         ) -> dict[str, Any]:
-            """Submit a proposed attempt record. It changes nothing until a human accepts it."""
+            """Submit a proposed attempt record. It changes nothing until a human accepts it.
+            evidence gives each piece a role (proof, baseline, context) and an exact quote;
+            evidence_ids is for evidence without either. The answer lists warnings to fix."""
             return await call(
                 lambda c: obl.submit_attempt_proposal(
                     c,
@@ -684,6 +691,8 @@ class RticMCP:
                         conditions=conditions,
                         limitations=limitations,
                         evidence_ids=list(evidence_ids or []),
+                        evidence=list(evidence or []),
+                        not_tried=not_tried,
                         client_key=client_key,
                     ),
                 ),

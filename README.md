@@ -47,7 +47,7 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
 - **Evidence:** redacted before storage, linked to its source file, safe to import twice. Burp and nmap imports are
   tested with files from the real tools; Nuclei so far only with synthetic files.
 - **Assessment:** five separate facts per check (applies, done, outcome, reviewed, still current). Attempts cannot be
-  edited, only repeated.
+  edited, only repeated. An attempt can quote its proof: RTIC refuses words that are not in the stored evidence.
 - **Changes:** `rtic import diff` explains what is new or changed since the last import, and which results are stale.
 - **Workbench:** `rtic ui` opens a local browser app: overview, coverage map, matrix, relationship graph, evidence,
   scanner results, findings, timeline and review queue. It works by keyboard and has dark and light themes.

@@ -17,7 +17,10 @@ import { chromium } from "playwright-core";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..", "..");
-const ART = join(HERE, "artifacts");
+// `part=2/3` runs the second of three parts, each with its own server and folder, so that parts can
+// run at the same time.
+const PART = /^part=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith("part=")) || "");
+const ART = join(HERE, PART ? `artifacts-${PART[1]}` : "artifacts");
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/snap/bin/chromium"].find(existsSync);
 const AXE = readFileSync(join(HERE, "node_modules", "axe-core", "axe.min.js"), "utf8");
 const FIX = join(ROOT, "fixtures", "synthetic");
@@ -101,9 +104,11 @@ async function view(page, v, query = "", eid = EID) {
 
 let expectedHttp = new Set();
 // `node run.mjs coverage graph` runs only the tests whose name contains one of the words.
-const ONLY = process.argv.slice(2);
+const ONLY = process.argv.slice(2).filter((a) => !a.startsWith("part="));
+let position = 0;
 async function test(name, fn, { allowHttp = [] } = {}) {
   if (ONLY.length && !ONLY.some((w) => name.includes(w))) return;
+  if (PART && position++ % Number(PART[2]) !== Number(PART[1]) - 1) return;
   expectedHttp = new Set(allowHttp);
   const before = problems.length;
   const t0 = Date.now();
@@ -230,12 +235,25 @@ await test("record an attempt and review it; coverage numbers follow the backend
   await page.click("#inspector button:has-text('Record attempt')");
   await page.selectOption("#dialog select[name=outcome]", "no_issue_observed");
   await page.fill("#dialog textarea[name=summary]", "Browser test: no issue observed under synthetic conditions");
-  await page.fill("#dialog input[name=evidence_ids]", seed.evidence_id);
-  await page.click("#dialog button:has-text('Record')");
+  await page.fill("#dialog textarea[name=not_tried]", "Admin accounts <b>x</b>");
+  await page.fill("#dialog input[name=proof]", seed.evidence_id);
+  await page.fill("#dialog textarea[name=quote]", "words that are not in the evidence");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('quote not found')");
+  const quote = (await api(page, `/e/${EID}/records/${seed.evidence_id}`)).result.record.content.request.url;
+  await page.fill("#dialog textarea[name=quote]", quote);
+  await page.screenshot({ path: join(ART, "shots", "attempt-dialog.png") });
+  await page.click("#dialog .dlg-foot button.primary");
   await page.waitForSelector("#dialog:not([open])", { state: "attached" });
   await page.waitForSelector("#inspector button:has-text('Review result')");
   let o = (await api(page, `/e/${EID}/obligations/${oid}`)).result;
   assert(o.execution === "completed" && o.outcome === "no_issue_observed" && o.attempt_records.length === 1, "attempt persisted");
+  assert((await page.locator("#inspector blockquote").textContent()) === quote, "the quote is shown");
+  await page.waitForSelector("#inspector .pill:has-text('quote matched')");
+  await page.waitForSelector("#inspector .notice:has-text('The conditions are missing')");
+  assert((await page.locator("#inspector b").count()) === 0, "typed text stays inert");
+  await page.locator("#inspector blockquote").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(ART, "shots", "attempt-proof.png") });
   await page.click("#inspector button:has-text('Review result')");
   await page.fill("#dialog textarea[name=reason]", "Evidence checked in browser test");
   await page.click("#dialog .dlg-foot button.primary");
@@ -255,7 +273,7 @@ await test("record an attempt and review it; coverage numbers follow the backend
   const rows = page.locator("#main table.grid caption:has-text('Obligations') ~ tbody tr");
   assert((await rows.count()) === after.evidence_reviewed_coverage.numerator, "tile links to exactly its records");
   await page.context().close();
-});
+}, { allowHttp: [400] }); // the altered quote
 
 await test("stale conclusions: dismiss a change record", async () => {
   const page = await newPage();

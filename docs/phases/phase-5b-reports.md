@@ -27,7 +27,8 @@ scripts/smoke.sh   → SMOKE OK (writes a Markdown and a CSV report)
 ## Limitations
 - GitHub-flavoured Markdown renderers auto-link bare `http://` URLs in free text (finding descriptions). Brackets,
   HTML and images are neutralized, so the visible text is always the URL itself, not a disguised link.
-- The HTML report (optional in §13) and PDF/DOCX are not implemented.
+- The HTML report was added later (R-EXP-07, R-EXP-08 in REQUIREMENTS.md). PDF comes from printing it. DOCX is not
+  implemented.
 - The CSV apostrophe prefix changes the cell text, by design. Spreadsheet users see a leading `'` on
   values that started with `= + - @`.
 - Test note: one full-suite run failed once and could not be reproduced in 11 further runs or by stress-running

@@ -288,6 +288,15 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
     )
     cov = rtic(home, "coverage", a)
     assert cov["evidence_reviewed_coverage"]["numerator"] == 1
+    # A quote is checked against the evidence, and a missing baseline is pointed out.
+    o = rtic(home, "obligation", "list", a, "--control", "WEBAPI-INPUT-VALIDATION", "--limit", "1")
+    ob2 = o["items"][0]
+    base = ("obligation", "attempt", a, ob2["id"], "issue_observed", "--summary", "s")
+    base += ("--expected-version", str(ob2["row_version"]), "--proof", ev, "--not-tried", "PUT")
+    code, refused = rtic(home, *base, "--quote", "not in the evidence", check=False)
+    assert code != 0 and "quote not found" in refused["error"]["message"]
+    seen = rtic(home, *base, "--quote", "https://app.example.test/")
+    assert [w["code"] for w in seen["warnings"]] == ["proof_without_baseline"]
     # An agent may propose but not record or review.
     code, _ = rtic(
         home,

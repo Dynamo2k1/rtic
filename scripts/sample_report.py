@@ -7,6 +7,7 @@ Refuses to run without RTIC_HOME, so it can never touch a real workspace by acci
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -38,10 +39,22 @@ FINDINGS = {
 
 
 def attempt(
-    c: ServiceContext, eid: str, o: dict[str, object], outcome: str, summary: str, evidence: str
+    c: ServiceContext,
+    eid: str,
+    o: dict[str, object],
+    outcome: str,
+    summary: str,
+    evidence_id: str,
+    **more: object,
 ) -> dict[str, object]:
     a = obl.AttemptInput.model_validate(
-        {"outcome": outcome, "summary": summary, "evidence_ids": [evidence]}
+        {
+            "outcome": outcome,
+            "summary": summary,
+            "conditions": "Synthetic: signed in as a normal user, from the internet.",
+            "evidence_ids": [evidence_id],
+            **more,
+        }
     )
     r = obl.record_attempt(c, eid, str(o["id"]), a, int(str(o["row_version"])))
     return obl.review_obligation(c, eid, str(o["id"]), "accepted", "synthetic", r["row_version"])
@@ -55,17 +68,35 @@ def main() -> int:
     subprocess.run([sys.executable, str(seed), "--workspace", "demo"], check=True)  # noqa: S603
     c = open_context(workspace_paths("demo"), "human:demo-operator")
     eid = c.conn.execute("SELECT engagement_id FROM finding LIMIT 1").fetchone()[0]
-    evidence = c.conn.execute(
-        "SELECT id FROM evidence_artifact WHERE engagement_id = ? AND kind = 'http_exchange'"
-        " ORDER BY id LIMIT 1",
+    first, second = c.conn.execute(
+        "SELECT id, content FROM evidence_artifact WHERE engagement_id = ?"
+        " AND kind = 'http_exchange' ORDER BY id LIMIT 2",
         (eid,),
-    ).fetchone()[0]
+    ).fetchall()
+    evidence = first["id"]
+    request = json.loads(first["content"])["request"]
+    proof = [
+        {
+            "evidence_id": evidence,
+            "role": "proof",
+            "quote": f"{request['method']} {request['url']}",
+        },
+        {"evidence_id": second["id"], "role": "baseline"},
+    ]
     todo = dict(FINDINGS)
     items = obl.list_obligations(c, eid, limit=200)["items"]
     for i, o in enumerate(x for x in items if x["state"] in ("open", "stale")):
         control = str(o["control_id"])
         if o["state"] == "open" and control in todo:
-            r = attempt(c, eid, o, "issue_observed", "Synthetic: the issue was observed.", evidence)
+            r = attempt(
+                c,
+                eid,
+                o,
+                "issue_observed",
+                "Synthetic: the issue was observed.",
+                evidence,
+                evidence=proof,
+            )
             draft = todo.pop(control).model_copy(
                 update={"attempt_ids": [r["deciding_attempt_id"]], "evidence_ids": [evidence]}
             )
@@ -76,7 +107,16 @@ def main() -> int:
                 c, eid, o["id"], "blocked", o["row_version"], blocker="Synthetic: no second account"
             )
         elif i % 9 != 7:
-            attempt(c, eid, o, "no_issue_observed", "Synthetic: no issue observed.", evidence)
+            gap = "Synthetic: administrator accounts." if i % 9 == 2 else ""
+            attempt(
+                c,
+                eid,
+                o,
+                "no_issue_observed",
+                "Synthetic: no issue observed.",
+                evidence,
+                not_tried=gap,
+            )
     for item in obl.list_findings(c, eid):
         if str(item["title"]).startswith("Synthetic: verbose") and item["status"] == "draft":
             f = obl.get_finding(c, eid, item["id"])

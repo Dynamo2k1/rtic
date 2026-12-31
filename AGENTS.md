@@ -25,6 +25,7 @@ scripts/smoke.sh              # end-to-end CLI smoke test in a throwaway RTIC_HO
 scripts/ci.sh                 # everything CI does, on a fresh clone of HEAD (commit first)
 cd tests/browser && npm ci && node run.mjs   # workbench browser tests (Chrome)
 cd tests/browser && node run.mjs coverage    # only browser tests whose name contains a word
+cd tests/browser && node run.mjs part=1/3    # one of three parts; run all three at the same time
 scripts/demo.sh [--reset]     # synthetic demo in its own RTIC_HOME, then the workbench
 ```
 

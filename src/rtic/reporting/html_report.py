@@ -319,11 +319,46 @@ def _finding(f: dict[str, Any], d: dict[str, Any]) -> Markup:
             ]
         ),
         prose("Description", f["description"]),
+        _proof(f["proof"]) or "",
         prose("Impact", f["impact"]),
         prose("Remediation", f["remediation"]),
         cls=f"finding {severity}",
         id=f["id"],
     )
+
+
+_QUOTE_CHECK = {
+    "matched": "Quote matched: these words are in the stored evidence.",
+    "not_found": "Quote not found in the stored evidence.",
+    "not_checked": "Quote could not be compared with the stored evidence.",
+}
+
+
+def _proof(uses: list[dict[str, Any]]) -> Markup | None:
+    """Named proof and baseline, with the quoted words. Matching text is not a judgment."""
+    if not uses:
+        return None
+    rows = []
+    order = {"proof": 0, "baseline": 1}
+    for u in sorted(uses, key=lambda u: order.get(u["role"], 2)):
+        check = _QUOTE_CHECK.get(u["quote_check"])
+        if u["in_baseline"]:
+            check = f"{check} The baseline holds them too."
+        rows.append(
+            join(
+                (
+                    tag(
+                        "p",
+                        tag("strong", (u["role"] or "evidence").capitalize()),
+                        " ",
+                        code(u["evidence_id"]),
+                    ),
+                    tag("blockquote", u["quote"]) if u["quote"] else "",
+                    tag("p", check, cls="soft") if check else "",
+                )
+            )
+        )
+    return join((tag("h4", "What shows it"), *rows))
 
 
 def _codes(ids: list[str]) -> Markup:
@@ -463,6 +498,28 @@ def _residual(d: dict[str, Any]) -> Markup:
         more = group["total"] - len(group["items"])
         if more:
             out.append(tag("p", f"{more} more are in the CSV and JSON reports."))
+    gaps = d["not_tried"]
+    if gaps["total"]:
+        out += [
+            tag("h3", f"Tested, with parts left out ({gaps['total']})"),
+            tag(
+                "p",
+                "These checks have an accepted result. Their tests did not try this:",
+                cls="soft",
+            ),
+            table(
+                "Parts left out",
+                ("Check", "Where", "Result", "Not tried"),
+                [
+                    (o["control_title"], subject(o), words(o["outcome"]), o["note"])
+                    for o in gaps["items"]
+                ],
+            ),
+        ]
+        if gaps["total"] > len(gaps["items"]):
+            out.append(
+                tag("p", f"{gaps['total'] - len(gaps['items'])} more are in the JSON report.")
+            )
     if d["not_applicable"]:
         out += [
             tag("h3", "Decided not to apply"),

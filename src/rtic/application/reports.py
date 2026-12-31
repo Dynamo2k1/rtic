@@ -170,6 +170,12 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
         f["contradicting"] = links["contradicting_evidence"]
         f["attempts"] = links["derived_from_attempt"]
         f["scanner_results"] = links["scanner_result"]
+        f["proof"] = [
+            {"attempt_id": a, **u}
+            for a in f["attempts"]
+            for u in obl.evidence_use(ctx, a)
+            if u["role"] in ("proof", "baseline") or u["quote"]
+        ]
         f["reviewed_by"] = _actor_label(ctx, f["reviewed_by"])
         f["cvss"] = obl.rating(f["cvss_vector"])
         out.append(f)
@@ -200,6 +206,23 @@ def _retests(ctx: ServiceContext, eid: str, rows: list[dict[str, Any]]) -> list[
         }
         for r in ctx.conn.execute(_RETEST_SQL, (eid, MAX_RETESTS))
     ]
+
+
+def _not_tried(ctx: ServiceContext, eid: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Accepted results that say what their test left out."""
+    gaps = {
+        r["id"]: r["not_tried"]
+        for r in ctx.conn.execute(
+            "SELECT id, not_tried FROM attempt WHERE engagement_id = ? AND not_tried != ''",
+            (eid,),
+        )
+    }
+    items = [
+        {**r, "note": gaps[r["deciding_attempt_id"]]}
+        for r in rows
+        if r["state"] == "reviewed" and r["deciding_attempt_id"] in gaps
+    ]
+    return {"total": len(items), "items": items[:MAX_RESIDUAL]}
 
 
 def _residual(rows: list[dict[str, Any]], reasons: dict[str, str]) -> dict[str, Any]:
@@ -377,6 +400,7 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         "coverage_trend": trend,
         "residual": _residual(rows, change_reasons),
         "not_applicable": _not_applicable(rows),
+        "not_tried": _not_tried(ctx, eng.id, rows),
         "retests": retests,
         "findings": {
             "confirmed": [f for f in findings if f["status"] == "confirmed"],
@@ -443,7 +467,8 @@ _TYPED_TEXT: dict[str, tuple[str, tuple[str, ...]]] = {
             "review_note",
         ),
     ),
-    "attempt": ("id", ("summary", "conditions", "limitations")),
+    "attempt": ("id", ("summary", "conditions", "limitations", "not_tried")),
+    "attempt_evidence": ("attempt_id", ("quote",)),
     "assessment_obligation": (
         "id",
         ("applicability_rationale", "na_reason", "blocker", "owner"),
@@ -514,6 +539,12 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         _possible_secrets(ctx, eid),
     )
     add(
+        "quote_not_found",
+        "fix",
+        "Confirmed findings with a quote that is not in the evidence it names.",
+        [f["id"] for f in confirmed if any(u["quote_check"] == "not_found" for u in f["proof"])],
+    )
+    add(
         "finding_incomplete",
         "fix",
         "Confirmed findings without a severity, description, impact or remediation.",
@@ -542,6 +573,16 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
             if r["applicability"] == "applicable"
             and r["outcome"] == "issue_observed"
             and r["id"] not in linked
+        ],
+    )
+    add(
+        "proof_without_baseline",
+        "open",
+        "Confirmed findings with a proof but no baseline: nothing shows the normal result.",
+        [
+            f["id"]
+            for f in confirmed
+            if {u["role"] for u in f["proof"]} & {"proof", "baseline"} == {"proof"}
         ],
     )
     drafts = data["findings"]["unconfirmed"]

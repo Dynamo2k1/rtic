@@ -282,6 +282,22 @@ def render_markdown(d: dict[str, Any]) -> str:
         ):
             if f[key]:
                 lines += ["", f"**{label}**  ", md_text(f[key])]
+        if f["proof"]:
+            lines += [
+                "",
+                md_table(
+                    ["Evidence", "Role", "Quoted words", "Check"],
+                    [
+                        [
+                            md_code(u["evidence_id"]),
+                            md_cell(u["role"] or "not stated"),
+                            md_code(u["quote"]) if u["quote"] else "",
+                            md_cell(_QUOTE_CHECK.get(u["quote_check"], "")),
+                        ]
+                        for u in f["proof"]
+                    ],
+                ),
+            ]
     scan = d["scanner_results"]
     if scan["total"]:
         n = scan["by_status"]
@@ -339,6 +355,25 @@ def render_markdown(d: dict[str, Any]) -> str:
         )
         if att[key]["truncated"]:
             lines.append(f"\n(first {len(items)} shown; the CSV export lists all)")
+    gaps = d["not_tried"]
+    if gaps["total"]:
+        lines += [
+            "",
+            f"### Tested, with parts left out ({gaps['total']})",
+            md_table(
+                ["Obligation", "Control", "Subject", "Outcome", "Not tried"],
+                [
+                    [
+                        md_code(o["id"]),
+                        md_code(o["control_id"]),
+                        md_code(_subject_text(o)),
+                        md_cell(o["outcome"]),
+                        md_cell(o["note"]),
+                    ]
+                    for o in gaps["items"]
+                ],
+            ),
+        ]
     lines += [
         "",
         "## Definitions",
@@ -351,6 +386,13 @@ def render_markdown(d: dict[str, Any]) -> str:
     lines += [f"- {md_text(x)}" for x in d["limitations"]]
     lines.append("")
     return "\n".join(lines)
+
+
+_QUOTE_CHECK = {
+    "matched": "Quote matched",
+    "not_found": "Quote not found",
+    "not_checked": "Quote could not be compared",
+}
 
 
 def _basis(f: dict[str, Any]) -> str:

@@ -167,12 +167,16 @@ async function obligation(id) {
       kv([
         ["Conditions", a.conditions || null],
         ["Limitations", a.limitations || null],
-        ["Evidence", a.evidence?.length ? h("span", {}, a.evidence.map((e) => [idLink(e), " "])) : "none linked"],
+        ["Not tried", a.not_tried || null],
+        ["Evidence", a.evidence_use.length ? a.evidence_use.map(evidenceUse) : "none linked"],
         ["Performed", fmtTime(a.performed_at)],
         ["By", `${actorLabel(a.created_by)} at ${fmtTime(a.created_at)}`],
         ["Source", a.source || null],
       ]),
     );
+    if (a.warnings.length) {
+      box.append(h("div", { class: "notice" }, h("strong", {}, "Look at this twice"), h("ul", {}, a.warnings.map((w) => h("li", {}, w.message)))));
+    }
     if (a.status === "proposed") {
       box.append(
         h("div", { class: "actions" }, h("button", {
@@ -192,6 +196,24 @@ async function obligation(id) {
   return wrap;
 }
 
+const QUOTE_CHECK = {
+  matched: ["ok", "quote matched", "These words are in the stored evidence. Whether they show a problem is for you to judge."],
+  not_found: ["bad", "quote not found", "These words are not in the stored evidence."],
+  not_checked: ["warn", "quote not compared", "The evidence was cut at the size limit, or the quote held a secret."],
+};
+
+function evidenceUse(u) {
+  const [tone, label, title] = QUOTE_CHECK[u.quote_check] || [];
+  return h(
+    "div",
+    {},
+    u.role ? h("strong", {}, `${u.role} `) : null,
+    idLink(u.evidence_id),
+    label ? h("span", {}, " ", h("span", { class: `pill ${tone}`, title }, label)) : null,
+    u.quote ? h("blockquote", { class: "quote" }, u.quote) : null,
+  );
+}
+
 function events(items) {
   if (!items.length) return h("p", { class: "muted" }, "No events.");
   return h("ul", { class: "events" }, items.map((e) => h("li", {}, h("div", {}, e.text), h("div", { class: "muted" }, `${fmtTime(e.at)} · ${actorLabel(e.who)}`))));
@@ -206,23 +228,34 @@ function attemptDialog(o) {
       { name: "outcome", label: "Outcome", type: "select", required: true, options: [["no_issue_observed", "no issue observed"], ["issue_observed", "issue observed"], ["inconclusive", "inconclusive"]] },
       { name: "summary", label: "Summary", type: "textarea", required: true },
       { name: "conditions", label: "Conditions (role, data, environment)", type: "textarea" },
+      { name: "not_tried", label: "Not tried", type: "textarea", hint: "Variants this test left out, such as other roles or methods. The report lists them." },
       { name: "limitations", label: "Limitations", type: "textarea" },
-      { name: "evidence_ids", label: "Evidence IDs", hint: "Space- or comma-separated evd_ IDs from this engagement. Evidence-reviewed coverage needs at least one.", placeholder: "evd_…" },
+      { name: "proof", label: "Proof: evidence ID", hint: "The evidence that shows the result.", placeholder: "evd_…" },
+      { name: "quote", label: "Quote from the proof", type: "textarea", max: 2000, hint: "The exact words that show it. RTIC checks that they are there." },
+      { name: "baseline", label: "Baseline: evidence ID", hint: "What the normal result looks like, for comparison.", placeholder: "evd_…" },
+      { name: "evidence_ids", label: "Other evidence IDs", hint: "Space- or comma-separated evd_ IDs from this engagement. Evidence-reviewed coverage needs at least one.", placeholder: "evd_…" },
     ],
     submitLabel: "Record",
-    onSubmit: (v) =>
-      act(
+    onSubmit: (v) => {
+      if (v.quote && !v.proof) throw new Error("A quote needs the ID of the evidence it is from.");
+      const evidence = [];
+      if (v.proof) evidence.push({ evidence_id: v.proof, role: "proof", quote: v.quote || null });
+      if (v.baseline) evidence.push({ evidence_id: v.baseline, role: "baseline" });
+      return act(
         api.post(`${E()}/obligations/${o.id}/attempt`, {
           outcome: v.outcome,
           summary: v.summary,
           conditions: v.conditions,
           limitations: v.limitations,
+          not_tried: v.not_tried,
           evidence_ids: v.evidence_ids.split(/[\s,]+/).filter(Boolean),
+          evidence,
           retest,
           expected_row_version: o.row_version,
         }),
         "Attempt recorded",
-      ),
+      );
+    },
   });
 }
 

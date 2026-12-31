@@ -1424,7 +1424,17 @@ def obligation_attempt(
     expected_version: _Expected,
     conditions: Annotated[str, typer.Option()] = "",
     limitations: Annotated[str, typer.Option()] = "",
+    not_tried: Annotated[str, typer.Option(help="Variants this test left out.")] = "",
     evidence: Annotated[list[str] | None, typer.Option(help="Evidence id (repeat).")] = None,
+    proof: Annotated[
+        str | None, typer.Option(help="Evidence id that shows the result.", metavar="EVD")
+    ] = None,
+    quote: Annotated[
+        str | None, typer.Option(help="Exact words in the proof. Refused when not there.")
+    ] = None,
+    baseline: Annotated[
+        str | None, typer.Option(help="Evidence id of the normal result.", metavar="EVD")
+    ] = None,
     retest: Annotated[bool, typer.Option("--retest")] = False,
     propose: Annotated[bool, typer.Option("--propose", help="Record as a proposal only.")] = False,
 ) -> None:
@@ -1435,6 +1445,12 @@ def obligation_attempt(
         submit_attempt_proposal,
     )
 
+    if quote and not proof:
+        raise typer.BadParameter("--quote needs --proof <evidence id>")
+    use = [{"evidence_id": proof, "role": "proof", "quote": quote}] if proof else []
+    if baseline:
+        use.append({"evidence_id": baseline, "role": "baseline", "quote": None})
+
     def go(s: Any) -> Any:
         a = AttemptInput.model_validate(
             {
@@ -1442,7 +1458,9 @@ def obligation_attempt(
                 "summary": summary,
                 "conditions": conditions,
                 "limitations": limitations,
+                "not_tried": not_tried,
                 "evidence_ids": evidence or [],
+                "evidence": use,
                 "retest": retest,
             }
         )
@@ -1465,6 +1483,7 @@ def obligation_attempt(
                         "review",
                         "status",
                         "row_version",
+                        "warnings",
                         "note",
                     )
                     if k in o

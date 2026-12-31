@@ -307,7 +307,9 @@ class AttemptBody(_In):
     summary: str = Field(min_length=1, max_length=10_000)
     conditions: str = Field(default="", max_length=10_000)
     limitations: str = Field(default="", max_length=10_000)
+    not_tried: str = Field(default="", max_length=10_000)
     evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+    evidence: list[obligations.EvidenceUse] = Field(default_factory=list, max_length=100)
     retest: bool = False
     expected_row_version: int
 

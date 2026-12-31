@@ -589,3 +589,40 @@ def test_declared_operations_over_mcp_v12() -> None:
     )
     body = payload(detail)
     assert body["untrusted_content"] is True
+
+
+def test_attempt_evidence_has_roles_and_checked_quotes() -> None:
+    paths, eid, _ = seeded()
+    c = helpers.ctx(paths)
+    ob = obl.list_obligations(c, eid, filters={"applicability": "applicable"}, limit=1)["items"][0]
+    evd = c.conn.execute(
+        "SELECT id FROM evidence_artifact WHERE content LIKE '%/api/items?page=1%'"
+    ).fetchone()[0]
+    c.close()
+    server = RticMCP(paths, "agent:claude-code")
+
+    def submit(quote: str, **kw: Any) -> tuple[str, dict[str, Any]]:
+        return (
+            "submit_attempt_record",
+            {
+                "engagement_id": eid,
+                "obligation_id": ob["id"],
+                "outcome": "issue_observed",
+                "summary": "s",
+                "evidence": [{"evidence_id": evd, "role": "proof", "quote": quote, **kw}],
+            },
+        )
+
+    good, altered, unknown = run(
+        session(
+            server,
+            [
+                submit("https://app.example.test/api/items?page=1"),
+                submit("https://app.example.test/api/items?page=2"),
+                submit("https://app.example.test/api/items?page=1", verified=True),
+            ],
+        )
+    )
+    assert [w["code"] for w in payload(good)["result"]["warnings"]] == ["proof_without_baseline"]
+    assert altered.is_error and "quote not found" in altered.content[0].text
+    assert unknown.is_error

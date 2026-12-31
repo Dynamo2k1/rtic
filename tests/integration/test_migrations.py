@@ -149,7 +149,8 @@ def test_upgrade_from_a_real_schema5_workspace(tmp_path: Path) -> None:
     # Constraints survive the rebuilds.
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute(
-            "INSERT INTO attempt_evidence SELECT engagement_id, attempt_id, 'evd_missing'"
+            "INSERT INTO attempt_evidence(engagement_id, attempt_id, evidence_id)"
+            " SELECT engagement_id, attempt_id, 'evd_missing'"
             " FROM attempt_evidence LIMIT 1"
         )
     with pytest.raises(sqlite3.IntegrityError, match="immutable"):

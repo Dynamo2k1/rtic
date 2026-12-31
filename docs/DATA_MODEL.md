@@ -83,5 +83,11 @@ The source of truth is `src/rtic/storage/migrations/*.sql`, and this page summar
 `parameter` and `evidence_artifact` were rebuilt with SQLite's 12-step procedure. The migration runs with foreign
 keys off and must pass `PRAGMA foreign_key_check` before it commits.
 
+## Implemented (migration 0011: proof)
+| Change | Purpose |
+|---|---|
+| `attempt_evidence.role`, `.quote` | What a piece of evidence is for (`proof`, `baseline`, `context`) and the words in it that show the result. NULL = not stated. The comparison with the evidence runs on every read and is never stored |
+| `attempt.not_tried` | Variants the test left out. NULL = recorded before RTIC asked |
+
 ## Planned (later migrations, not yet implemented)
 Hypotheses as a separate type, retention and purge workflows. See spec §7 and ROADMAP.md.

@@ -7,7 +7,7 @@ import re
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
@@ -30,6 +30,7 @@ from rtic.domain.obligations import (
     Review,
 )
 from rtic.errors import Conflict, InvalidTransition, NotFound, ValidationFailed
+from rtic.evidence.quotes import MAX_QUOTE, MIN_QUOTE, QuoteCheck, check_quote
 from rtic.evidence.redaction import Redactor, load_or_create_key
 from rtic.methodology.packs import (
     EntityFacts,
@@ -751,11 +752,15 @@ def get_obligation(ctx: ServiceContext, engagement_id: str, obligation_id: str) 
         }
         for r in ctx.conn.execute(
             "SELECT id, status, source, outcome, performed_at, summary, conditions, limitations,"
+            " not_tried,"
             " accepted_from, is_retest, subject_version_id, created_at, created_by FROM attempt"
             " WHERE obligation_id = ? ORDER BY created_at, id",
             (ob["id"],),
         )
     ]
+    for a in ob["attempt_records"]:
+        a["evidence_use"] = evidence_use(ctx, a["id"])
+        a["warnings"] = attempt_warnings(a, a["evidence_use"])
     ob["change_records"] = [
         dict(r)
         for r in ctx.conn.execute(
@@ -934,13 +939,24 @@ def set_execution(
     return _load(ctx, eng.id, ob["id"])
 
 
+class EvidenceUse(BaseModel):
+    """What one piece of evidence is for, and the words in it that show the result."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    evidence_id: str = Field(max_length=64)
+    role: Literal["proof", "baseline", "context"] | None = None
+    quote: str | None = Field(default=None, min_length=MIN_QUOTE, max_length=MAX_QUOTE)
+
+
 class AttemptInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     outcome: Outcome
     summary: str = Field(min_length=1, max_length=10_000)
     conditions: str = Field(default="", max_length=10_000)
     limitations: str = Field(default="", max_length=10_000)
+    not_tried: str = Field(default="", max_length=10_000)
     evidence_ids: list[str] = Field(default_factory=list, max_length=100)
+    evidence: list[EvidenceUse] = Field(default_factory=list, max_length=100)
     performed_at: str | None = None
     retest: bool = False
     client_key: str | None = Field(default=None, min_length=1, max_length=100)
@@ -960,6 +976,98 @@ def _check_evidence(ctx: ServiceContext, eid: str, ids: list[str]) -> list[str]:
     return clean
 
 
+def _evidence_use(ctx: ServiceContext, eid: str, a: AttemptInput) -> list[EvidenceUse]:
+    """The evidence of an attempt, each piece once. A quote that is not there is refused."""
+    use = {u.evidence_id: u for u in a.evidence}
+    if len(use) != len(a.evidence):
+        raise ValidationFailed("the same evidence is listed twice; give each piece one role")
+    for evd in a.evidence_ids:
+        use.setdefault(evd, EvidenceUse(evidence_id=evd))
+    out = []
+    for evd in _check_evidence(ctx, eid, list(use)):
+        u = use[evd]
+        if u.quote:
+            u = u.model_copy(update={"quote": ctx.scrub(u.quote)})
+            if _quote_check(ctx, evd, str(u.quote)) == "not_found":
+                raise ValidationFailed(
+                    "quote not found in the evidence; copy the exact words from get_record or the"
+                    " evidence view, or leave the quote out",
+                    evidence_id=evd,
+                )
+        out.append(u)
+    return out
+
+
+def _quote_check(ctx: ServiceContext, evidence_id: str, quote: str) -> QuoteCheck:
+    row = ctx.conn.execute(
+        "SELECT content, truncated FROM evidence_artifact WHERE id = ?", (evidence_id,)
+    ).fetchone()
+    return check_quote(quote, row["content"], truncated=bool(row["truncated"]))
+
+
+def evidence_use(ctx: ServiceContext, attempt_id: str) -> list[dict[str, Any]]:
+    """Roles and quotes of an attempt. Quotes are compared again on every read."""
+    use = [
+        dict(r)
+        for r in ctx.conn.execute(
+            "SELECT evidence_id, role, quote FROM attempt_evidence WHERE attempt_id = ?"
+            " ORDER BY evidence_id",
+            (attempt_id,),
+        )
+    ]
+    baselines = [u["evidence_id"] for u in use if u["role"] == "baseline"]
+    for u in use:
+        quote = u["quote"]
+        u["quote_check"] = _quote_check(ctx, u["evidence_id"], quote) if quote else None
+        u["in_baseline"] = bool(quote and u["role"] != "baseline") and any(
+            _quote_check(ctx, b, quote) == "matched" for b in baselines
+        )
+    return use
+
+
+_WARNINGS = {
+    "quote_not_found": "A quote is not in the evidence it names.",
+    "quote_not_checked": "A quote could not be compared: the evidence was cut at the size limit, or"
+    " the quote held a secret.",
+    "quote_in_baseline": "The quoted words are also in the baseline, so they do not show a"
+    " difference.",
+    "no_proof": "No evidence is marked as the proof of this issue.",
+    "proof_without_baseline": "The proof has no baseline: nothing shows what the normal result"
+    " looks like.",
+    "no_conditions": "The conditions are missing: as whom, from where and with what data.",
+    "not_tried_unknown": "It does not say what was not tried.",
+}
+
+
+def attempt_warnings(attempt: dict[str, Any], use: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """What a reviewer should look at twice. A warning never blocks and never decides."""
+    checks = {u["quote_check"] for u in use}
+    roles = {u["role"] for u in use}
+    found = [c for c in ("not_found", "not_checked") if c in checks]
+    codes = [f"quote_{c}" for c in found]
+    if any(u["in_baseline"] for u in use):
+        codes.append("quote_in_baseline")
+    if attempt["not_tried"] is not None:  # older attempts were never asked for the rest
+        if attempt["outcome"] == Outcome.ISSUE_OBSERVED.value:
+            if "proof" not in roles:
+                codes.append("no_proof")
+            elif "baseline" not in roles:
+                codes.append("proof_without_baseline")
+        elif attempt["outcome"] == Outcome.NO_ISSUE_OBSERVED.value:
+            if not attempt["conditions"]:
+                codes.append("no_conditions")
+            if not attempt["not_tried"]:
+                codes.append("not_tried_unknown")
+    return [{"code": c, "message": _WARNINGS[c]} for c in codes]
+
+
+def _warnings_of(ctx: ServiceContext, attempt_id: str) -> list[dict[str, str]]:
+    row = ctx.conn.execute(
+        "SELECT outcome, conditions, not_tried FROM attempt WHERE id = ?", (attempt_id,)
+    ).fetchone()
+    return attempt_warnings(dict(row), evidence_use(ctx, attempt_id))
+
+
 def _insert_attempt(
     ctx: ServiceContext,
     eid: str,
@@ -972,15 +1080,15 @@ def _insert_attempt(
 ) -> str:
     if a.outcome is Outcome.UNSET:
         raise ValidationFailed("an attempt must state its outcome")
-    evidence = _check_evidence(ctx, eid, a.evidence_ids)
+    evidence = _evidence_use(ctx, eid, a)
     performed = to_text(parse_user_datetime(a.performed_at)) if a.performed_at else now_text()
     r = Redactor(load_or_create_key(ctx.paths.root))
     aid = new_id("att")
     ctx.conn.execute(
         "INSERT INTO attempt(id, engagement_id, obligation_id, status, source, outcome,"
         " performed_at, summary, conditions, limitations, accepted_from, is_retest, created_at,"
-        " created_by, client_key, subject_version_id)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " created_by, client_key, subject_version_id, not_tried)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             aid,
             eid,
@@ -998,11 +1106,13 @@ def _insert_attempt(
             ctx.actor.id,
             a.client_key if status == "proposed" else None,
             _latest_version(ctx, _subject_of(ctx, oid)),
+            r.scrub_unparsed(a.not_tried),
         ),
     )
     ctx.conn.executemany(
-        "INSERT INTO attempt_evidence(engagement_id, attempt_id, evidence_id) VALUES (?, ?, ?)",
-        [(eid, aid, e) for e in evidence],
+        "INSERT INTO attempt_evidence(engagement_id, attempt_id, evidence_id, role, quote)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [(eid, aid, u.evidence_id, u.role, u.quote) for u in evidence],
     )
     return aid
 
@@ -1037,11 +1147,11 @@ def record_attempt(
             detail={
                 "obligation_id": ob["id"],
                 "outcome": a.outcome.value,
-                "evidence": len(a.evidence_ids),
+                "evidence": len({*a.evidence_ids, *(u.evidence_id for u in a.evidence)}),
                 "retest": a.retest,
             },
         )
-    return _load(ctx, eng.id, ob["id"])
+    return {**_load(ctx, eng.id, ob["id"]), "warnings": _warnings_of(ctx, aid)}
 
 
 def _check_attemptable(ob: dict[str, Any]) -> None:
@@ -1154,6 +1264,7 @@ def submit_attempt_proposal(
         "attempt_id": aid,
         "status": "proposed",
         "obligation_id": ob["id"],
+        "warnings": _warnings_of(ctx, aid),
         "note": "Proposal recorded. It does not change the obligation until a human accepts it.",
     }
 
@@ -1183,11 +1294,13 @@ def accept_attempt_proposal(
         summary=row["summary"],
         conditions=row["conditions"],
         limitations=row["limitations"],
+        not_tried=row["not_tried"] or "",
         performed_at=row["performed_at"],
-        evidence_ids=[
-            e[0]
+        evidence=[
+            EvidenceUse(**dict(e))
             for e in ctx.conn.execute(
-                "SELECT evidence_id FROM attempt_evidence WHERE attempt_id = ?", (attempt_id,)
+                "SELECT evidence_id, role, quote FROM attempt_evidence WHERE attempt_id = ?",
+                (attempt_id,),
             )
         ],
         retest=bool(row["is_retest"]),

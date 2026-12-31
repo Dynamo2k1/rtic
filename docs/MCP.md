@@ -16,7 +16,8 @@ are not available together with `--engagement`.
 **v1.5**: `list_obligations` is concise by default (fields that decide the next step, empty values left out;
 `detail="full"` returns every column) and filters by `state` and `asset_id`. `get_coverage(by_control=true)` adds
 state counts per control. Answers stay below 48,000 bytes; a longer single record is shortened, marked with
-`shortened`. Four prompts were added. Server instructions put the safety rules first and stay below the length at
+`shortened`. `submit_attempt_record` takes `evidence` with roles and exact quotes, and `not_tried`; its answer lists
+`warnings`. Four prompts were added. Server instructions put the safety rules first and stay below the length at
 which clients cut them.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
@@ -71,7 +72,7 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `get_task_status` | read (v1.1) | `engagement_id`, `task_id` | One task |
 | `claim_review_task` | coordination (v1.1) | `engagement_id`, `task_id`, `lease_seconds`=900 (60–7200) | Claimed task. Atomic: concurrent claims produce one winner, the others get `conflict`. The holder may renew, and an expired lease can be taken over |
 | `release_review_task` | coordination (v1.1) | `engagement_id`, `task_id`, `note`="" | Task open again; holder only (`conflict` otherwise) |
-| `submit_attempt_record` | draft | `engagement_id`, `obligation_id`, `outcome`, `summary`, `conditions`?, `limitations`?, `evidence_ids`=[], `client_key`? | Proposed attempt. It changes nothing until a human accepts it |
+| `submit_attempt_record` | draft | `engagement_id`, `obligation_id`, `outcome`, `summary`, `conditions`?, `limitations`?, `not_tried`?, `evidence`=[] (`evidence_id`, `role`: proof, baseline or context, `quote`), `evidence_ids`=[], `client_key`? | Proposed attempt with `warnings`. A quote that is not in the evidence is refused. It changes nothing until a human accepts it |
 
 ## Setup tools (v1.3, opt-in)
 Registered only when the operator launches the server with `--allow-setup` (env `RTIC_MCP_ALLOW_SETUP=1`).
