@@ -125,8 +125,11 @@ _FREE_TEXT = ("source_ref", "notes", "constraints_text", "retention_text")
 
 
 def _scrubbed(ctx: ServiceContext, fields: DraftFields) -> DraftFields:
-    text = {k: ctx.scrub(v) for k in _FREE_TEXT if (v := getattr(fields, k))}
-    return fields.model_copy(update=text)
+    clean: dict[str, object] = {k: ctx.scrub(v) for k in _FREE_TEXT if (v := getattr(fields, k))}
+    for k in ("permitted_activities", "prohibited_activities"):
+        if v := getattr(fields, k):
+            clean[k] = [ctx.scrub(x) for x in v]
+    return fields.model_copy(update=clean)
 
 
 def create_draft(

@@ -5,8 +5,11 @@ redaction fails here once a step below fills it."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
+
+import pytest
 
 import helpers
 from rtic.application import engagements as eng_svc
@@ -15,6 +18,8 @@ from rtic.application import imports as imp
 from rtic.application import obligations as obl
 from rtic.application import scope as scope_svc
 from rtic.application.context import ServiceContext
+from rtic.errors import ValidationFailed
+from rtic.reporting import archive
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic"
 MARK = "RTICFAKEtyped"
@@ -43,15 +48,15 @@ def stored(c: ServiceContext) -> list[str]:
 def prepared() -> tuple[ServiceContext, str]:
     c = helpers.ctx(helpers.workspace("typed"))
     prog = eng_svc.create_program(
-        c, eng_svc.CreateProgram(name="Typed", description=secret("program"))
+        c, eng_svc.CreateProgram(name=secret("program-name"), description=secret("program"))
     )
     eng = eng_svc.create_engagement(
         c,
         eng_svc.CreateEngagement(
             program_id=prog.id,
-            name="Typed",
+            name=secret("engagement-name"),
             objective=secret("objective"),
-            owner="alice",
+            owner=secret("owner"),
             authorization_ref=secret("authorization"),
         ),
     )
@@ -62,6 +67,8 @@ def prepared() -> tuple[ServiceContext, str]:
             source_ref=secret("source"),
             notes=secret("notes"),
             constraints_text=secret("constraints"),
+            permitted_activities=[secret("permitted")],
+            prohibited_activities=[secret("prohibited")],
         ),
     )
     draft = scope_svc.get_version(c, eng.id, "draft")
@@ -145,6 +152,65 @@ def test_a_decision_on_a_change_is_redacted() -> None:
     assert stored(c) == []
 
 
+def test_a_proposal_takes_no_unknown_fields() -> None:
+    c, eid = prepared()
+    d = obl.list_obligations(c, eid, limit=1)["items"][0]
+    with pytest.raises(ValidationFailed, match="payload"):
+        proposals.create_proposal(
+            c,
+            eid,
+            proposals.ProposalInput(
+                kind="review_note", subject_id=d["id"], text="t", payload={"password": "hunter2"}
+            ),
+        )
+
+
+# Exported columns that hold no text typed by a person or an agent: IDs, states, times, hashes,
+# numbers, and imported data, which the importers redact.
+NOT_TYPED = {
+    "actor": "*",
+    "control_pack": "*",
+    "control_template": "*",
+    "import_batch": "*",
+    "source_record": "*",
+    "evidence_artifact": "*",
+    "asset": "*",
+    "interface": "*",
+    "entity": "*",
+    "operation": "*",
+    "operation_alias": "*",
+    "scanner_sighting": "*",
+    "scanner_result": "*",  # imported, except "reason", which is in the registry
+    "parameter": "*",
+    "record_subject": "*",
+    "relationship": "*",
+    "subject_version": "*",
+    "engagement_approver": "*",
+    "finding_link": "*",
+    "audit_event": "*",  # identifiers and counts; its names are redacted before they get here
+}
+MACHINE = re.compile(
+    r"^(id|seq|.*_id|.*_at|.*_by|.*_on|.*_from|.*_until|.*_sha256|.*_version|.*_no|.*_key|.*_date"
+    r"|status|kind|source|severity|confidence|position|priority|effect|ports|schemes|value_raw"
+    r"|value_norm|applicability|applicability_source|execution|outcome|review|freshness"
+    r"|dimension|from_value|to_value|cause_type|subject_type|is_retest|role|evidence_ids"
+    r"|resolved_by_attempt|cvss_vector|freshness_before|claim_count)$"
+)
+
+
+def test_every_exported_text_is_checked_or_known_to_be_untyped() -> None:
+    c, _ = prepared()
+    forgotten = [
+        f"{t.name}.{col['name']}"
+        for t in archive.TABLES
+        if NOT_TYPED.get(t.name) != "*"
+        for col in c.conn.execute(f"PRAGMA table_info({t.name})")
+        if col["name"] not in reports._TYPED_TEXT.get(t.name, (None, ()))[1]
+        and not MACHINE.match(col["name"])
+    ]
+    assert forgotten == []
+
+
 def test_the_report_check_reads_every_text_the_report_prints() -> None:
     """Old records are not rewritten, so the check has to find what older versions stored."""
     c, eid = prepared()
@@ -160,10 +226,16 @@ def test_the_report_check_reads_every_text_the_report_prints() -> None:
         ("UPDATE engagement SET authorization_ref = ? WHERE id = ?", eid),
         ("UPDATE scope_version SET constraints_text = ? WHERE id = ?", scope_id),
         ("UPDATE scope_version SET source_ref = ? WHERE id = ?", scope_id),
+        (
+            "UPDATE obligation_event SET reason = ? WHERE obligation_id = ?"
+            " AND from_value IS NOT NULL",
+            a["id"],
+        ),
     ]
     # Approved scope versions cannot be edited; an older version of RTIC would have written this.
     for (name,) in c.conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'scope_version'"
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN"
+        " ('scope_version', 'obligation_event')"
     ).fetchall():
         c.conn.execute(f"DROP TRIGGER {name}")
     for sql, record in cases:

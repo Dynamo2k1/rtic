@@ -413,41 +413,72 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ before sending
 
-# Text that people or agents typed and that a report or an export can show.
-_TYPED_TEXT = {
-    "engagement": ("name", "objective", "authorization_ref"),
-    "scope_version": ("source_ref", "notes", "constraints_text", "retention_text"),
-    "scope_rule": ("note",),
-    "finding": (
-        "title",
-        "description",
-        "impact",
-        "remediation",
-        "severity_basis",
-        "review_note",
+# Every exported column with text that people or agents typed, and the record to name for it.
+# A test compares this with the archive, so a new column cannot be forgotten.
+_TYPED_TEXT: dict[str, tuple[str, tuple[str, ...]]] = {
+    "program": ("id", ("name", "description")),
+    "engagement": ("id", ("name", "objective", "owner", "authorization_ref")),
+    "scope_version": (
+        "id",
+        (
+            "source_ref",
+            "notes",
+            "constraints_text",
+            "retention_text",
+            "permitted_activities",
+            "prohibited_activities",
+        ),
     ),
-    "attempt": ("summary", "conditions", "limitations"),
-    "assessment_obligation": ("applicability_rationale", "na_reason", "blocker"),
+    "scope_rule": ("id", ("note",)),
+    "assessment_context": ("id", ("label", "environment", "description")),
+    "finding": (
+        "id",
+        (
+            "title",
+            "description",
+            "impact",
+            "remediation",
+            "severity_basis",
+            "owner",
+            "review_note",
+        ),
+    ),
+    "attempt": ("id", ("summary", "conditions", "limitations")),
+    "assessment_obligation": (
+        "id",
+        ("applicability_rationale", "na_reason", "blocker", "owner"),
+    ),
+    "obligation_event": ("obligation_id", ("reason",)),
+    "change_record": ("id", ("reason", "decision_note")),
+    "proposal": ("id", ("text", "payload", "decision_note")),
+    "review_task": ("id", ("title", "note")),
+    "scanner_result": ("id", ("reason",)),
 }
 
 
 def _possible_secrets(ctx: ServiceContext, eid: str) -> list[str]:
     """Records whose text today's redaction would still change: older versions let more through."""
     r = Redactor(load_or_create_key(ctx.paths.root))
-    hits = []
+    hits: dict[str, None] = {}  # in order, each record once
     clean: set[str] = {""}  # most reasons repeat, for example the ones a control pack gives
-    for table, fields in _TYPED_TEXT.items():
-        owner = "id" if table == "engagement" else "engagement_id"
+    for table, (record, fields) in _TYPED_TEXT.items():
+        where = {
+            "program": "id = (SELECT program_id FROM engagement WHERE id = ?)",
+            "engagement": "id = ?",
+            # The first event of a check is RTIC's own planning text, with control IDs such as
+            # "WEBAPI-SESSION:" that look like the name of a secret.
+            "obligation_event": "engagement_id = ? AND from_value IS NOT NULL",
+        }.get(table, "engagement_id = ?")
         for row in ctx.conn.execute(
-            f"SELECT id, {', '.join(fields)} FROM {table} WHERE {owner} = ?",  # noqa: S608
+            f"SELECT {record}, {', '.join(fields)} FROM {table} WHERE {where}",  # noqa: S608
             (eid,),
         ):
             texts = {row[f] or "" for f in fields} - clean
             dirty = {t for t in texts if r.scrub_unparsed(t) != t}
             clean |= texts - dirty
             if dirty:
-                hits.append(row["id"])
-    return hits
+                hits[row[record]] = None
+    return list(hits)
 
 
 def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:

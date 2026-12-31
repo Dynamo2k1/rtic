@@ -59,22 +59,23 @@ def create_program(ctx: ServiceContext, cmd: CreateProgram) -> Program:
     ctx.require_whole_workspace(action="program.create", subject_type="program")
     pid = new_id("prg")
     now = now_text()
+    name = ctx.scrub(cmd.name)
     try:
         with ctx.write() as conn:
             conn.execute(
                 "INSERT INTO program(id, workspace_id, name, description, created_at, created_by)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (pid, ctx.workspace.id, cmd.name, ctx.scrub(cmd.description), now, ctx.actor.id),
+                (pid, ctx.workspace.id, name, ctx.scrub(cmd.description), now, ctx.actor.id),
             )
             ctx.audit(
                 action="program.create",
                 subject_type="program",
                 subject_id=pid,
                 engagement_id=None,
-                detail={"name": cmd.name},
+                detail={"name": name},
             )
     except sqlite3.IntegrityError as exc:
-        raise Conflict("a program with this name already exists", name=cmd.name) from exc
+        raise Conflict("a program with this name already exists", name=name) from exc
     prog = repo.get_program(ctx.conn, pid)
     assert prog is not None
     return prog
@@ -102,7 +103,7 @@ def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
         raise ValidationFailed("starts_on must not be after ends_on")
     eid = new_id("eng")
     now = now_text()
-    authorization_ref = ctx.scrub(cmd.authorization_ref)
+    name, authorization_ref = ctx.scrub(cmd.name), ctx.scrub(cmd.authorization_ref)
     try:
         with ctx.write() as conn:
             conn.execute(
@@ -113,9 +114,9 @@ def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
                     eid,
                     ctx.workspace.id,
                     cmd.program_id,
-                    cmd.name,
+                    name,
                     ctx.scrub(cmd.objective),
-                    cmd.owner,
+                    ctx.scrub(cmd.owner),
                     authorization_ref,
                     cmd.starts_on,
                     cmd.ends_on,
@@ -140,7 +141,7 @@ def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
                 subject_type="engagement",
                 subject_id=eid,
                 engagement_id=eid,
-                detail={"name": cmd.name, "authorization_ref": authorization_ref},
+                detail={"name": name, "authorization_ref": authorization_ref},
             )
     except sqlite3.IntegrityError as exc:
         raise Conflict("an engagement with this name already exists in the program") from exc

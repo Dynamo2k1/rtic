@@ -95,7 +95,11 @@ def create_proposal(ctx: ServiceContext, engagement_id: str, p: ProposalInput) -
     for evd in p.evidence_ids:
         if not subject_exists(ctx, eng.id, evd) or not evd.startswith("evd_"):
             raise NotFound("evidence not found in this engagement", evidence_id=evd[:64])
-    payload = {ctx.scrub(k): ctx.scrub(v) for k, v in p.payload.items()}
+    known = {"control_id", "pack", "context"} if p.kind == "obligation" else set()
+    if unknown := p.payload.keys() - known:
+        # Not echoed: the point is that nobody knows what they hold.
+        raise ValidationFailed(f"unknown payload fields: {len(unknown)}", allowed=sorted(known))
+    payload = dict(p.payload)
     if p.kind == "obligation":
         _validate_obligation_payload(ctx, eng.id, p.subject_id, payload)
     r = Redactor(load_or_create_key(ctx.paths.root))
