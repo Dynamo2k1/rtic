@@ -139,6 +139,7 @@ EVIDENCE_KINDS = (
     "service_scan",
     "directory_object",
     "cloud_check",
+    "scanner_result",
 )
 
 
@@ -499,6 +500,10 @@ def reindex_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict[str
             "SELECT id, object_type || ' ' || name || ' ' || identity_key FROM entity"
             " WHERE engagement_id = ?"
         ),
+        "scanner_result": (
+            "SELECT id, title || ' ' || rule_id || ' ' || target FROM scanner_result"
+            " WHERE engagement_id = ?"
+        ),
         # The same text the import pipeline indexes, per evidence kind.
         "evidence": (
             "SELECT id, CASE kind"
@@ -511,6 +516,10 @@ def reindex_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict[str
             " WHEN 'cloud_check' THEN COALESCE(json_extract(content, '$.entity.object_type'), '')"
             " || ' ' || COALESCE(json_extract(content, '$.entity.name'), '') || ' ' ||"
             " COALESCE(json_extract(content, '$.check.check_id'), '')"
+            " WHEN 'scanner_result' THEN json_extract(content, '$.result.tool') || ' ' ||"
+            " json_extract(content, '$.result.rule_id') || ' ' ||"
+            " COALESCE(json_extract(content, '$.result.url'),"
+            " json_extract(content, '$.result.target'))"
             " ELSE COALESCE(json_extract(content, '$.request.method'), '') || ' ' ||"
             " COALESCE(json_extract(content, '$.request.url'), '') || ' ' ||"
             " COALESCE(json_extract(content, '$.response.status'), '') END"

@@ -136,13 +136,43 @@ class EntityObservation:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass
+class ScannerResult:
+    """One problem reported by a scanner. It is a claim by a tool, never a finding.
+
+    ``withheld`` are values the scanner extracted. They are often the secret itself, so only their
+    number and keyed fingerprints are stored."""
+
+    index: int
+    source_key: str
+    original_sha256: str
+    original_size: int
+    tool: str
+    recipe: str  # names the rule that decides when two rows are the same result
+    rule_id: str
+    title: str
+    target: str  # URL, host or host:port as reported
+    matcher: str = ""
+    severity: str | None = None  # None = the tool did not rate it
+    cvss_vector: str | None = None
+    cwe_id: str | None = None
+    cve_ids: tuple[str, ...] = ()
+    description: str = ""
+    remediation: str = ""
+    fuzzed_parameter: str = ""
+    withheld: tuple[str, ...] = ()
+    detail: dict[str, Any] = field(default_factory=dict)  # allowlisted by the adapter
+    observed_at: str | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class RejectedRow:
     index: int
     reason: str  # safe, fixed-vocabulary text; never echoes raw content
 
 
-ParseResult = HttpObservation | ServiceObservation | EntityObservation | RejectedRow
+ParseResult = HttpObservation | ServiceObservation | EntityObservation | ScannerResult | RejectedRow
 
 
 class Adapter(Protocol):

@@ -28,6 +28,11 @@ All notable changes to this project are documented here. The project follows sem
   differs from the CVSS rating. A calculator in the workbench. Scores appear in lists, reports and CSV with their
   version and are never compared across versions. Drafts can be edited (`rtic finding edit`, or Edit in the workbench);
   reviewed findings cannot. Migration 0009.
+- **Scanner results**, kept apart from findings (ADR-0016), and a Nuclei JSON importer (`--format nuclei`,
+  docs/integrations/nuclei.md). Repeated reports of one problem become one result with every sighting, and RTIC shows
+  which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
+  Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
+  Migration 0010, archive format 4 (older archives still restore).
 - Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
   no longer re-read a whole view on every change.
 ### Changed
@@ -45,6 +50,7 @@ All notable changes to this project are documented here. The project follows sem
 - `draft_scope` applies a supplied expiry, source and notes to an existing draft (they were silently
   ignored), and a failed call no longer leaves part of its rules behind.
 ### Fixed
+- Workbench: lists refresh at once after bulk actions, settings changes and decisions, instead of at the next live update.
 - The scope approval command that MCP suggests now works as printed.
 - Report exports could have omitted obligations whose subject is not a web operation (inner join); the
   report query now left-joins subjects.

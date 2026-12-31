@@ -57,6 +57,7 @@ context_app = typer.Typer(
 obligation_app = typer.Typer(
     help="Assessment obligations: plan, lifecycle, attempts, review.", no_args_is_help=True
 )
+result_app = typer.Typer(no_args_is_help=True, help="Scanner results: list and triage.")
 finding_app = typer.Typer(
     help="Findings: drafts, evidence links, human review.", no_args_is_help=True
 )
@@ -64,6 +65,7 @@ app.add_typer(pack_app, name="pack")
 app.add_typer(context_app, name="context")
 app.add_typer(obligation_app, name="obligation")
 app.add_typer(finding_app, name="finding")
+app.add_typer(result_app, name="result")
 mcp_app = typer.Typer(help="MCP server for AI clients (stdio).", no_args_is_help=True)
 proposal_app = typer.Typer(
     help="Draft contributions (e.g. from AI clients) awaiting a human.", no_args_is_help=True
@@ -686,6 +688,7 @@ _ADAPTER_FOR_KIND = {
     "burp": "burp",
     "nmap": "nmap",
     "sharphound": "sharphound",
+    "nuclei": "nuclei",
     "json": "inventory-json",
     "csv": "inventory-csv",
 }
@@ -816,7 +819,8 @@ def import_file_cmd(
     engagement: Annotated[str, typer.Argument()],
     path: Annotated[Path, typer.Argument(help="Local file chosen by the operator.")],
     kind: Annotated[
-        str, typer.Option("--format", help="har | openapi | burp | nmap | sharphound | json | csv")
+        str,
+        typer.Option("--format", help=" | ".join(_ADAPTER_FOR_KIND)),
     ] = "har",
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Preview: run the full pipeline and roll back.")
@@ -828,8 +832,8 @@ def import_file_cmd(
         typer.Option(help="openapi only: resolves relative or missing server URLs."),
     ] = None,
 ) -> None:
-    """Import a HAR, OpenAPI, Burp XML, nmap XML, SharpHound JSON or inventory file: redact,
-    classify scope, commit atomically. Nothing is fetched or contacted."""
+    """Import a HAR, OpenAPI, Burp XML, nmap XML, SharpHound JSON, Nuclei JSON or inventory file:
+    redact, classify scope, commit atomically. Nothing is fetched or contacted."""
     from rtic.application.imports import import_file
     from rtic.errors import ValidationFailed
 
@@ -837,7 +841,7 @@ def import_file_cmd(
         adapter = _ADAPTER_FOR_KIND.get(kind)
         if adapter is None:
             raise ValidationFailed(
-                "--format must be har, openapi, burp, nmap, sharphound, json or csv"
+                "--format must be har, openapi, burp, nmap, sharphound, nuclei, json or csv"
             )
         return import_file(
             s,
@@ -1639,6 +1643,92 @@ def finding_review(
         ctx,
         lambda s: review_finding(s, engagement, finding, decision, note, expected_version),
         lambda f: f"finding {f['id']}: {f['status']}",
+    )
+
+
+# ----------------------------------------------------------------------------- scanner results
+
+_Results = Annotated[list[str], typer.Argument(help="Scanner result IDs (res_...).")]
+
+
+@result_app.command("list")
+def result_list(
+    ctx: typer.Context,
+    engagement: _Eng,
+    status: Annotated[str | None, typer.Option(help="new | dismissed | promoted")] = None,
+    severity: Annotated[str | None, typer.Option()] = None,
+    tool: Annotated[str | None, typer.Option()] = None,
+    latest: Annotated[
+        bool | None,
+        typer.Option("--latest/--not-latest", help="Seen in the tool's latest import, or not."),
+    ] = None,
+    after: Annotated[str | None, typer.Option(help="Cursor from the previous page.")] = None,
+    limit: Annotated[int, typer.Option()] = 50,
+) -> None:
+    """What scanners reported, most severe first. Results are not findings."""
+    from rtic.application.scanner_results import list_results
+
+    def render(page: dict[str, Any]) -> str:
+        counts = ", ".join(f"{n} {k}" for k, n in page["counts"].items())
+        rows = [
+            [r["id"], r["severity"] or "-", r["status"], r["rule_id"], r["target"], r["sightings"]]
+            for r in page["items"]
+        ]
+        table = out.table(["id", "severity", "status", "rule", "target", "seen"], rows)
+        more = f"\nnext page: --after {page['next_cursor']}" if page["next_cursor"] else ""
+        return f"{counts}\n{table}{more}"
+
+    _run(
+        ctx,
+        lambda s: list_results(
+            s,
+            engagement,
+            status=status,
+            severity=severity,
+            tool=tool,
+            latest=latest,
+            after=after,
+            limit=limit,
+        ),
+        render,
+    )
+
+
+@result_app.command("dismiss")
+def result_dismiss(
+    ctx: typer.Context, engagement: _Eng, results: _Results, reason: Annotated[str, typer.Option()]
+) -> None:
+    """Set results aside with a reason. They stay recorded."""
+    from rtic.application.scanner_results import dismiss
+
+    _run(
+        ctx,
+        lambda s: dismiss(s, engagement, results, reason),
+        lambda r: f"{len(r['dismissed'])} dismissed",
+    )
+
+
+@result_app.command("reopen")
+def result_reopen(ctx: typer.Context, engagement: _Eng, results: _Results) -> None:
+    """Undo a dismissal, or a promotion whose findings were all rejected."""
+    from rtic.application.scanner_results import reopen
+
+    _run(
+        ctx,
+        lambda s: reopen(s, engagement, results),
+        lambda r: f"{len(r['reopened'])} reopened",
+    )
+
+
+@result_app.command("promote")
+def result_promote(ctx: typer.Context, engagement: _Eng, results: _Results) -> None:
+    """Make one draft finding from one or more results."""
+    from rtic.application.scanner_results import promote
+
+    _run(
+        ctx,
+        lambda s: promote(s, engagement, results),
+        lambda f: f"draft finding {f['id']}: {out._safe(f['title'])}",
     )
 
 

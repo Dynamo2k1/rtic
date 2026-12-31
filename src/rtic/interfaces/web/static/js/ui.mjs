@@ -119,6 +119,29 @@ export function filters(fields, values, onChange) {
   return form;
 }
 
+/** Checkboxes for table rows: a column, the checked IDs, and a callback with their number. */
+export function rowChecks(box, describe, onCount) {
+  const selected = new Set();
+  const set = (id, on) => (on ? selected.add(id) : selected.delete(id));
+  const all = h("input", { type: "checkbox", "aria-label": "Check all rows on this page" });
+  all.addEventListener("change", () => {
+    for (const cb of box.querySelectorAll("input[data-row]")) {
+      cb.checked = all.checked;
+      set(cb.dataset.row, all.checked);
+    }
+    onCount(selected.size);
+  });
+  const cell = (r) => {
+    const cb = h("input", { type: "checkbox", "data-row": r.id, "aria-label": describe(r) });
+    cb.addEventListener("change", () => {
+      set(r.id, cb.checked);
+      onCount(selected.size);
+    });
+    return cb;
+  };
+  return { selected, column: { label: all, cell } };
+}
+
 export function pager(page, onNext, onFirst) {
   const box = h("div", { class: "pager" });
   box.append(h("span", {}, `${page.items.length} shown`));

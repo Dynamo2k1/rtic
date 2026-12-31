@@ -60,6 +60,7 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `get_relationships` | read | `engagement_id`, `record_id`, `depth`=1, `limit` | Bounded typed edges |
 | `get_coverage` | read | `engagement_id`, `pack`?, `context`?, `by_control`=false | Coverage with denominators and definitions; optionally state counts per control |
 | `list_obligations` | read | `engagement_id`, `state`?, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `asset_id`?, `cursor`?, `limit`, `detail`=`concise` | Obligation page |
+| `list_scanner_results` | read | `engagement_id`, `status`=new, `severity`?, `in_latest_import`?, `cursor`?, `limit` | What scanners reported (untrusted), most severe first; claims, not findings |
 | `get_history` | read | `engagement_id`, `subject_id`?, `after_seq`=0, `limit` | Audit events (and obligation dimension history when `subject_id` is an obligation) |
 | `propose_observation` | draft | `engagement_id`, `subject_id`, `statement`, `confidence` (low, medium, high), `evidence_ids`=[], `client_key`? | Proposal record (`status: open`, `source: ai_suggestion`) |
 | `propose_obligation` | draft | `engagement_id`, `subject_id` (or `operation_id`), `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |

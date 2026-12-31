@@ -49,6 +49,8 @@ CONTRACT_TOOLS = {
     "get_task_status",
     "claim_review_task",
     "release_review_task",
+    # contract v1.5
+    "list_scanner_results",
 }
 WRITE_TOOLS = {
     "claim_review_task",

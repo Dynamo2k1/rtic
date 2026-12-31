@@ -10,6 +10,7 @@ import json
 from typing import Any
 
 from rtic.application import obligations as obl
+from rtic.application import scanner_results
 from rtic.application.context import ServiceContext
 from rtic.domain.enums import Permission, RuleEffect, ScopeStatus
 from rtic.storage import repositories as repo
@@ -112,6 +113,7 @@ def engagement_brief(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
                 " AND status = 'quarantined'"
             ),
         },
+        "scanner_results": scanner_results.summary(ctx, eng.id),
         "coverage": {
             k: cov[k]
             for k in (
@@ -140,6 +142,12 @@ def engagement_brief(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
                 "SELECT id, freshness FROM assessment_obligation WHERE engagement_id = ?"
                 " AND freshness IN ('stale', 'needs_retest') ORDER BY id LIMIT ?"
             ),
+            "scanner_results": [
+                {k: r[k] for k in ("id", "title", "severity", "target", "tool")}
+                for r in scanner_results.list_results(ctx, eng.id, status="new", limit=MAX_ITEMS)[
+                    "items"
+                ]
+            ],
             "draft_findings": ids(
                 "SELECT id, title, source FROM finding WHERE engagement_id = ?"
                 " AND status = 'draft' ORDER BY id LIMIT ?"

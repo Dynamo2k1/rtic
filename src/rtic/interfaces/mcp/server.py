@@ -31,6 +31,7 @@ from rtic.application import (
     imports,
     inventory,
     proposals,
+    scanner_results,
     scope,
     tasks,
 )
@@ -64,7 +65,8 @@ Work like this
    (not done), unknown (applicability undecided), not_applicable.
 3. Get detail: get_record, get_relationships, search_records, list_operations. Subjects are
    operations (opr_), interfaces (ifc_: web origins, network services) and entities (ent_: Active
-   Directory objects, cloud resources).
+   Directory objects, cloud resources). list_scanner_results shows what scanners reported: claims
+   to check, not findings.
 4. Record work the operator performed: submit_attempt_record(obligation_id, outcome, summary,
    conditions, limitations, evidence_ids). In conditions say what was tried; in limitations say what
    was not tried. Never turn a few failed attempts into "not vulnerable".
@@ -80,7 +82,7 @@ running tools. Copy IDs (eng_, obl_, evd_, ...) from results; never invent them.
 
 When a human must act, give the exact command (or `rtic ui`, the browser workbench):
   rtic engagement create | rtic scope draft|add-rule|approve <engagement>
-  rtic import file <engagement> <file> --format har|burp|openapi|nmap|sharphound|json|csv
+  rtic import file <engagement> <file> --format har|burp|openapi|nmap|sharphound|nuclei|json|csv
   rtic watch <engagement> <folder>
   rtic pack install web-api|network|active-directory, then rtic plan <engagement> --pack <name>
   rtic proposal list|accept <engagement>"""
@@ -447,6 +449,8 @@ class RticMCP:
                     return obl.get_obligation(c, engagement_id, record_id)
                 if record_id.startswith("fnd_"):
                     return obl.get_finding(c, engagement_id, record_id)
+                if record_id.startswith("res_"):
+                    return scanner_results.get_result(c, engagement_id, record_id)
                 return inventory.get_record(c, engagement_id, record_id)
 
             return await call(go, untrusted=True)
@@ -536,6 +540,36 @@ class RticMCP:
                 )
                 if detail == "concise":
                     page["items"] = [_concise(o) for o in page["items"]]
+                return page
+
+            return await call(go, untrusted=True)
+
+        async def list_scanner_results(
+            engagement_id: Id,
+            status: Literal["new", "dismissed", "promoted"] | None = "new",
+            severity: Literal["critical", "high", "medium", "low", "informational", "unknown"]
+            | None = None,
+            in_latest_import: bool | None = None,
+            cursor: Annotated[str | None, Field(max_length=64)] = None,
+            limit: Limit = 25,
+        ) -> dict[str, Any]:
+            """What scanners reported, most severe first. A result is an unconfirmed claim, not a
+            finding; only a human can dismiss it or turn it into a draft finding."""
+
+            def go(c: ServiceContext) -> Any:
+                page = scanner_results.list_results(
+                    c,
+                    engagement_id,
+                    status=status,
+                    severity=severity,
+                    latest=in_latest_import,
+                    after=cursor,
+                    limit=limit,
+                )
+                page["items"] = [
+                    {k: v for k, v in r.items() if v not in (None, "", [], False)}
+                    for r in page["items"]
+                ]
                 return page
 
             return await call(go, untrusted=True)
@@ -745,6 +779,7 @@ class RticMCP:
             get_relationships,
             get_coverage,
             list_obligations,
+            list_scanner_results,
             get_history,
             get_import_diff,
             list_changes,
@@ -860,7 +895,14 @@ class RticMCP:
             engagement_id: Id,
             path: Annotated[str, Field(min_length=1, max_length=4096)],
             format: Literal[
-                "har", "openapi", "burp", "nmap", "sharphound", "inventory-json", "inventory-csv"
+                "har",
+                "openapi",
+                "burp",
+                "nmap",
+                "sharphound",
+                "nuclei",
+                "inventory-json",
+                "inventory-csv",
             ],
             dry_run: bool = False,
             base_url: Annotated[str | None, Field(max_length=2048)] = None,

@@ -282,6 +282,18 @@ def render_markdown(d: dict[str, Any]) -> str:
         ):
             if f[key]:
                 lines += ["", f"**{label}**  ", md_text(f[key])]
+    scan = d["scanner_results"]
+    if scan["total"]:
+        n = scan["by_status"]
+        rated = ", ".join(f"{v} {k}" for k, v in scan["new_by_severity"].items() if v)
+        lines += [
+            "",
+            "### Scanner results",
+            f"{md_text(', '.join(scan['tools']))} reported {scan['total']} result(s). They are not "
+            f"findings: {n['promoted']} were turned into finding drafts, "
+            f"{n['dismissed']} were dismissed with a reason, and {n['new']} were not reviewed"
+            + (f" ({rated})." if rated else "."),
+        ]
     drafts = d["findings"]["unconfirmed"]
     lines += [
         "",

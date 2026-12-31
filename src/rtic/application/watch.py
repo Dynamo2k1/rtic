@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import time
 from collections.abc import Callable
@@ -34,6 +35,7 @@ from rtic.domain.enums import Permission
 from rtic.errors import RticError, ValidationFailed
 
 HEAD_BYTES = 4096
+_NUCLEI_HEAD = re.compile(r'\[?\s*\{\s*"(?:template|template-url|template-id|templateID)"\s*:')
 SKIP_SUFFIXES = (".part", ".tmp", ".crdownload", ".swp", "~")
 
 
@@ -53,6 +55,8 @@ def detect_format(path: Path, head: bytes) -> str | None:
         return "inventory-csv" if "url" in [c.strip() for c in first.split(",")] else None
     if name.endswith((".yaml", ".yml")):
         return "openapi" if ("openapi:" in text or "swagger:" in text) else None
+    if name.endswith((".json", ".jsonl")) and _NUCLEI_HEAD.match(text):
+        return "nuclei"
     if name.endswith(".json"):
         compact = "".join(text[:HEAD_BYTES].split())
         if '"openapi":' in compact or '"swagger":' in compact:

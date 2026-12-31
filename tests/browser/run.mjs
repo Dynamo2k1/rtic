@@ -122,7 +122,7 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
 }
 
-const VIEWS = ["overview", "scope", "inventory", "graph", "coverage", "matrix", "evidence", "findings", "timeline", "review", "import", "export"];
+const VIEWS = ["overview", "scope", "inventory", "graph", "coverage", "matrix", "evidence", "results", "findings", "timeline", "review", "import", "export"];
 
 // ------------------------------------------------------------------ tests
 
@@ -312,6 +312,35 @@ await test("findings: inert script text; supported draft confirmed; unsupported 
   await page.context().close();
 }, { allowHttp: [400] });
 
+await test("scanner results: dismiss with a reason, reopen, and make one draft of two results", async () => {
+  const page = await newPage();
+  await view(page, "results", "status=new");
+  const first = page.locator("tbody tr").first();
+  assert((await first.textContent()).includes("Exposed Configuration File"), "most severe first");
+  await first.click();
+  await page.waitForSelector("#inspector :text('Recipe nuclei/1')");
+  await page.screenshot({ path: join(ART, "shots", "scanner-results.png") });
+  await page.click("#inspector button:has-text('Dismiss')");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('Reason is required')");
+  await page.fill("#dialog textarea[name=reason]", "Public by design");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  await page.waitForSelector("#inspector :text('Public by design')");
+  await page.waitForFunction(() => document.querySelectorAll("#main tbody tr").length === 4, null, { timeout: 5000 });
+  await page.click("#inspector button:has-text('Reopen')");
+  await page.waitForSelector("#inspector button:has-text('Make draft finding')");
+  const heads = page.locator("tbody tr", { hasText: "Missing Security Headers" });
+  for (const i of [0, 1]) await heads.nth(i).locator("input[data-row]").check();
+  await page.click("#main button:has-text('Make one draft finding')");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#inspector :text('From scanner results')");
+  const f = (await api(page, `/e/${EID}/findings`)).result.find((x) => x.title === "Missing Security Headers");
+  const full = (await api(page, `/e/${EID}/findings/${f.id}`)).result;
+  assert(full.status === "draft" && full.links.filter((l) => l.link_type === "scanner_result").length === 2, "one draft, two results");
+  await page.context().close();
+});
+
 await test("findings: rate a draft with the CVSS calculator, then edit it", async () => {
   const page = await newPage();
   await view(page, "findings");
@@ -357,6 +386,7 @@ await test("bulk action: set execution on two checked rows", async () => {
   for (const id of ids) {
     const o = (await api(page, `/e/${EID}/obligations/${id}`)).result;
     assert(o.execution === "planned", `${id} planned`);
+    await page.waitForSelector(`tr[data-id="${id}"] :text("planned")`, { timeout: 2000 }); // before the live poll
   }
   await page.context().close();
 });

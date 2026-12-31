@@ -100,6 +100,15 @@ def _insert(conn: sqlite3.Connection, table: str, row: dict[str, Any], allowed: 
     )
 
 
+# Tables with their own restore steps. Every other table follows in the order of archive.TABLES.
+_RESTORED_FIRST = frozenset(
+    {
+        *("actor", "program", "control_pack", "control_template"),
+        *("engagement", "engagement_approver", "scope_version", "scope_rule"),
+    }
+)
+
+
 def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
     """Restore an archive into the current workspace (typically a fresh, isolated one)."""
     ctx.require(Permission.IMPORT, action="archive.restore", subject_type="engagement")
@@ -162,31 +171,7 @@ def restore_archive(ctx: ServiceContext, path: Path) -> dict[str, Any]:
                     cols["engagement_approver"],
                 )
             _restore_scope(conn, data, fix, cols)
-            for table in (
-                "import_batch",
-                "source_record",
-                "evidence_artifact",
-                "asset",
-                "interface",
-                "entity",
-                "operation",
-                "operation_alias",
-                "parameter",
-                "record_subject",
-                "relationship",
-                "subject_version",
-                "assessment_context",
-                "assessment_obligation",
-                "attempt",
-                "attempt_evidence",
-                "obligation_event",
-                "finding",
-                "finding_link",
-                "change_record",
-                "proposal",
-                "review_task",
-                "audit_event",
-            ):
+            for table in (t.name for t in archive.TABLES if t.name not in _RESTORED_FIRST):
                 for row in data[table]:
                     _insert(conn, table, fix(table, row), cols[table])
             fk = conn.execute("PRAGMA foreign_key_check").fetchall()

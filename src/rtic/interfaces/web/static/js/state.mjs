@@ -18,6 +18,7 @@ export const VIEWS = [
   ["coverage", "Coverage map", "c"],
   ["matrix", "Assessment matrix", "m"],
   ["evidence", "Evidence", "e"],
+  ["results", "Scanner results", "n"],
   ["findings", "Findings", "f"],
   ["timeline", "Timeline", "t"],
   ["review", "Review queue", "r"],
@@ -92,4 +93,24 @@ export function savedFilters(view) {
 
 export function only(params, keys) {
   return Object.fromEntries(keys.filter((k) => params[k]).map((k) => [k, params[k]]));
+}
+
+/** Filter values: explicit route params win; otherwise the persisted ones for this view. */
+export function currentFilters(view, keys) {
+  const fromRoute = only(state.route.params, keys);
+  return Object.keys(fromRoute).length || state.route.params.cleared ? fromRoute : only(savedFilters(view), keys);
+}
+
+export function applyFilters(view, keys, values) {
+  saveFilters(view, values);
+  const next = { sel: state.route.params.sel };
+  for (const k of keys) next[k] = values[k] || null;
+  next.after = null;
+  next.cleared = Object.keys(values).length ? null : "1";
+  setParams(next);
+}
+
+/** Load the current view and inspector again after a change (a hash change alone keeps the list). */
+export function refresh() {
+  window.dispatchEvent(new Event("rtic:refresh"));
 }

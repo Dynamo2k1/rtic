@@ -4,6 +4,7 @@ import { h, clear, kv, pill, sev, method, fmtTime, empty, errorBox } from "./dom
 import { formDialog, jsonView, toast } from "./ui.mjs";
 import { state, href, setParams, actorLabel } from "./state.mjs";
 import { findingDialog } from "./finding-form.mjs";
+import { resultDetail } from "./views-results.mjs";
 
 export const ENUMS = {
   applicability: ["unknown", "applicable", "not_applicable"],
@@ -38,7 +39,7 @@ function close() {
 
 const TITLES = {
   obl: "Obligation", opr: "Operation", ast: "Asset", ifc: "Interface", prm: "Parameter",
-  evd: "Evidence", src: "Source record", imp: "Import batch", fnd: "Finding", chg: "Change record",
+  evd: "Evidence", src: "Source record", imp: "Import batch", fnd: "Finding", res: "Scanner result", chg: "Change record",
   tsk: "Review task", ent: "Directory object or cloud resource",
 };
 
@@ -427,6 +428,7 @@ async function finding(id) {
     h("ul", { class: "plain" }, links("supporting_evidence").length ? links("supporting_evidence") : h("li", { class: "muted" }, "none")),
     h("h3", {}, "Contradicting evidence"),
     h("ul", { class: "plain" }, links("contradicting_evidence").length ? links("contradicting_evidence") : h("li", { class: "muted" }, "none")),
+    ...(links("scanner_result").length ? [h("h3", {}, "From scanner results"), h("ul", { class: "plain" }, links("scanner_result"))] : []),
     h("h3", {}, "Derived from attempts"),
     h("ul", { class: "plain mono" }, f.links.filter((l) => l.link_type === "derived_from_attempt").map((l) => h("li", {}, l.target_id))),
   );
@@ -538,4 +540,5 @@ const RENDER = {
   fnd: finding,
   chg: change,
   tsk: task,
+  res: (id) => resultDetail(id, idLink),
 };

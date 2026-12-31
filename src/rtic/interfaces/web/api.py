@@ -28,6 +28,7 @@ from rtic.application import (
     obligations,
     proposals,
     reports,
+    scanner_results,
     scope,
     tasks,
     workspace,
@@ -92,6 +93,7 @@ def adapters(req: Request) -> list[dict[str, Any]]:
         ("burp", "burp"),
         ("nmap", "burp"),
         ("sharphound", ""),
+        ("nuclei", ""),
     ):
         try:
             mod = __import__(f"rtic.ingestion.{module}", fromlist=["INFO"])
@@ -439,6 +441,46 @@ def finding_review(req: Request) -> dict[str, Any]:
     )
 
 
+# ------------------------------------------------------------------ scanner results
+
+
+@router.get("/e/{eid}/scanner-results")
+def scanner_result_list(req: Request) -> dict[str, Any]:
+    latest = req.q("latest")
+    return scanner_results.list_results(
+        req.ctx,
+        req.params["eid"],
+        status=req.q("status"),
+        severity=req.q("severity"),
+        tool=req.q("tool"),
+        latest=None if latest is None else latest == "yes",
+        after=req.q("after"),
+        limit=req.qint("limit", 50),
+    )
+
+
+@router.get("/e/{eid}/scanner-results/{rid}")
+def scanner_result(req: Request) -> dict[str, Any]:
+    return scanner_results.get_result(req.ctx, req.params["eid"], req.params["rid"])
+
+
+class TriageBody(_In):
+    action: Literal["dismiss", "reopen", "promote"]
+    ids: list[str] = Field(min_length=1, max_length=scanner_results.MAX_BATCH)
+    reason: str = Field(default="", max_length=2000)
+
+
+@router.post("/e/{eid}/scanner-results")
+def scanner_result_triage(req: Request) -> dict[str, Any]:
+    b = body(req, TriageBody)
+    eid = req.params["eid"]
+    if b.action == "dismiss":
+        return scanner_results.dismiss(req.ctx, eid, b.ids, b.reason)
+    if b.action == "reopen":
+        return scanner_results.reopen(req.ctx, eid, b.ids)
+    return scanner_results.promote(req.ctx, eid, b.ids)
+
+
 # ------------------------------------------------------------------ changes, proposals, tasks
 
 
@@ -611,7 +653,7 @@ def scope_withdraw(req: Request) -> Any:
 
 class UploadBody(_In):
     adapter: Literal[
-        "har", "openapi", "burp", "nmap", "sharphound", "inventory-json", "inventory-csv"
+        "har", "openapi", "burp", "nmap", "sharphound", "nuclei", "inventory-json", "inventory-csv"
     ]
     filename: str = Field(min_length=1, max_length=255)
     content_base64: str = Field(min_length=1, max_length=(MAX_UPLOAD_BYTES * 4) // 3 + 4)

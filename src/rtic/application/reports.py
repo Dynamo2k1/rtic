@@ -15,6 +15,7 @@ from typing import Any
 
 from rtic import __version__
 from rtic.application import obligations as obl
+from rtic.application import scanner_results
 from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
 from rtic.domain.enums import Permission, RuleEffect, ScopeStatus
@@ -151,6 +152,7 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
             "supporting_evidence": [],
             "contradicting_evidence": [],
             "derived_from_attempt": [],
+            "scanner_result": [],
         }
         for link in ctx.conn.execute(
             "SELECT link_type, target_id FROM finding_link WHERE finding_id = ?"
@@ -161,6 +163,7 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
         f["evidence"] = links["supporting_evidence"]
         f["contradicting"] = links["contradicting_evidence"]
         f["attempts"] = links["derived_from_attempt"]
+        f["scanner_results"] = links["scanner_result"]
         f["reviewed_by"] = _actor_label(ctx, f["reviewed_by"])
         f["cvss"] = obl.rating(f["cvss_vector"])
         out.append(f)
@@ -218,6 +221,7 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         cov = obl.coverage(ctx, eng.id)
         rows = _matrix(ctx, eng.id)
         findings = _findings(ctx, eng.id)
+        scanner = scanner_results.summary(ctx, eng.id)
         quarantined = conn.execute(
             "SELECT count(*) FROM source_record WHERE engagement_id = ? AND status = 'quarantined'",
             (eng.id,),
@@ -307,6 +311,7 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
             ],
             "rejected": sum(1 for f in findings if f["status"] == "rejected"),
         },
+        "scanner_results": scanner,
         "attention": {
             "issue_observed": _attention(
                 completed, lambda r: r["outcome"] == "issue_observed", lambda r: ""

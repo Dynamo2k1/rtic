@@ -2,7 +2,7 @@
 import { api, download } from "./api.mjs";
 import { h, clear, kv, pill, fmtTime, plural, section } from "./dom.mjs";
 import { table, pager, load, formDialog, toast, jsonView } from "./ui.mjs";
-import { state, href, go, setParams, actorLabel } from "./state.mjs";
+import { state, href, go, setParams, actorLabel, refresh } from "./state.mjs";
 import { recordLink } from "./inspector.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
@@ -11,7 +11,6 @@ function head(title, sub, ...extra) {
   return [h("div", { class: "page-head" }, h("h1", {}, title), ...extra), sub ? h("p", { class: "sub" }, sub) : null];
 }
 
-const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 
 async function guarded(promise, message) {
   try {
@@ -424,6 +423,7 @@ const ADAPTERS = [
   ["burp", "Burp Suite 'Save items' XML"],
   ["nmap", "nmap XML (-oX)"],
   ["sharphound", "SharpHound JSON (users, computers, groups or domains)"],
+  ["nuclei", "Nuclei JSON (-jsonl or -json-export)"],
   ["inventory-json", "Inventory JSON"],
   ["inventory-csv", "Inventory CSV"],
 ];

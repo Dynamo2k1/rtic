@@ -36,6 +36,7 @@ PREFIXES = frozenset(
         "prp",  # proposal (observation, review note, obligation proposal)
         "ver",  # subject version (observed state of an asset or operation)
         "chg",  # change record (why a conclusion became stale)
+        "res",  # scanner result (what a tool reported; not a finding)
         "tsk",  # review task (leased coordination record)
     }
 )

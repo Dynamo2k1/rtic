@@ -14,7 +14,7 @@ from rtic.application import imports as imp
 from rtic.application import inventory as inv
 from rtic.application import obligations as obl
 from rtic.application import portability as port
-from rtic.application import proposals, tasks
+from rtic.application import proposals, scanner_results, tasks
 from rtic.application import scope as scope_svc
 from rtic.application.context import ServiceContext
 from rtic.errors import Conflict, PermissionDenied, ValidationFailed
@@ -44,6 +44,10 @@ def rich_engagement() -> tuple[ServiceContext, str]:
     imp.import_file(c, eng.id, FIXTURES / "api-a.openapi.yaml", adapter="openapi")
     imp.import_file(c, eng.id, FIXTURES / "web-a.burp.xml", adapter="burp")
     imp.import_file(c, eng.id, FIXTURES / "ad-corp.users.json", adapter="sharphound")
+    imp.import_file(c, eng.id, FIXTURES / "nuclei-a.jsonl", adapter="nuclei")
+    reported = scanner_results.list_results(c, eng.id)["items"]
+    scanner_results.dismiss(c, eng.id, [reported[1]["id"]], "synthetic reason")
+    scanner_results.promote(c, eng.id, [reported[0]["id"]])
     obl.install_builtin(c, "web-api")
     obl.create_context(c, eng.id, obl.CreateContext(label="role:user"))
     obl.generate_plan(c, eng.id, "web-api")
@@ -188,7 +192,7 @@ def test_malicious_archives_rejected(tmp_path: Path, case: str) -> None:
             bad,
             lambda n, d: (
                 n,
-                d.replace(b'"format_version": 3', b'"format_version": 9')
+                d.replace(b'"format_version": %d' % archive.FORMAT_VERSION, b'"format_version": 99')
                 if n == "manifest.json"
                 else d,
             ),

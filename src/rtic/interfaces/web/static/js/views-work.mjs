@@ -1,8 +1,8 @@
 // Working views: overview, inventory, relationships, assessment matrix, evidence, findings.
 import { api } from "./api.mjs";
 import { h, s, clear, kv, pill, sev, method, fmtTime, plural, section } from "./dom.mjs";
-import { table, filters, pager, load, formDialog, toast } from "./ui.mjs";
-import { state, href, setParams, saveFilters, savedFilters, only } from "./state.mjs";
+import { table, filters, pager, load, formDialog, toast, rowChecks } from "./ui.mjs";
+import { state, href, setParams, currentFilters, applyFilters, refresh } from "./state.mjs";
 import { covBar, covLegend } from "./charts.mjs";
 import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
 import { findingDialog } from "./finding-form.mjs";
@@ -16,21 +16,6 @@ function head(title, sub, ...extra) {
 function stat(n, label, link, detail) {
   const inner = [h("div", { class: "n" }, String(n)), h("div", { class: "l" }, label), detail ? h("div", { class: "d" }, detail) : null];
   return link ? h("a", { class: "stat", href: link }, inner) : h("div", { class: "stat" }, inner);
-}
-
-/** Filter values: explicit route params win; otherwise the persisted ones for this view. */
-function currentFilters(view, keys) {
-  const fromRoute = only(state.route.params, keys);
-  return Object.keys(fromRoute).length || state.route.params.cleared ? fromRoute : only(savedFilters(view), keys);
-}
-
-function applyFilters(view, keys, values) {
-  saveFilters(view, values);
-  const next = { sel: state.route.params.sel };
-  for (const k of keys) next[k] = values[k] || null;
-  next.after = null;
-  next.cleared = Object.keys(values).length ? null : "1";
-  setParams(next);
 }
 
 // ------------------------------------------------------------------ overview
@@ -98,6 +83,7 @@ export function overview(main) {
       ["Awaiting review", a.awaiting_review, (x) => [recordLink(x.id), ` ${x.outcome}`]],
       ["Disputed", a.disputed, (x) => [recordLink(x.id), ` ${x.outcome}`]],
       ["Stale", a.stale, (x) => [recordLink(x.id), ` ${x.freshness}`]],
+      ["Scanner results", a.scanner_results, (x) => [recordLink(x.id), " ", sev(x.severity), ` ${x.title}`]],
       ["Draft findings", a.draft_findings, (x) => [recordLink(x.id), ` ${x.title}`]],
     ];
     out.append(h("h2", {}, "Needs attention"));
@@ -577,42 +563,22 @@ export function matrix(main) {
   );
   const box = h("div");
   main.append(box);
-  const selected = new Set();
   load(box, () => api.get(`${E()}/obligations`, { ...values, after: p.after, limit: 100 }), (page) => {
     const bulk = h("div", { class: "actions", role: "group", "aria-label": "Bulk actions on checked rows" });
     const count = h("span", { class: "muted", "aria-live": "polite" }, "0 checked");
-    const update = () => {
-      count.textContent = `${selected.size} checked`;
-      for (const b of bulk.querySelectorAll("button")) b.disabled = selected.size === 0;
-    };
+    const checks = rowChecks(box, (r) => `Check ${r.control_id} ${r.subject_label || r.subject_id}`, (n) => {
+      count.textContent = `${n} checked`;
+      for (const b of bulk.querySelectorAll("button")) b.disabled = n === 0;
+    });
+    const { selected } = checks;
     bulk.append(
       count,
       h("button", { type: "button", disabled: true, onclick: () => bulkExecution(page.items, selected) }, "Set execution…"),
       h("button", { type: "button", disabled: true, onclick: () => bulkApplicability(page.items, selected) }, "Set applicability…"),
     );
-    const all = h("input", { type: "checkbox", "aria-label": "Check all rows on this page" });
-    all.addEventListener("change", () => {
-      for (const cb of box.querySelectorAll("input[data-row]")) {
-        cb.checked = all.checked;
-        if (all.checked) selected.add(cb.dataset.row);
-        else selected.delete(cb.dataset.row);
-      }
-      update();
-    });
     const t = table(
       [
-        {
-          label: all,
-          cell: (r) => {
-            const cb = h("input", { type: "checkbox", "data-row": r.id, "aria-label": `Check ${r.control_id} ${r.subject_label || r.subject_id}` });
-            cb.addEventListener("change", () => {
-              if (cb.checked) selected.add(r.id);
-              else selected.delete(r.id);
-              update();
-            });
-            return cb;
-          },
-        },
+        checks.column,
         { label: "Control", cell: (r) => h("span", { title: r.control_title }, r.control_id) },
         {
           label: "Subject",
@@ -661,7 +627,7 @@ async function runBulk(items, selected, label, call) {
   }
   toast(`${label}: ${ok} updated${failed.length ? `, ${failed.length} refused` : ""}`, failed.length ? "bad" : "");
   if (failed.length) toast(failed.slice(0, 5).join(" · "), "bad");
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  refresh();
 }
 
 function bulkExecution(items, selected) {
@@ -692,7 +658,7 @@ function bulkApplicability(items, selected) {
 
 // ------------------------------------------------------------------ evidence
 
-const EVIDENCE_LABEL = { http_exchange: "observed", api_definition: "declared", inventory_row: "inventory", service_scan: "service", directory_object: "directory", cloud_check: "cloud" };
+const EVIDENCE_LABEL = { http_exchange: "observed", api_definition: "declared", inventory_row: "inventory", service_scan: "service", directory_object: "directory", cloud_check: "cloud", scanner_result: "scanner" };
 
 export function evidence(main) {
   const p = state.route.params;
@@ -702,7 +668,7 @@ export function evidence(main) {
     ...head("Evidence", "Redacted, inert records with separate hashes for the original entry and the stored derivative. Response bodies are never stored."),
     filters(
       [
-        { name: "kind", label: "Kind", options: [["http_exchange", "observed exchange"], ["api_definition", "API definition entry"], ["inventory_row", "inventory row"], ["service_scan", "network service"], ["directory_object", "directory object"], ["cloud_check", "cloud check"]] },
+        { name: "kind", label: "Kind", options: [["http_exchange", "observed exchange"], ["api_definition", "API definition entry"], ["inventory_row", "inventory row"], ["service_scan", "network service"], ["directory_object", "directory object"], ["cloud_check", "cloud check"], ["scanner_result", "scanner result"]] },
         { name: "batch", label: "Import batch ID", placeholder: "imp_…" },
       ],
       values,

@@ -163,6 +163,7 @@ def main() -> int:
     # Then the API definition: declared-only operations get obligations from a second plan run.
     imp.import_file(c, e.id, FIX / "api-a.openapi.yaml", adapter="openapi")
     obl.generate_plan(c, e.id, "web-api")
+    imp.import_file(c, e.id, FIX / "nuclei-a.jsonl", adapter="nuclei")
     # A genuine nmap scan of synthetic loopback services, and the network pack on top.
     scan = FIX.parent / "genuine" / "nmap-7.98" / "scan-loopback-services.xml"
     imp.import_file(c, e.id, scan, adapter="nmap")

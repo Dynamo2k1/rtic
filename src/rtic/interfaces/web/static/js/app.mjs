@@ -4,6 +4,7 @@ import { h, clear, fmtTime, errorBox } from "./dom.mjs";
 import { toast } from "./ui.mjs";
 import { state, VIEWS, parseHash, href, go, setParams } from "./state.mjs";
 import { renderInspector, onChanged } from "./inspector.mjs";
+import { results } from "./views-results.mjs";
 import * as work from "./views-work.mjs";
 import { coverage } from "./views-coverage.mjs";
 import * as admin from "./views-admin.mjs";
@@ -15,6 +16,7 @@ const RENDERERS = {
   coverage,
   matrix: work.matrix,
   evidence: work.evidence,
+  results: results,
   findings: work.findings,
   scope: admin.scope,
   timeline: admin.timeline,
@@ -237,7 +239,7 @@ function commands() {
   return out;
 }
 
-const ID_RE = /^(obl|opr|ast|ifc|ent|prm|evd|src|imp|fnd|chg|tsk)_[0-9A-Z]{26}$/;
+const ID_RE = /^(obl|opr|ast|ifc|ent|prm|evd|src|imp|fnd|chg|tsk|res)_[0-9A-Z]{26}$/;
 
 function openPalette() {
   const dlg = $("palette");
@@ -416,6 +418,10 @@ async function start() {
   });
   document.addEventListener("keydown", onKey);
   window.addEventListener("hashchange", route);
+  window.addEventListener("rtic:refresh", () => {
+    lastViewKey = "";
+    route();
+  });
   startLive();
   try {
     state.session = await startSession();
