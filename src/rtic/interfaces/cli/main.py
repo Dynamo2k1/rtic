@@ -768,6 +768,22 @@ def _render_diff(d: dict[str, Any]) -> str:
         extra = {k: v for k, v in o["changes"].items() if k not in ("new_parameters",)}
         if extra:
             lines.append(f"      {out._safe(json.dumps(extra, sort_keys=True))}")
+    ents = d["entities"]
+    if any(ents[k]["total"] for k in ents):
+        lines.append(
+            f"entities: new={ents['new']['total']} changed={ents['changed']['total']}"
+            f" not_reobserved={ents['not_reobserved']['total']}"
+        )
+        for e in ents["new"]["items"]:
+            lines.append(f"  + {e['id']} {out._safe(e['object_type'] + ' ' + e['name'])}")
+        for e in ents["changed"]["items"]:
+            tag = "MATERIAL" if e["material"] else "info"
+            lines.append(
+                f"  ~ {e['id']} {out._safe(e['object_type'] + ' ' + e['name'])}"
+                f" v{e['version_no']} [{tag}]"
+            )
+            for r in e["material_reasons"]:
+                lines.append(f"      - {out._safe(r)}")
     st = d["staleness"]
     lines.append(
         f"stale: change_records={st['change_records']['total']}"
@@ -932,6 +948,46 @@ def inventory_assets(
                 for a in page["items"]
             ],
         ),
+    )
+
+
+@inventory_app.command("entities")
+def inventory_entities(
+    ctx: typer.Context,
+    engagement: Annotated[str, typer.Argument()],
+    kind: Annotated[str | None, typer.Option(help="directory_object | cloud_resource")] = None,
+    object_type: Annotated[
+        str | None, typer.Option("--type", help="e.g. user, computer, group, domain")
+    ] = None,
+    after: Annotated[str | None, typer.Option(help="Cursor from a previous page.")] = None,
+    limit: Annotated[int, typer.Option(min=1, max=200)] = 50,
+) -> None:
+    """List directory objects and cloud resources with the flags that are on."""
+    from rtic.application.inventory import list_entities
+
+    def render(page: dict[str, Any]) -> str:
+        body = out.table(
+            ["id", "type", "name", "asset", "flags on", "seen"],
+            [
+                [
+                    e["id"],
+                    e["object_type"],
+                    e["name"],
+                    e["asset"],
+                    ", ".join(sorted(k for k, v in e["attributes"].items() if v is True)) or "-",
+                    e["observation_count"],
+                ]
+                for e in page["items"]
+            ],
+        )
+        return body + (f"\nnext: --after {page['next_cursor']}" if page["next_cursor"] else "")
+
+    _run(
+        ctx,
+        lambda s: list_entities(
+            s, engagement, kind=kind, object_type=object_type, after=after, limit=limit
+        ),
+        render,
     )
 
 
@@ -1125,6 +1181,8 @@ def plan(
                 ("scope", f"v{r['scope_version_no']}"),
                 ("contexts", ", ".join(r["contexts"])),
                 ("operations", r["operations_considered"]),
+                ("interfaces", r["interfaces_considered"]),
+                ("entities", r["entities_considered"]),
                 ("excluded", ", ".join(f"{k}={v}" for k, v in r["operations_excluded"].items())),
                 ("created", r["created"]),
                 ("already existing", r["already_existing"]),
@@ -1197,8 +1255,7 @@ def _render_obligations(page: dict[str, Any]) -> str:
             "id",
             "control",
             "context",
-            "method",
-            "path",
+            "subject",
             "applic.",
             "execution",
             "outcome",
@@ -1212,8 +1269,7 @@ def _render_obligations(page: dict[str, Any]) -> str:
                 o["id"],
                 o["control_id"],
                 o["context"],
-                o["method"],
-                o["path"],
+                o["subject_label"],
                 o["applicability"],
                 o["execution"],
                 o["outcome"],
@@ -1543,6 +1599,16 @@ def mcp_serve(
             "Default: $RTIC_ACTOR or human:<os user>."
         ),
     ] = None,
+    import_root: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--import-root",
+            exists=True,
+            file_okay=False,
+            help="Folder the agent may import from with --allow-setup (repeat). Without it, "
+            "import_file is refused.",
+        ),
+    ] = None,
 ) -> None:
     """Run the MCP server on stdio (read and draft tools; no target actions)."""
     from rtic.storage.paths import workspace_paths
@@ -1562,6 +1628,7 @@ def mcp_serve(
             frozenset(engagement) if engagement else None,
             allow_setup=allow_setup,
             operator=operator or _default_actor(),
+            import_roots=tuple(p.resolve() for p in import_root or ()),
         )
 
 

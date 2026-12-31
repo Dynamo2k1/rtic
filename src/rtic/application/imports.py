@@ -1084,6 +1084,7 @@ def import_file(
             "observation can be classified"
         )
     ad = adapter_for(adapter, base_url=base_url)
+    path = ctx.importable(path, engagement_id=eng.id)
     data = _read_operator_file(path, max_bytes)
     source_sha = hashlib.sha256(data).hexdigest()
     # The same definition resolved against another base URL describes other origins.

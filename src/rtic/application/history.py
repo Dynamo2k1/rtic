@@ -719,6 +719,59 @@ _OP_LABEL = (
 )
 
 
+def _entity_diff(
+    conn: sqlite3.Connection, eid: str, b: sqlite3.Row
+) -> dict[str, list[dict[str, Any]]]:
+    """New, changed and not re-observed directory objects or cloud resources of one import.
+
+    "Not re-observed" covers only what the import could have contained: the same object types in
+    the same domain or account. A users file says nothing about groups.
+    """
+    rows = conn.execute(
+        "SELECT e.id, e.kind, e.object_type, e.name, e.identity_key, e.first_seen_batch,"
+        " a.kind AS asset_kind, a.identity_key AS asset,"
+        " (fb.created_at, fb.id) < (?, ?) AS known_before,"
+        " EXISTS (SELECT 1 FROM record_subject rs JOIN source_record s"
+        " ON s.id = rs.source_record_id WHERE rs.subject_type = 'entity'"
+        " AND rs.subject_id = e.id AND s.import_batch_id = ?) AS seen"
+        " FROM entity e JOIN asset a ON a.id = e.asset_id"
+        " JOIN import_batch fb ON fb.id = e.first_seen_batch"
+        " WHERE e.engagement_id = ? ORDER BY e.name, e.id",
+        (b["created_at"], b["id"], b["id"], eid),
+    ).fetchall()
+
+    def group(r: sqlite3.Row) -> tuple[str, str, str]:
+        # A computer sits on its own host asset, so compare it by its DNS domain instead.
+        where = r["asset"].partition(".")[2] if r["asset_kind"] == "host" else r["asset"]
+        return r["kind"], r["object_type"], where
+
+    def view(r: sqlite3.Row) -> dict[str, Any]:
+        return {k: r[k] for k in ("id", "kind", "object_type", "name", "identity_key")}
+
+    covered = {group(r) for r in rows if r["seen"]}
+    new = [view(r) for r in rows if r["first_seen_batch"] == b["id"]]
+    missing = [view(r) for r in rows if r["known_before"] and not r["seen"] and group(r) in covered]
+    changed = []
+    for r in conn.execute(
+        "SELECT v.id AS version_id, v.version_no, v.changes, v.material, v.material_reasons,"
+        " e.id, e.kind, e.object_type, e.name, e.identity_key FROM subject_version v"
+        " JOIN entity e ON e.id = v.subject_id WHERE v.engagement_id = ? AND v.import_batch_id = ?"
+        " AND v.subject_type = 'entity' AND v.version_no > 1 ORDER BY e.name, e.id",
+        (eid, b["id"]),
+    ):
+        changes = json.loads(r["changes"])
+        if changes:
+            changed.append(
+                {
+                    **dict(r),
+                    "changes": changes,
+                    "material": bool(r["material"]),
+                    "material_reasons": json.loads(r["material_reasons"]),
+                }
+            )
+    return {"new": new, "changed": changed, "not_reobserved": missing}
+
+
 def import_diff(
     ctx: ServiceContext, engagement_id: str, batch_id: str | None = None, *, limit: int = 50
 ) -> dict[str, Any]:
@@ -820,7 +873,8 @@ def import_diff(
             (eng.id, b["id"]),
         )
     ]
-    material_ids = [c["version_id"] for c in changed if c["material"]]
+    ents = _entity_diff(conn, eng.id, b)
+    material_ids = [c["version_id"] for c in changed + ents["changed"] if c["material"]]
     flagged = {c["obligation_id"] for c in change_rows}
     unconcluded = 0
     if material_ids:
@@ -849,6 +903,7 @@ def import_diff(
         "parameters": {"new_on_existing_operations": bounded(new_params)},
         "assets": {"new": bounded(new_assets)},
         "interfaces": {"new": bounded(new_ifc)},
+        "entities": {k: bounded(v) for k, v in ents.items()},
         "staleness": {
             "change_records": bounded(change_rows),
             "affected_without_conclusion": unconcluded,

@@ -9,7 +9,16 @@ All notable changes to this project are documented here. The project follows sem
   the `network` pack (8 controls, also TLS and cleartext checks for web origins), an Inventory → Services
   tab, and migration 0007 (ADR-0013, docs/integrations/nmap.md).
 - Upgrade tests now use a frozen workspace written by rtic at schema 5.
+- `rtic inventory entities`: directory objects with the flags that are on. Import diffs, the evidence filter,
+  CLI tables and obligation proposals now cover services and directory objects as well as web operations.
+### Security
+- MCP setup mode: an agent can import files only from folders named with `--import-root` (none by default).
+  **Existing `--allow-setup` configurations need this flag to import.**
+- MCP setup mode: `--engagement` now also blocks creating programs and engagements and installing packs.
+- `draft_scope` applies a supplied expiry, source and notes to an existing draft (they were silently
+  ignored), and a failed call no longer leaves part of its rules behind.
 ### Fixed
+- The scope approval command that MCP suggests now works as printed.
 - Report exports could have omitted obligations whose subject is not a web operation (inner join); the
   report query now left-joins subjects.
 - Auto-import folder: `rtic watch <engagement> <folder> [--once]` imports new HAR, Burp XML, OpenAPI and

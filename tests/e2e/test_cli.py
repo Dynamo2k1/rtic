@@ -450,3 +450,34 @@ def test_cli_watch_once(tmp_path: Path) -> None:
         "web-a.har": "imported",
     }
     assert len(rtic(home, "import", "list", a)) == 3
+
+
+def rtic_text(home: Path, *args: str) -> str:
+    env = {**os.environ, "RTIC_HOME": str(home), "RTIC_ACTOR": "human:alice", "COLUMNS": "400"}
+    env.pop("RTIC_WORKSPACE", None)
+    proc = subprocess.run(
+        [sys.executable, str(GUARDED), *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
+def test_cli_text_output_names_directory_objects(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["corp.example.test", "*.corp.example.test"], [])
+    users = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "ad-corp.users.json"
+    rtic(home, "import", "file", a, str(users), "--format", "sharphound")
+    rtic(home, "pack", "install", "active-directory")
+    planned = rtic_text(home, "plan", a, "--pack", "active-directory")
+    assert "entities 6" in " ".join(planned.split())
+    listed = rtic_text(home, "obligation", "list", a, "--limit", "5")
+    assert "CORP.EXAMPLE.TEST" in listed and "None" not in listed
+    ents = rtic(home, "inventory", "entities", a)["items"]
+    assert len(ents) == 6
+    assert "SVC_SQL@CORP.EXAMPLE.TEST" in rtic_text(home, "inventory", "entities", a)

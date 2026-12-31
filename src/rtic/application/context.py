@@ -12,6 +12,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from rtic.authorization.permissions import AGENT_GRANTABLE, has_permission
@@ -52,6 +53,10 @@ class ServiceContext:
     grants: frozenset[Permission] = frozenset()
     # The human operator who launched an agent client; designated approver of what it creates.
     operator: Actor | None = None
+    # Folders the operator named at launch. An agent may import only files inside them; humans
+    # choose files directly and are not limited.
+    import_roots: tuple[Path, ...] = ()
+    _writing: bool = field(default=False, repr=False)
 
     # ------------------------------------------------------------- audit + guards
 
@@ -141,10 +146,52 @@ class ServiceContext:
             raise NotFound("engagement not found", engagement_id=engagement_id[:64])
         return eng
 
+    def require_whole_workspace(self, *, action: str, subject_type: str) -> None:
+        """Refuse workspace-level changes for a client restricted to certain engagements."""
+        if self.allowed_engagements is not None:
+            raise self.deny(
+                "this client is restricted to specific engagements and cannot change the workspace",
+                action=action,
+                subject_type=subject_type,
+                subject_id=None,
+                engagement_id=None,
+            )
+
+    def importable(self, path: Path, *, engagement_id: str) -> Path:
+        """The file an import may read. For agents: resolved, and inside an import folder.
+
+        Every refusal reads the same, so an agent cannot use it to learn which files exist.
+        """
+        if self.actor.kind is ActorKind.HUMAN:
+            return path
+        try:
+            real = path.resolve(strict=True)
+            if any(real.is_relative_to(r.resolve(strict=True)) for r in self.import_roots):
+                return real
+        except (OSError, RuntimeError, ValueError):
+            pass
+        raise self.deny(
+            "agents may only import existing files inside a folder the operator allowed; ask the"
+            " operator to put the export there, or to start the MCP server with"
+            " --import-root <folder>",
+            action="import.file",
+            subject_type="import_batch",
+            subject_id=None,
+            engagement_id=engagement_id,
+        )
+
     @contextmanager
     def write(self) -> Iterator[sqlite3.Connection]:
+        """One write transaction. A nested call joins the outer one: all of it commits or none."""
+        if self._writing:
+            yield self.conn
+            return
         with transaction(self.conn) as conn:
-            yield conn
+            self._writing = True
+            try:
+                yield conn
+            finally:
+                self._writing = False
 
     def close(self) -> None:
         self.conn.close()
@@ -175,6 +222,7 @@ def open_context(
     allowed_engagements: frozenset[str] | None = None,
     grants: frozenset[Permission] = frozenset(),
     operator: str | None = None,
+    import_roots: tuple[Path, ...] = (),
 ) -> ServiceContext:
     if not grants <= AGENT_GRANTABLE:
         raise ValidationFailed(
@@ -217,4 +265,5 @@ def open_context(
         allowed_engagements=allowed_engagements,
         grants=grants if actor.kind is ActorKind.AGENT else frozenset(),
         operator=operator_actor,
+        import_roots=import_roots,
     )

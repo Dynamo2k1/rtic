@@ -132,6 +132,14 @@ def list_interfaces(
 
 
 ENTITY_KINDS = ("directory_object", "cloud_resource")
+EVIDENCE_KINDS = (
+    "http_exchange",
+    "inventory_row",
+    "api_definition",
+    "service_scan",
+    "directory_object",
+    "cloud_check",
+)
 
 
 def list_entities(
@@ -325,7 +333,7 @@ def list_evidence(
     eid = _view(ctx, engagement_id, "inventory.evidence")
     clauses, params = ["e.engagement_id = ?"], [eid]
     if kind is not None:
-        if kind not in ("http_exchange", "inventory_row", "api_definition"):
+        if kind not in EVIDENCE_KINDS:
             raise ValidationFailed("unknown evidence kind", kind=kind[:40])
         clauses.append("e.kind = ?")
         params.append(kind)

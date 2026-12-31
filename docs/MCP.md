@@ -1,4 +1,4 @@
-# MCP interface: contract v1.2
+# MCP interface: contract v1.4
 
 **Status:** frozen for v0.1 (2026-11-29). The contract changes only through a new contract version noted here.
 **v1.1** (Phase 5, additive): `get_import_diff`, `list_changes`, `list_review_tasks`, `get_task_status`,
@@ -8,6 +8,11 @@
 operation rather than an observed exchange (ADR-0011). `get_relationships` results carry node `labels`, and
 evidence records from `get_record` carry `subjects`, `attempts` and `findings` (Phase 6). Real clients were
 verified against v1.1. The v1.2 additions are covered by the SDK contract tests only.
+**v1.3** (additive): opt-in setup tools (below).
+**v1.4**: `propose_obligation` takes `subject_id` (operation, interface or entity); `operation_id` stays as its
+older name. `get_import_diff` reports `entities`. `draft_scope` saves everything or nothing, and its
+`next_step` is the exact approval command. `import_file` now needs `--import-root`. Workspace-level setup tools
+are not available together with `--engagement`.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
 
@@ -51,7 +56,7 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `list_obligations` | read | `engagement_id`, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `cursor`?, `limit` | Obligation page |
 | `get_history` | read | `engagement_id`, `subject_id`?, `after_seq`=0, `limit` | Audit events (and obligation dimension history when `subject_id` is an obligation) |
 | `propose_observation` | draft | `engagement_id`, `subject_id`, `statement`, `confidence` (low, medium, high), `evidence_ids`=[], `client_key`? | Proposal record (`status: open`, `source: ai_suggestion`) |
-| `propose_obligation` | draft | `engagement_id`, `operation_id`, `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |
+| `propose_obligation` | draft | `engagement_id`, `subject_id` (or `operation_id`), `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |
 | `add_review_note` | draft | `engagement_id`, `subject_id`, `note`, `client_key`? | Note record |
 | `get_import_diff` | read (v1.1) | `engagement_id`, `batch_id`? (default latest), `limit`=50 | New, changed (with material-change reasons), re-observed and not re-observed operations, new parameters, assets and interfaces, change records created by the import, definitions |
 | `list_changes` | read (v1.1) | `engagement_id`, `status`? (open, confirmed, dismissed, resolved), `obligation_id`?, `cursor`?, `limit` | Change records: cause, reason, freshness before, triage decision |
@@ -66,6 +71,11 @@ Registered only when the operator launches the server with `--allow-setup` (env 
 The agent then holds the `setup` and `import` permissions in addition to read/draft; nothing else can be granted
 (`AGENT_GRANTABLE`). `--operator human:<name>` (default `$RTIC_ACTOR` or `human:<os user>`) names the human who
 launched it: that human becomes the designated scope approver of engagements the agent creates.
+
+`--import-root <folder>` (repeatable) names the folders `import_file` may read. Symlinks are resolved first, and
+anything outside gets one uniform refusal, whether or not it exists. Without the flag, imports by an agent are
+refused. With `--engagement`, the workspace-level tools `create_program`, `create_engagement` and `install_pack`
+are not registered, and the services refuse them too.
 
 | Tool | Kind | Arguments | Result |
 |---|---|---|---|

@@ -56,6 +56,7 @@ ENGAGEMENT_TRANSITIONS: dict[EngagementStatus, frozenset[EngagementStatus]] = {
 
 def create_program(ctx: ServiceContext, cmd: CreateProgram) -> Program:
     ctx.require(Permission.SETUP, action="program.create", subject_type="program")
+    ctx.require_whole_workspace(action="program.create", subject_type="program")
     pid = new_id("prg")
     now = now_text()
     try:
@@ -94,6 +95,7 @@ def resolve_program(ctx: ServiceContext, ref: str) -> Program:
 
 def create_engagement(ctx: ServiceContext, cmd: CreateEngagement) -> Engagement:
     ctx.require(Permission.SETUP, action="engagement.create", subject_type="engagement")
+    ctx.require_whole_workspace(action="engagement.create", subject_type="engagement")
     if repo.get_program(ctx.conn, cmd.program_id) is None:
         raise NotFound("program not found", program_id=cmd.program_id[:64])
     if cmd.starts_on and cmd.ends_on and cmd.starts_on > cmd.ends_on:

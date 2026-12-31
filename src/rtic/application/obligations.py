@@ -47,6 +47,7 @@ MAX_LIST = 200
 
 def install_pack(ctx: ServiceContext, data: bytes) -> dict[str, Any]:
     ctx.require(Permission.SETUP, action="pack.install", subject_type="control_pack")
+    ctx.require_whole_workspace(action="pack.install", subject_type="control_pack")
     try:
         spec, canonical, digest = parse_pack(data)
     except (ValueError, UnicodeDecodeError) as exc:

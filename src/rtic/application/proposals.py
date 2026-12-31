@@ -14,6 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from rtic.application.context import ServiceContext
+from rtic.application.obligations import CreateContext, create_context
 from rtic.domain.clock import now_text
 from rtic.domain.enums import ActorKind, Permission, ScopeStatus
 from rtic.domain.ids import is_id, new_id
@@ -33,6 +34,9 @@ _SUBJECT_TABLES = {
     "fnd": "finding",
     "att": "attempt",
 }
+
+# Subjects a control can assess, by id prefix.
+_ASSESSED = {"opr": "operation", "ifc": "interface", "ent": "entity"}
 
 
 class ProposalInput(BaseModel):
@@ -134,13 +138,16 @@ def create_proposal(ctx: ServiceContext, engagement_id: str, p: ProposalInput) -
 def _validate_obligation_payload(
     ctx: ServiceContext, eid: str, subject_id: str | None, payload: dict[str, str]
 ) -> None:
-    if subject_id is None or not subject_id.startswith("opr_"):
-        raise ValidationFailed("obligation proposals need an operation subject_id")
+    subject_type = _ASSESSED.get((subject_id or "").split("_", 1)[0])
+    if subject_type is None:
+        raise ValidationFailed(
+            "obligation proposals need an operation, interface or entity subject_id"
+        )
     control = payload.get("control_id", "")
     context = payload.get("context", "default")
     pack = payload.get("pack")
     rows = ctx.conn.execute(  # constant SQL fragments only; values are bound
-        "SELECT t.id, p.pack_id, p.version FROM control_template t"  # noqa: S608
+        "SELECT t.id, t.subject_type, p.pack_id, p.version FROM control_template t"  # noqa: S608
         " JOIN control_pack p ON p.id = t.pack_row_id WHERE t.control_id = ?"
         + (" AND (p.pack_id = ? OR p.pack_id || '@' || p.version = ?)" if pack else ""),
         (control, pack, pack) if pack else (control,),
@@ -148,11 +155,17 @@ def _validate_obligation_payload(
     if not rows:
         raise NotFound("control not found in installed packs", control_id=control[:100])
     best = max(rows, key=lambda r: tuple(int(x) for x in r["version"].split(".")))
+    if best["subject_type"] != subject_type:
+        raise ValidationFailed(
+            f"control {control[:100]} assesses an {best['subject_type']}, not an {subject_type}"
+        )
     payload["template_id"] = best["id"]
     payload["pack"] = f"{best['pack_id']}@{best['version']}"
     payload["context"] = context
+    # "default" is created on first use, exactly as plan generation does.
     if (
-        ctx.conn.execute(
+        context != "default"
+        and ctx.conn.execute(
             "SELECT 1 FROM assessment_context WHERE engagement_id = ? AND label = ?", (eid, context)
         ).fetchone()
         is None
@@ -248,7 +261,9 @@ def _create_proposed_obligation(
         (eid, payload["context"]),
     ).fetchone()
     if ctx_row is None:
-        raise NotFound("assessment context no longer exists")
+        if payload["context"] != "default":
+            raise NotFound("assessment context no longer exists")
+        ctx_row = create_context(ctx, eid, CreateContext(label="default"))
     existing = ctx.conn.execute(
         "SELECT id FROM assessment_obligation WHERE engagement_id = ? AND template_id = ?"
         " AND subject_id = ? AND context_id = ?",
@@ -262,11 +277,12 @@ def _create_proposed_obligation(
         "INSERT INTO assessment_obligation(id, engagement_id, template_id, subject_type,"
         " subject_id, context_id, applicability, applicability_source, applicability_rationale,"
         " scope_version_id, created_at, created_by, updated_at)"
-        " VALUES (?, ?, ?, 'operation', ?, ?, 'unknown', 'human', ?, ?, ?, ?, ?)",
+        " VALUES (?, ?, ?, ?, ?, ?, 'unknown', 'human', ?, ?, ?, ?, ?)",
         (
             oid,
             eid,
             payload["template_id"],
+            _ASSESSED[p["subject_id"].split("_", 1)[0]],
             p["subject_id"],
             ctx_row["id"],
             rationale,

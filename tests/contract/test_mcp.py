@@ -570,7 +570,7 @@ def test_declared_operations_over_mcp_v12() -> None:
     """v1.2 (additive): operations carry declared_count; definition evidence is untrusted."""
     from rtic.interfaces.mcp.server import CONTRACT_VERSION
 
-    assert CONTRACT_VERSION == "rtic-mcp/1.3"  # v1.2 features are kept in v1.3
+    assert CONTRACT_VERSION == "rtic-mcp/1.4"  # v1.2 features are kept
     paths, eid, _ = seeded()
     c = helpers.ctx(paths)
     imp.import_file(c, eid, FIXTURES / "api-a.openapi.yaml", adapter="openapi")

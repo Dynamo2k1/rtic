@@ -364,6 +364,29 @@ def add_rule(ctx: ServiceContext, engagement_id: str, cmd: AddRule) -> ScopeRule
     raise NotFound("rule vanished after insert")  # pragma: no cover
 
 
+def draft_rules(
+    ctx: ServiceContext, engagement_id: str, fields: DraftFields, rules: list[AddRule]
+) -> tuple[ScopeVersion, bool]:
+    """Create or update the draft and add rules as one change: all of it is saved, or none.
+
+    A half-saved draft is dangerous (an include without its exclusions), and so is an expiry the
+    caller supplied but that was not stored. Returns the draft and whether it was created.
+    """
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.SETUP, action="scope.draft", subject_type="scope_version", engagement_id=eng.id
+    )
+    with ctx.write():
+        existing = repo.get_scope_by_status(ctx.conn, eng.id, ScopeStatus.DRAFT)
+        if existing is None:
+            create_draft(ctx, eng.id, fields)
+        else:
+            update_draft(ctx, eng.id, fields, existing.row_version)
+        for rule in rules:
+            add_rule(ctx, eng.id, rule)
+        return _draft(ctx, eng.id), existing is None
+
+
 def remove_rule(ctx: ServiceContext, engagement_id: str, rule_id: str) -> None:
     eng = ctx.engagement(engagement_id)
     ctx.require(

@@ -41,7 +41,8 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     try:
         yield conn
     except BaseException:
-        conn.execute("ROLLBACK")
+        if conn.in_transaction:  # a recorded denial has already rolled back
+            conn.execute("ROLLBACK")
         raise
     else:
         conn.execute("COMMIT")

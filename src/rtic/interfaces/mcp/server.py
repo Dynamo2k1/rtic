@@ -13,6 +13,7 @@ import json
 import logging
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import anyio
@@ -43,7 +44,7 @@ log = logging.getLogger("rtic.mcp")
 
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_LIMIT = 100
-CONTRACT_VERSION = "rtic-mcp/1.3"
+CONTRACT_VERSION = "rtic-mcp/1.4"
 
 INSTRUCTIONS = f"""RTIC ({CONTRACT_VERSION}) is the operator's system of record for an AUTHORIZED
 security assessment: approved scope, imported evidence, assessment obligations (what must be
@@ -146,9 +147,9 @@ SETUP_INSTRUCTIONS = """
 Setup tools are ENABLED for this client (the operator launched it with --allow-setup). You may
 prepare an engagement yourself from material the user gives you: create_program,
 create_engagement, draft_scope (copy the rules exactly from the user's written authorization;
-never widen them), import_file (local exports the user points you to), install_pack,
+never widen them), import_file (exports inside the folders the operator allowed), install_pack,
 generate_plan. The human operator stays the scope approver: after draft_scope, show the user the
-rules and ask them to approve with `rtic scope approve <engagement>` (or in `rtic ui`). Imports
+rules and give them the exact approval command from its next_step (or point to `rtic ui`). Imports
 and plans need an approved scope. You still cannot approve scope, accept your own proposals,
 review results, confirm findings or export."""
 
@@ -162,6 +163,7 @@ class RticMCP:
         *,
         allow_setup: bool = False,
         operator: str | None = None,
+        import_roots: tuple[Path, ...] = (),
     ) -> None:
         kind, _ = parse_actor_label(actor)
         if kind is not ActorKind.AGENT:
@@ -174,6 +176,7 @@ class RticMCP:
             frozenset({Permission.SETUP, Permission.IMPORT}) if allow_setup else frozenset()
         )
         self.operator = operator
+        self.import_roots = import_roots
         # Fail fast on an uninitialized or outdated workspace, and register the actor.
         self._open().close()
         self.server: MCPServer = MCPServer(
@@ -262,6 +265,7 @@ class RticMCP:
             allowed_engagements=self.allowed,
             grants=self.grants,
             operator=self.operator,
+            import_roots=self.import_roots,
         )
 
     def _tool(self, fn: Callable[..., Any], annotations: ToolAnnotations) -> None:
@@ -463,14 +467,20 @@ class RticMCP:
 
         async def propose_obligation(
             engagement_id: Id,
-            operation_id: Id,
             control_id: Annotated[str, Field(max_length=100)],
             rationale: Text,
+            subject_id: Annotated[str | None, Field(max_length=64)] = None,
+            operation_id: Annotated[str | None, Field(max_length=64)] = None,
             context: Annotated[str, Field(max_length=100)] = "default",
             pack: Annotated[str | None, Field(max_length=100)] = None,
             client_key: Key = None,
         ) -> dict[str, Any]:
-            """Suggest an assessment obligation. A human must accept it before it exists."""
+            """Suggest an assessment obligation for a subject: an operation (opr_), interface
+            (ifc_) or entity (ent_), matching what the control assesses. operation_id is the
+            older name of subject_id. A human must accept it before it exists."""
+            subject = subject_id or operation_id
+            if subject is None or (subject_id and operation_id and subject_id != operation_id):
+                raise _error("validation_failed", "give exactly one subject_id")
             payload = {"control_id": control_id, "context": context}
             if pack:
                 payload["pack"] = pack
@@ -480,7 +490,7 @@ class RticMCP:
                     engagement_id,
                     proposals.ProposalInput(
                         kind="obligation",
-                        subject_id=operation_id,
+                        subject_id=subject,
                         text=rationale,
                         payload=payload,
                         client_key=client_key,
@@ -707,31 +717,24 @@ class RticMCP:
             """Add rules to the engagement's draft scope (created if missing). Each rule:
             {"effect": "include"|"exclude", "value": host, *.domain, CIDR, URL prefix or asset id,
             optional "kind", "ports" (e.g. "443,8000-8100"), "schemes", "note"}. Exclusions
-            always win. A human must approve the draft before it authorizes anything."""
+            always win. source_ref, notes and expires_at also update an existing draft. All or
+            nothing: one invalid rule saves none. A human must approve the draft before it
+            authorizes anything."""
 
             def go(c: ServiceContext) -> Any:
-                try:
-                    draft = scope.get_version(c, engagement_id, "draft")
-                    created = False
-                except RticError:
-                    draft = scope.create_draft(
-                        c,
-                        engagement_id,
-                        scope.DraftFields(
-                            source_ref=source_ref, notes=notes, expires_at=expires_at
-                        ),
-                    )
-                    created = True
-                added = [
-                    scope.add_rule(c, engagement_id, scope.AddRule.model_validate(r)) for r in rules
-                ]
-                draft = scope.get_version(c, engagement_id, "draft")
+                draft, created = scope.draft_rules(
+                    c,
+                    engagement_id,
+                    scope.DraftFields(source_ref=source_ref, notes=notes, expires_at=expires_at),
+                    [scope.AddRule.model_validate(r) for r in rules],
+                )
                 return {
                     "draft": draft,
                     "created_draft": created,
-                    "rules_added": len(added),
-                    "next_step": "ask the human to review and approve: "
-                    f"rtic scope approve {engagement_id} (or in rtic ui)",
+                    "rules_added": len(rules),
+                    "next_step": "show the human the rules and ask them to approve this exact "
+                    f"draft: rtic scope approve {engagement_id} --version {draft.id} "
+                    f"--expected-version {draft.row_version} (or in rtic ui)",
                 }
 
             return await call(go, untrusted=False)
@@ -745,11 +748,10 @@ class RticMCP:
             dry_run: bool = False,
             base_url: Annotated[str | None, Field(max_length=2048)] = None,
         ) -> dict[str, Any]:
-            """Import a local tool export (absolute path) into the engagement: validated,
+            """Import a local tool export (absolute path, inside a folder the operator allowed
+            with --import-root) into the engagement: validated,
             redacted, classified against the approved scope, committed atomically. Nothing is
             fetched or contacted. Use dry_run=true to preview."""
-            from pathlib import Path  # noqa: PLC0415
-
             return await call(
                 lambda c: imports.import_file(
                     c,
@@ -783,15 +785,11 @@ class RticMCP:
                 untrusted=False,
             )
 
-        for fn in (
-            create_program,
-            create_engagement,
-            draft_scope,
-            import_file,
-            install_pack,
-            generate_plan,
-        ):
+        for fn in (draft_scope, import_file, generate_plan):
             self._tool(fn, _DRAFT)
+        if self.allowed is None:  # these change the whole workspace, not one engagement
+            for workspace_fn in (create_program, create_engagement, install_pack):
+                self._tool(workspace_fn, _DRAFT)
 
 
 def _to_plain(value: Any) -> Any:
@@ -811,10 +809,18 @@ def serve(
     *,
     allow_setup: bool = False,
     operator: str | None = None,
+    import_roots: tuple[Path, ...] = (),
 ) -> None:
     logging.basicConfig(
         stream=sys.stderr,
         level=logging.WARNING,
         format="%(asctime)s %(name)s %(levelname)s %(message)s",
     )
-    RticMCP(paths, actor, allowed, allow_setup=allow_setup, operator=operator).server.run("stdio")
+    RticMCP(
+        paths,
+        actor,
+        allowed,
+        allow_setup=allow_setup,
+        operator=operator,
+        import_roots=import_roots,
+    ).server.run("stdio")
