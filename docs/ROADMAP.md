@@ -13,8 +13,8 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Scanner results apart from findings; Nuclei importer | done (genuine Nuclei output not tested) |
 | HTML report and checks before sending | done |
 | Evidence quotes checked against the stored text; evidence roles; variants not tried | done |
-| Record-health review; `rtic brief` in the terminal | next |
-| Importers: ffuf, httpx, subfinder; Prowler with a cloud pack; SARIF; Nessus | planned |
+| Record-health review; `rtic brief` in the terminal | done |
+| Importers: ffuf, httpx, subfinder; Prowler with a cloud pack; SARIF; Nessus | next |
 | Saved views, sorting, batch triage | planned |
 | Graph: focus, expand, group, path between records, export | planned |
 | Retest view; risk acceptance that expires | planned |

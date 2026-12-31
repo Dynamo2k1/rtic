@@ -1310,6 +1310,12 @@ def _render_obligations(page: dict[str, Any]) -> str:
 def obligation_list(
     ctx: typer.Context,
     engagement: _Eng,
+    state: Annotated[
+        str | None,
+        typer.Option(
+            help="reviewed | concluded | stale | blocked | open | unknown | not_applicable"
+        ),
+    ] = None,
     applicability: Annotated[str | None, typer.Option()] = None,
     execution: Annotated[str | None, typer.Option()] = None,
     outcome: Annotated[str | None, typer.Option()] = None,
@@ -1339,6 +1345,7 @@ def obligation_list(
             s,
             engagement,
             filters=filters,
+            state=state,
             control_id=control,
             subject_id=subject,
             freshness=freshness,
@@ -2239,6 +2246,56 @@ def export_cmd(
     )
 
 
+@app.command("brief")
+def brief_cmd(ctx: typer.Context, engagement: _Eng) -> None:
+    """Where an engagement stands: accepted results first, then open work and next steps."""
+    from rtic.application.briefing import engagement_brief
+
+    def render(b: dict[str, Any]) -> str:
+        e, a, s = b["engagement"], b["accepted"], b["scope"]
+        reviewed = b["coverage"]["evidence_reviewed_coverage"]
+        text = [
+            out.kv(
+                [
+                    ("engagement", f"{e['name']} ({e['status']})"),
+                    (
+                        "scope",
+                        f"v{s['version_no']}, expires {s['expires_at'] or 'never'}"
+                        if s
+                        else "none approved",
+                    ),
+                    (
+                        "reviewed",
+                        f"{reviewed['numerator']} of {reviewed['denominator']} applicable checks",
+                    ),
+                ]
+            ),
+            "",
+            f"ACCEPTED: {a['findings_total']} findings, {a['results_total']} results",
+        ]
+        if a["findings"]:
+            text.append(
+                out.table(
+                    ["severity", "finding", "id"],
+                    [[f["severity"] or "-", f["title"], f["id"]] for f in a["findings"]],
+                )
+            )
+        if a["results"]:
+            text.append(
+                out.table(
+                    ["result", "control", "where", "id"],
+                    [[r["outcome"], r["control_id"], r["subject"], r["id"]] for r in a["results"]],
+                )
+            )
+        text += ["", "NEXT"]
+        for i, x in enumerate(b["next_steps"], 1):
+            n = f" ({x['count']})" if x["count"] > 1 else ""
+            text += [f"{i}. {x['what']}{n}", f"   {x['command']}"]
+        return "\n".join(text)
+
+    _run(ctx, lambda s: engagement_brief(s, engagement), render)
+
+
 @app.command("report")
 def report_cmd(
     ctx: typer.Context,
@@ -2264,9 +2321,11 @@ def report_cmd(
     def checks(r: dict[str, Any]) -> str:
         rows = [[x["level"], x["count"], x["message"], " ".join(x["ids"][:3])] for x in r["items"]]
         verdict = "nothing to fix" if r["ready"] else "fix the items marked 'fix' before sending"
-        return (out.table(["level", "count", "what", "first ids"], rows) + "\n" if rows else "") + (
-            verdict
-        )
+        text = out.table(["level", "count", "what", "first ids"], rows) + "\n" if rows else ""
+        text += f"passed: {len(r['passed'])} checks\n"
+        for x in r["skipped"]:
+            text += f"skipped: {x['code']} ({out._safe(x['reason'])})\n"
+        return text + verdict
 
     if check:
         _run(ctx, lambda s: report_checks(s, engagement), checks)

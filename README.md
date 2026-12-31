@@ -102,6 +102,7 @@ uv run rtic coverage $ENG
 uv run rtic import file $ENG fixtures/synthetic/web-a-revised.har   # one week later
 uv run rtic import diff $ENG                    # what changed, and which conclusions are stale
 uv run rtic change list $ENG --status open      # confirm or dismiss each change
+uv run rtic brief $ENG                          # accepted results, open work and next steps
 uv run rtic report $ENG --check                 # what to settle before sending a report
 uv run rtic report $ENG --output report.html    # also markdown, json, csv-obligations, csv-findings
 uv run rtic export $ENG --output eng.rticx      # redacted, verifiable archive

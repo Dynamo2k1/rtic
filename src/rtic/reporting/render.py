@@ -292,7 +292,10 @@ def render_markdown(d: dict[str, Any]) -> str:
                             md_code(u["evidence_id"]),
                             md_cell(u["role"] or "not stated"),
                             md_code(u["quote"]) if u["quote"] else "",
-                            md_cell(_QUOTE_CHECK.get(u["quote_check"], "")),
+                            md_cell(
+                                _QUOTE_CHECK.get(u["quote_check"], "")
+                                + ("" if u["accepted"] else " (attempt not accepted or replaced)")
+                            ),
                         ]
                         for u in f["proof"]
                     ],

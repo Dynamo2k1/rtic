@@ -599,7 +599,6 @@ const CHECK_VIEW = {
 };
 
 function reportChecks(r) {
-  if (!r.items.length) return h("p", {}, "Nothing to settle.");
   const list = (level) =>
     h("ul", { class: "plain" }, r.items.filter((x) => x.level === level).map((x) => {
       const view = CHECK_VIEW[x.code];
@@ -609,6 +608,12 @@ function reportChecks(r) {
   return [
     r.ready ? h("p", {}, "Nothing to fix.") : [h("h3", {}, "Fix first"), list("fix")],
     r.items.some((x) => x.level === "open") ? [h("h3", {}, "Still open"), h("p", { class: "sub" }, "You can send the report with these. It states them."), list("open")] : null,
+    h(
+      "details",
+      {},
+      h("summary", {}, `${r.passed.length} checks passed, ${r.skipped.length} skipped`),
+      h("ul", { class: "plain" }, r.passed.map((c) => h("li", {}, `Passed: ${c.replaceAll("_", " ")}`)), r.skipped.map((x) => h("li", {}, `Skipped: ${x.code.replaceAll("_", " ")}. ${x.reason}`))),
+    ),
   ];
 }
 

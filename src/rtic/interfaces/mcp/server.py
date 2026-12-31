@@ -31,6 +31,7 @@ from rtic.application import (
     imports,
     inventory,
     proposals,
+    reports,
     scanner_results,
     scope,
     tasks,
@@ -76,7 +77,7 @@ Work like this
    release_review_task when done or giving up.
 7. After an import: get_import_diff and list_changes show what changed and what went stale.
 8. Report progress with get_coverage and its denominators. It counts planned work, not the whole
-   attack surface.
+   attack surface. check_record lists results that lack support and work that is not settled.
 
 On 'deny' or 'needs_review', do not suggest work; tell the human. Scope answers do not authorize
 running tools. Copy IDs (eng_, obl_, evd_, ...) from results; never invent them.
@@ -397,6 +398,12 @@ class RticMCP:
         async def get_engagement_context(engagement_id: Id) -> dict[str, Any]:
             """Concise brief: scope, latest imports, coverage, unresolved and stale work."""
             return await call(lambda c: briefing.engagement_brief(c, engagement_id), untrusted=True)
+
+        async def check_record(engagement_id: Id) -> dict[str, Any]:
+            """What to settle before the record is reported: unsupported or incomplete results,
+            stale and undecided work, possible secrets. Names the checks that passed or were
+            skipped. A clean check says nothing about the security of the target."""
+            return await call(lambda c: reports.report_checks(c, engagement_id), untrusted=False)
 
         async def get_scope(
             engagement_id: Id,
@@ -780,6 +787,7 @@ class RticMCP:
         for fn in (
             list_engagements,
             get_engagement_context,
+            check_record,
             get_scope,
             classify_scope,
             search_records,

@@ -57,8 +57,8 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
 - **Scanner results and Nuclei import:** verified with synthetic files (ADR-0016, docs/integrations/nuclei.md); genuine
   Nuclei output is not tested yet. Migration 0010, archive format v4.
 - **Proof, baseline and quotes:** done (migration 0011, R-OBL-10 in REQUIREMENTS.md).
-- **Test status:** `uv run pytest -q` → 601 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-  Browser: `cd tests/browser && npm ci && node run.mjs` → 27 passed. GitHub Actions runs on the private repository
+- **Test status:** `uv run pytest -q` → 612 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 28 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
   "the first" obligation, and IDs created in the same millisecond sort randomly; when that obligation was

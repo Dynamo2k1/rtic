@@ -637,6 +637,29 @@ _OBL_SELECT = (
     " LEFT JOIN interface oi ON oi.id = op.interface_id"
     " LEFT JOIN entity en ON en.id = o.subject_id"
 )
+
+
+def state_counts(ctx: ServiceContext, eid: str) -> dict[str, int]:
+    """How many checks are in each state. Every state is present."""
+    rows = ctx.conn.execute(
+        "SELECT " + STATE_SQL + " AS state, count(*) FROM assessment_obligation o"  # noqa: S608
+        " WHERE o.engagement_id = ? GROUP BY 1",
+        (eid,),
+    )
+    return {**dict.fromkeys(STATES, 0), **{r[0]: r[1] for r in rows}}
+
+
+def accepted_results(ctx: ServiceContext, eid: str, limit: int) -> tuple[int, list[dict[str, Any]]]:
+    """Current results that a reviewer accepted, observed issues first, then the newest."""
+    rows = ctx.conn.execute(
+        "SELECT x.*, a.not_tried FROM (" + _OBL_SELECT + " WHERE o.engagement_id = ?) x"  # noqa: S608
+        " JOIN attempt a ON a.id = x.deciding_attempt_id WHERE x.state = 'reviewed'"
+        " ORDER BY x.outcome != 'issue_observed', x.updated_at DESC, x.id LIMIT ?",
+        (eid, limit),
+    )
+    return state_counts(ctx, eid)["reviewed"], [dict(r) for r in rows]
+
+
 _FILTERS = {
     "applicability": Applicability,
     "execution": Execution,
@@ -1061,7 +1084,7 @@ def attempt_warnings(attempt: dict[str, Any], use: list[dict[str, Any]]) -> list
     return [{"code": c, "message": _WARNINGS[c]} for c in codes]
 
 
-def _warnings_of(ctx: ServiceContext, attempt_id: str) -> list[dict[str, str]]:
+def warnings_of(ctx: ServiceContext, attempt_id: str) -> list[dict[str, str]]:
     row = ctx.conn.execute(
         "SELECT outcome, conditions, not_tried FROM attempt WHERE id = ?", (attempt_id,)
     ).fetchone()
@@ -1151,7 +1174,7 @@ def record_attempt(
                 "retest": a.retest,
             },
         )
-    return {**_load(ctx, eng.id, ob["id"]), "warnings": _warnings_of(ctx, aid)}
+    return {**_load(ctx, eng.id, ob["id"]), "warnings": warnings_of(ctx, aid)}
 
 
 def _check_attemptable(ob: dict[str, Any]) -> None:
@@ -1264,7 +1287,7 @@ def submit_attempt_proposal(
         "attempt_id": aid,
         "status": "proposed",
         "obligation_id": ob["id"],
-        "warnings": _warnings_of(ctx, aid),
+        "warnings": warnings_of(ctx, aid),
         "note": "Proposal recorded. It does not change the obligation until a human accepts it.",
     }
 

@@ -710,6 +710,15 @@ form.stack {
 
 /* ------------------------------------------------------------------ badges and chips */
 
+.steps {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.steps li {
+  padding: 3px 0;
+}
+
 .quote {
   margin: 4px 0 8px;
   padding: 4px 10px;

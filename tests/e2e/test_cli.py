@@ -288,6 +288,8 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
     )
     cov = rtic(home, "coverage", a)
     assert cov["evidence_reviewed_coverage"]["numerator"] == 1
+    brief = rtic(home, "brief", a)
+    assert brief["accepted"]["results_total"] == 1 and brief["next_steps"]
     # A quote is checked against the evidence, and a missing baseline is pointed out.
     o = rtic(home, "obligation", "list", a, "--control", "WEBAPI-INPUT-VALIDATION", "--limit", "1")
     ob2 = o["items"][0]

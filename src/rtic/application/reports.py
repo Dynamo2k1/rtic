@@ -148,6 +148,25 @@ def _matrix(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
     return [dict(r) for r in ctx.conn.execute(_MATRIX_SQL, (eid,))]
 
 
+def _proof(ctx: ServiceContext, attempts: list[str]) -> list[dict[str, Any]]:
+    """Named evidence of recorded attempts. A proposal is nobody's decision and stays out."""
+    out = []
+    for a in attempts:
+        row = ctx.conn.execute(
+            "SELECT o.review = 'accepted' AND o.deciding_attempt_id = a.id AS accepted"
+            " FROM attempt a JOIN assessment_obligation o ON o.id = a.obligation_id"
+            " WHERE a.id = ? AND a.status = 'recorded'",
+            (a,),
+        ).fetchone()
+        if row:
+            out += [
+                {"attempt_id": a, "accepted": bool(row["accepted"]), **u}
+                for u in obl.evidence_use(ctx, a)
+                if u["role"] in ("proof", "baseline") or u["quote"]
+            ]
+    return out
+
+
 def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
     out = []
     for r in ctx.conn.execute(
@@ -170,12 +189,7 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
         f["contradicting"] = links["contradicting_evidence"]
         f["attempts"] = links["derived_from_attempt"]
         f["scanner_results"] = links["scanner_result"]
-        f["proof"] = [
-            {"attempt_id": a, **u}
-            for a in f["attempts"]
-            for u in obl.evidence_use(ctx, a)
-            if u["role"] in ("proof", "baseline") or u["quote"]
-        ]
+        f["proof"] = _proof(ctx, f["attempts"])
         f["reviewed_by"] = _actor_label(ctx, f["reviewed_by"])
         f["cvss"] = obl.rating(f["cvss_vector"])
         out.append(f)
@@ -510,14 +524,30 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
     """What to settle before a report leaves the building.
 
     ``fix`` items make a report wrong, incomplete or unsafe. ``open`` items are fine to send: the
-    report states them, and the list only makes sure that nobody is surprised."""
+    report states them, and the list only makes sure that nobody is surprised. ``passed`` and
+    ``skipped`` name every other check, so that silence never looks like a good result."""
     data = report_data(ctx, engagement_id)
     eid = data["engagement"]["id"]
     items: list[dict[str, Any]] = []
+    passed: list[str] = []
+    skipped: list[dict[str, str]] = []
 
-    def add(code: str, level: str, message: str, ids: list[str], count: int | None = None) -> None:
+    def add(
+        code: str,
+        level: str,
+        message: str,
+        ids: list[str],
+        count: int | None = None,
+        *,
+        nothing: str | None = None,
+    ) -> None:
+        """``nothing`` says why there was nothing to look at."""
         n = len(ids) if count is None else count
-        if n:
+        if nothing:
+            skipped.append({"code": code, "reason": nothing})
+        elif not n:
+            passed.append(code)
+        else:
             items.append(
                 {
                     "code": code,
@@ -530,6 +560,9 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
 
     scope = data["scope"]
     confirmed = data["findings"]["confirmed"]
+    no_findings = None if confirmed else "There are no confirmed findings."
+    quotes = [u for f in confirmed for u in f["proof"] if u["quote"]]
+    no_plan = None if data["_matrix"] else "No checks are planned."
     add("scope_missing", "fix", "No approved scope: the work has no authorization.", [], not scope)
     add(
         "possible_secret",
@@ -543,6 +576,14 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         "fix",
         "Confirmed findings with a quote that is not in the evidence it names.",
         [f["id"] for f in confirmed if any(u["quote_check"] == "not_found" for u in f["proof"])],
+        nothing=no_findings or (None if quotes else "No quote is recorded for a finding."),
+    )
+    add(
+        "quote_not_checked",
+        "open",
+        "Confirmed findings with a quote that could not be compared with its evidence.",
+        [f["id"] for f in confirmed if any(u["quote_check"] == "not_checked" for u in f["proof"])],
+        nothing=no_findings or (None if quotes else "No quote is recorded for a finding."),
     )
     add(
         "finding_incomplete",
@@ -553,6 +594,7 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
             for f in confirmed
             if not all(f[k] for k in ("severity", "description", "impact", "remediation"))
         ],
+        nothing=no_findings,
     )
     linked = {
         r[0]
@@ -574,6 +616,25 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
             and r["outcome"] == "issue_observed"
             and r["id"] not in linked
         ],
+        nothing=no_plan,
+    )
+    accepted = [
+        r for r in data["_matrix"] if r["review"] == "accepted" and r["deciding_attempt_id"]
+    ]
+    no_accepted = None if accepted else "No result is accepted."
+    add(
+        "accepted_without_evidence",
+        "open",
+        "Accepted results without evidence. They do not count as covered.",
+        [r["id"] for r in accepted if not r["evidence_count"]],
+        nothing=no_accepted,
+    )
+    add(
+        "accepted_with_gaps",
+        "open",
+        "Accepted results that do not name their proof, their conditions or what was not tried.",
+        [r["id"] for r in accepted if obl.warnings_of(ctx, r["deciding_attempt_id"])],
+        nothing=no_accepted,
     )
     add(
         "proof_without_baseline",
@@ -582,8 +643,9 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         [
             f["id"]
             for f in confirmed
-            if {u["role"] for u in f["proof"]} & {"proof", "baseline"} == {"proof"}
+            if {u["role"] for u in f["proof"] if u["accepted"]} & {"proof", "baseline"} == {"proof"}
         ],
+        nothing=no_findings,
     )
     drafts = data["findings"]["unconfirmed"]
     add(
@@ -613,11 +675,26 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         ("unknown_applicability", "unknown", "Controls nobody decided to apply or not."),
     ):
         left = data["residual"][state]
-        add(code, "open", message, [o["id"] for o in left["items"]], left["total"])
-    if scope and scope["expires_at"] and scope["expires_at"] < data["generated_at"]:
-        add("scope_expired", "open", "The approved scope has expired.", [scope["id"]])
+        add(code, "open", message, [o["id"] for o in left["items"]], left["total"], nothing=no_plan)
+    expires = scope["expires_at"] if scope else None
+    add(
+        "scope_expired",
+        "open",
+        "The approved scope has expired.",
+        [scope["id"]] if scope and expires and expires < data["generated_at"] else [],
+        nothing=None
+        if expires
+        else "The scope has no end date."
+        if scope
+        else "There is no scope.",
+    )
     items.sort(key=lambda x: x["level"] != "fix")
-    return {"ready": not any(x["level"] == "fix" for x in items), "items": items}
+    return {
+        "ready": not any(x["level"] == "fix" for x in items),
+        "items": items,
+        "passed": passed,
+        "skipped": skipped,
+    }
 
 
 def render_report(data: dict[str, Any], fmt: str) -> str:

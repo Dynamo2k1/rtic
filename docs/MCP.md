@@ -17,7 +17,7 @@ are not available together with `--engagement`.
 `detail="full"` returns every column) and filters by `state` and `asset_id`. `get_coverage(by_control=true)` adds
 state counts per control. Answers stay below 48,000 bytes; a longer single record is shortened, marked with
 `shortened`. `submit_attempt_record` takes `evidence` with roles and exact quotes, and `not_tried`; its answer lists
-`warnings`. Four prompts were added. Server instructions put the safety rules first and stay below the length at
+`warnings`. `get_engagement_context` starts with accepted results and ends with `next_steps`. `check_record` was added. Four prompts were added. Server instructions put the safety rules first and stay below the length at
 which clients cut them.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
@@ -53,6 +53,7 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 |---|---|---|---|
 | `list_engagements` | read | (none) | `[{id, name, status, objective, active_scope_version}]` |
 | `get_engagement_context` | read | `engagement_id` | Bounded brief: engagement, active scope summary, latest imports, coverage, unresolved review items, blocked and stale work, quarantine counts, open proposals, with source IDs |
+| `check_record` | read | `engagement_id` | What to settle before reporting: `items` (level `fix` or `open`, count, first IDs), and the checks that `passed` or were `skipped` with a reason. Clean checks say nothing about the security of the target |
 | `get_scope` | read | `engagement_id`, `version`=`active` (`active`, `draft`, number or id) | Scope version with rules |
 | `classify_scope` | read | `engagement_id`, `target`, `activity`?, `asset_id`=false | allow / deny / needs_review decision with rule IDs and reasons |
 | `search_records` | read | `engagement_id`, `query`, `limit` | FTS hits over redacted text |

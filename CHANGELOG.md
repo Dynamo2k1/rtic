@@ -42,7 +42,14 @@ All notable changes to this project are documented here. The project follows sem
   and say what was not tried. RTIC refuses a quote that is not in the stored evidence, compares it again on every read,
   and warns about a proof without a baseline or a quote that the baseline also holds. "Quote matched" only means that the
   words are there. Reports show the quotes and list what tests left out. In the CLI (`--proof`, `--quote`, `--baseline`,
-  `--not-tried`), the workbench and MCP. Migration 0011.
+  `--not-tried`), the workbench and MCP. Migration 0011. Reports quote only recorded attempts, never proposals.
+- **`rtic brief <engagement>`**: where the work stands. Accepted findings and results come first, with their evidence;
+  proposals are labelled as unreviewed; the next steps come last, each with its command. The workbench overview and MCP
+  (`get_engagement_context`) show the same steps.
+- `rtic report <engagement> --check` also names accepted results without evidence, proof, conditions or a note of what
+  was not tried, and lists which checks passed and which it skipped, with the reason. Agents can read it with the new MCP
+  tool `check_record`.
+- `rtic obligation list --state`.
 - Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
   no longer re-read a whole view on every change.
 ### Changed

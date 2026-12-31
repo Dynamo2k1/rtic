@@ -20,6 +20,24 @@ function stat(n, label, link, detail) {
 
 // ------------------------------------------------------------------ overview
 
+/** Where each next step of the brief is done. */
+const STEP_VIEW = {
+  draft_scope: ["scope"],
+  approve_scope: ["scope"],
+  renew_scope: ["scope"],
+  import: ["import"],
+  plan: ["settings"],
+  decide_proposals: ["review"],
+  triage_stale: ["review"],
+  review_results: ["matrix", { state: "concluded" }],
+  confirm_findings: ["findings"],
+  review_scanner_results: ["results", { status: "new" }],
+  unblock: ["matrix", { state: "blocked" }],
+  decide_applicability: ["matrix", { state: "unknown" }],
+  do_open_work: ["matrix", { state: "open" }],
+  report: ["export"],
+};
+
 export function overview(main) {
   load(main, () => Promise.all([api.get(`${E()}/brief`), api.get(`${E()}/coverage-map`)]), ([b, map]) => {
     const e = b.engagement;
@@ -43,6 +61,13 @@ export function overview(main) {
         ? h("p", {}, `Approved version ${sc.version_no} (${fmtTime(sc.approved_at)}): ${plural(sc.includes, "include")}, ${plural(sc.excludes, "exclusion")}. `, h("a", { href: href("scope") }, "Open scope"), b.scope_draft_pending ? h("span", { class: "pill warn" }, "draft pending approval") : null)
         : h("p", { class: "notice bad" }, "No approved scope. Nothing here is authorized work, and imports are refused until a human approves a scope. ", h("a", { href: href("scope") }, "Open scope")),
     );
+    if (b.next_steps.length) {
+      out.append(
+        h("h2", {}, "Next steps"),
+        h("ol", { class: "steps" }, b.next_steps.map((x) =>
+          h("li", { "data-step": x.code }, h("a", { href: href(...STEP_VIEW[x.code]) }, x.what), x.count > 1 ? ` (${x.count})` : null))),
+      );
+    }
     out.append(
       h("h2", {}, "Coverage"),
       ...(map.controls.length ? [covBar(map.totals, { tall: true }), covLegend(map.states, map.totals, (k) => m({ state: k }))] : []),

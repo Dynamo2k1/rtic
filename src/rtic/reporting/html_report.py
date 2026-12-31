@@ -344,6 +344,10 @@ def _proof(uses: list[dict[str, Any]]) -> Markup | None:
         check = _QUOTE_CHECK.get(u["quote_check"])
         if u["in_baseline"]:
             check = f"{check} The baseline holds them too."
+        if not u["accepted"]:
+            check = (
+                f"{check or ''} This attempt is not accepted, or a later one replaced it.".strip()
+            )
         rows.append(
             join(
                 (

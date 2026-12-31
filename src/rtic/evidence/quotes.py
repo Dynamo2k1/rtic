@@ -50,14 +50,19 @@ def check_quote(quote: str, content: str, *, truncated: bool) -> QuoteCheck:
     try:
         data = json.loads(content)
     except ValueError:
-        pieces: Iterator[str] = iter((content,))
+        pieces = [content]
     else:
         if isinstance(data, dict):
             data.pop("_notice", None)  # RTIC's own words
-        pieces = iter((json.dumps(data, ensure_ascii=False), *_pieces(data)))
+        pieces = [json.dumps(data, ensure_ascii=False), *_pieces(data)]
     if wanted and any(wanted in _squeeze(p) for p in pieces):
         return "matched"
-    # The rest of the evidence was cut off, or the words around a secret were redacted another way.
-    if truncated or MARKER_RE.search(quote):
-        return "not_checked"
+    if truncated:
+        return "not_checked"  # the words may stand in the part that was cut off
+    # The same secret can carry another marker in the evidence. The words around it must be there.
+    words = [_squeeze(w) for w in MARKER_RE.split(quote)]
+    if len(words) > 1:
+        around = re.compile(MARKER_RE.pattern.join(re.escape(w) for w in words))
+        if any(around.search(_squeeze(p)) for p in pieces):
+            return "not_checked"
     return "not_found"

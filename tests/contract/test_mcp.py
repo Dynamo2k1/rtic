@@ -51,6 +51,7 @@ CONTRACT_TOOLS = {
     "release_review_task",
     # contract v1.5
     "list_scanner_results",
+    "check_record",
 }
 WRITE_TOOLS = {
     "claim_review_task",
@@ -626,3 +627,12 @@ def test_attempt_evidence_has_roles_and_checked_quotes() -> None:
     assert [w["code"] for w in payload(good)["result"]["warnings"]] == ["proof_without_baseline"]
     assert altered.is_error and "quote not found" in altered.content[0].text
     assert unknown.is_error
+
+
+def test_an_agent_can_check_the_record_but_not_change_it() -> None:
+    paths, eid, _ = seeded()
+    server = RticMCP(paths, "agent:claude-code")
+    (r,) = run(session(server, [("check_record", {"engagement_id": eid})]))
+    out = payload(r)["result"]
+    assert {"ready", "items", "passed", "skipped"} <= set(out)
+    assert "not_done" in {i["code"] for i in out["items"]}

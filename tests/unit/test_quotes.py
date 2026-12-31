@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from rtic.evidence.quotes import check_quote
 
 MARKER = "[REDACTED:cookie:0123456789ab]"
@@ -58,6 +59,18 @@ def test_what_cannot_be_decided_is_not_called_missing() -> None:
     other = "session=[REDACTED:cookie:ffffffffffff]"
     assert check_quote(other, CONTENT, truncated=False) == "not_checked"
     assert check_quote("status: 200", CONTENT, truncated=True) == "matched"
+
+
+def test_a_marker_does_not_excuse_the_words_around_it() -> None:
+    other = "[REDACTED:cookie:ffffffffffff]"
+    for quote in (
+        f"admin password dumped {other}",
+        f"session={other} role=admin",
+        f"X-Tenant: t-1 session={other}",  # both are there, but not in this order together
+        f"{MARKER} invented",
+    ):
+        assert check_quote(quote, CONTENT, truncated=False) == "not_found", quote
+    assert check_quote(f"Cookie: session={other}", CONTENT, truncated=False) == "not_checked"
 
 
 def test_evidence_that_is_not_json_is_searched_as_text() -> None:

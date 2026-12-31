@@ -20,7 +20,7 @@ const ROOT = resolve(HERE, "..", "..");
 // `part=2/3` runs the second of three parts, each with its own server and folder, so that parts can
 // run at the same time.
 const PART = /^part=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith("part=")) || "");
-const ART = join(HERE, PART ? `artifacts-${PART[1]}` : "artifacts");
+const ART = join(HERE, "artifacts", PART ? `part-${PART[1]}` : "");
 const CHROME = process.env.CHROME || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/snap/bin/chromium"].find(existsSync);
 const AXE = readFileSync(join(HERE, "node_modules", "axe-core", "axe.min.js"), "utf8");
 const FIX = join(ROOT, "fixtures", "synthetic");
@@ -363,6 +363,7 @@ await test("report: checks before sending, and an HTML file that is safe, offlin
   const page = await newPage();
   await view(page, "export");
   await page.waitForSelector("[data-check=scanner_results_new] a");
+  await page.waitForSelector("details:has-text('checks passed')");
   const [file] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('HTML report')")]);
   const saved = join(ART, "report.html");
   await file.saveAs(saved);
@@ -625,6 +626,18 @@ await test("directory objects: inventory tab, inspector, matrix, graph and impor
   await page.waitForSelector("#main h2:has-text('New directory objects and cloud resources (6)')");
   await view(page, "evidence", "kind=directory_object");
   assert((await page.locator("#main tbody tr").count()) === 6, "evidence filter knows the kind");
+  await page.context().close();
+});
+
+await test("overview: next steps lead to the records behind them", async () => {
+  const page = await newPage();
+  await view(page, "overview");
+  const steps = (await api(page, `/e/${EID}/brief`)).result.next_steps;
+  assert(steps.length > 2 && (await page.locator("ol.steps li").count()) === steps.length, "every step is listed in order");
+  await page.screenshot({ path: join(ART, "shots", "overview-next-steps.png") });
+  await page.click("ol.steps li[data-step=decide_applicability] a");
+  await page.waitForSelector("h1:has-text('Assessment matrix')");
+  assert(page.url().includes("state=unknown"), "the matrix shows the undecided checks");
   await page.context().close();
 });
 

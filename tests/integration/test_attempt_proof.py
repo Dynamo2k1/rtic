@@ -215,6 +215,44 @@ def test_the_report_shows_the_quote_and_the_gaps(work: Any) -> None:
     assert "quote_not_found" not in open_items
 
 
+def test_a_report_never_quotes_a_proposal(work: Any) -> None:
+    c, eid, todo, (proof, base, _) = work
+    done = obl.record_attempt(c, eid, todo[0]["id"], attempt(), todo[0]["row_version"])
+    obl.review_obligation(c, eid, done["id"], "accepted", "", done["row_version"])
+    use = [{"evidence_id": proof, "role": "proof", "quote": QUOTE}]
+    waiting = obl.submit_attempt_proposal(c, eid, todo[1]["id"], attempt(evidence=use))
+    two = [
+        {"evidence_id": proof, "role": "proof", "quote": "api/items?page=1"},
+        {"evidence_id": base, "role": "baseline"},
+    ]
+    unreviewed = obl.record_attempt(
+        c, eid, todo[2]["id"], attempt(evidence=two), todo[2]["row_version"]
+    )
+    links = [done["deciding_attempt_id"], waiting["attempt_id"], unreviewed["deciding_attempt_id"]]
+    f = obl.create_finding(
+        c, eid, obl.FindingInput(title="F", evidence_ids=[proof], attempt_ids=links)
+    )
+    obl.review_finding(c, eid, f["id"], "confirmed", "", f["row_version"])
+    data = reports.report_data(c, eid)
+    shown = data["findings"]["confirmed"][0]["proof"]
+    assert {u["attempt_id"] for u in shown} == {unreviewed["deciding_attempt_id"]}
+    assert {u["accepted"] for u in shown} == {False}
+    assert QUOTE not in reports.render_report(data, "html")
+    for fmt in ("html", "markdown"):
+        assert "not accepted" in reports.render_report(data, fmt)
+
+
+def test_a_quote_that_could_not_be_compared_is_named_before_sending(work: Any) -> None:
+    c, eid, finding, _ = reported(work)
+    c.conn.execute("DROP TRIGGER attempt_evidence_no_update")
+    c.conn.execute(
+        "UPDATE attempt_evidence SET quote = 'Authorization: [REDACTED:cookie:ffffffffffff]'"
+        " WHERE quote IS NOT NULL"
+    )
+    item = {i["code"]: i for i in reports.report_checks(c, eid)["items"]}["quote_not_checked"]
+    assert item["level"] == "open" and item["ids"] == [finding]
+
+
 def test_a_changed_archive_cannot_claim_a_match(work: Any, tmp_path: Any) -> None:
     """The check runs on every read, so a stored quote that was changed is named."""
     c, eid, finding, _ = reported(work)
