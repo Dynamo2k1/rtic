@@ -58,6 +58,8 @@ All notable changes to this project are documented here. The project follows sem
 - Installing a newer pack version no longer duplicates planned or assessed work (ADR-0015). A bare pack name in
   coverage filters covers all installed versions.
 ### Security
+- An import with a very long run of letters and dots could keep the redaction busy for minutes or hours. The search for
+  e-mail addresses now needs time in proportion to the length.
 - Notes and reasons that people or agents type are redacted before they are stored, everywhere: blockers, "not
   applicable" reasons, review notes, decisions, tasks, program and engagement text, and scope notes. Before, only
   attempts, findings and proposals were. `rtic report <engagement> --check` now also looks for old secrets in them.

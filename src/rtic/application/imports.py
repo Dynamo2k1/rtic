@@ -145,6 +145,9 @@ def adapter_for(name: str, *, base_url: str | None = None) -> Adapter:
     raise ValidationFailed("unknown adapter", adapter=name, supported=list(ADAPTERS))
 
 
+MAX_SCRUBBED_TEXT = 4096
+
+
 class _DryRun(Exception):  # control-flow signal for dry-run rollback
     pass
 
@@ -209,6 +212,10 @@ def _cap(text: str | None, limit: int) -> tuple[str | None, bool]:
 
 def _scrub_all(scrub: Callable[[str], str], value: Any) -> Any:
     if isinstance(value, str):
+        # Cut first, so a huge text cannot keep the redaction busy, and at a space, so half a
+        # secret that no longer looks like one cannot remain.
+        if len(value) > MAX_SCRUBBED_TEXT:
+            value = value[:MAX_SCRUBBED_TEXT].rsplit(None, 1)[0]
         return scrub(value)[:512]
     if isinstance(value, (list, tuple)):
         return [_scrub_all(scrub, v) for v in value[:200]]

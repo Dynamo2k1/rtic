@@ -24,6 +24,8 @@ the tools' source code. Large genuine files have not been tested.
   body are not stored, and the import says so.
 - **Virtual hosts:** a ffuf result whose Host header names another host than its URL is rejected, because its scope
   cannot be decided from the URL. Import such hosts as an [inventory list](inventory-format.md).
+- **httpx with followed redirects** (`-fr`) reports the last answer under the first URL. RTIC records two operations: the
+  first with its redirect, and the final one with the status and title. Scope is checked for both.
 - **httpx probes without an answer** are counted, not imported.
 - **A name from subfinder** may not exist, answer or belong to the client. Scope decides on each name, and a name never
   makes an earlier conclusion stale.

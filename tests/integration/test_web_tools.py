@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any, get_args
 
@@ -135,6 +136,44 @@ def test_httpx_answers_become_operations_and_silence_is_counted() -> None:
     assert first["tool_report"]["technologies"] == ["Nginx:1.24.0", "React"]
     assert first["response"]["media_type"] == "text/html"
     assert second["redirect_url"] == "https://api.example.test/v1/"
+
+
+def followed(final: str) -> str:
+    row = {"url": "https://app.example.test/", "final_url": final, "chain_status_codes": [302, 200]}
+    row |= {"status_code": 200, "title": "Admin panel", "content_type": "text/html"}
+    return json.dumps(row | {"failed": False, "method": "GET", "content_length": 9}) + "\n"
+
+
+def test_httpx_a_followed_redirect_is_credited_to_where_it_ended(tmp_path: Path) -> None:
+    c, eid, _ = load(tmp_path, "h.jsonl", followed("https://app.example.test/login"), "httpx")
+    assert sorted(operations(c, eid)) == [("GET", "/"), ("GET", "/login")]
+    first, last = evidence(c)
+    assert (first["response"]["status"], first["response"]["media_type"]) == (302, None)
+    assert first["redirect_url"].endswith("/login") and "tool_report" not in first
+    assert last["response"]["status"] == 200 and last["tool_report"]["title"] == "Admin panel"
+
+
+def test_httpx_a_redirect_out_of_scope_brings_nothing_back(tmp_path: Path) -> None:
+    c, eid, s = load(tmp_path, "h.jsonl", followed("https://admin.example.test/"), "httpx")
+    assert (s["accepted"], s["quarantined"]) == (1, 1)
+    assert operations(c, eid) == [("GET", "/")]
+    assert "Admin panel" not in whole_database(c)
+
+
+def test_a_very_long_title_is_cut_before_it_is_searched_for_secrets(tmp_path: Path) -> None:
+    row = {"url": "https://app.example.test/", "status_code": 200, "failed": False}
+    row["title"] = "a." * 2_000_000 + f" password: {SECRET}"
+    started = time.process_time()
+    c, _, s = load(tmp_path, "h.jsonl", json.dumps(row), "httpx")
+    assert time.process_time() - started < 5 and s["accepted"] == 1
+    assert len(evidence(c)[0]["tool_report"]["title"]) <= 512
+
+
+def test_a_cut_never_leaves_half_a_secret() -> None:
+    text = "x " * 2030 + "Authorization: Bearer " + "Q7" * 200
+    seen: list[str] = []
+    imp._scrub_all(lambda t: seen.append(t) or t, text)  # type: ignore[func-returns-value]
+    assert len(seen[0]) <= 4096 and "Q7" not in seen[0]
 
 
 def test_httpx_old_field_names() -> None:
