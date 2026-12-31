@@ -1,6 +1,6 @@
 # ADR-0009: Data-only, versioned control packs
 
-- **Status:** accepted (2026-11-29)
+- **Status:** accepted (2026-11-29); the rule about new pack versions is amended by ADR-0015
 
 ## Context
 Spec §8 requires versioned control templates, applicability with rationale, and rule updates that never

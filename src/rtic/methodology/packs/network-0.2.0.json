@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "pack_id": "network",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "title": "Network service assessment obligations (starter pack)",
   "maturity": "experimental",
   "description": "Control-level assessment objectives for network services observed by a scanner (nmap XML) and for TLS on web origins. Objectives describe what must be assessed and what evidence is expected, not how to attack. A service the scanner could not identify stays unknown; it is never guessed from its port number. References are identifiers only; a mapping never means the control was assessed.",
-  "reference_note": "CWE and MITRE ATT&CK identifiers only; re-verify against the published catalogues before a stable release.",
+  "reference_note": "Identifiers only: CWE 5.1 and MITRE ATT&CK 20.2 (see NOTICE).",
   "controls": [
     {
       "control_id": "NET-SERVICE-EXPOSURE",
@@ -19,12 +19,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1046"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-1327"
         }
       ],
@@ -56,13 +56,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1021"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-284"
+          "version": "5.1",
+          "id": "CWE-1327"
         }
       ],
       "applicability": {
@@ -126,12 +126,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-319"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1040"
         }
       ],
@@ -199,12 +199,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-326"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-295"
         }
       ],
@@ -236,12 +236,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-1392"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1078.001"
         }
       ],
@@ -324,12 +324,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-306"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1190"
         }
       ],
@@ -398,12 +398,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-1104"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1190"
         }
       ],
@@ -442,12 +442,12 @@
       "references": [
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-284"
+          "version": "5.1",
+          "id": "CWE-732"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1021.002"
         }
       ],

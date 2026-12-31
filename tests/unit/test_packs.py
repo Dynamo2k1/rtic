@@ -35,8 +35,8 @@ def spec(rules: list[dict[str, object]], default: str = "unknown") -> Applicabil
 
 def test_builtin_pack_is_valid() -> None:
     packs = builtin_packs()
-    assert "web-api-0.1.0.json" in packs
-    pack, canonical, digest = parse_pack(packs["web-api-0.1.0.json"])
+    assert "web-api-0.2.0.json" in packs
+    pack, canonical, digest = parse_pack(packs["web-api-0.2.0.json"])
     assert pack.maturity == "experimental" and len(pack.controls) == 8
     assert len(digest) == 64 and json.loads(canonical)["pack_id"] == "web-api"
 
@@ -102,7 +102,7 @@ def test_invalid_predicates_rejected(when: dict[str, object]) -> None:
 
 
 def test_pack_validation() -> None:
-    base = json.loads(builtin_packs()["web-api-0.1.0.json"])
+    base = json.loads(builtin_packs()["web-api-0.2.0.json"])
     dup = {**base, "controls": [base["controls"][0], base["controls"][0]]}
     with pytest.raises(ValidationError, match="duplicate"):
         PackSpec.model_validate(dup)

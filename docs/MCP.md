@@ -1,4 +1,4 @@
-# MCP interface: contract v1.4
+# MCP interface: contract v1.5
 
 **Status:** frozen for v0.1 (2026-11-29). The contract changes only through a new contract version noted here.
 **v1.1** (Phase 5, additive): `get_import_diff`, `list_changes`, `list_review_tasks`, `get_task_status`,
@@ -13,6 +13,11 @@ verified against v1.1. The v1.2 additions are covered by the SDK contract tests 
 older name. `get_import_diff` reports `entities`. `draft_scope` saves everything or nothing, and its
 `next_step` is the exact approval command. `import_file` now needs `--import-root`. Workspace-level setup tools
 are not available together with `--engagement`.
+**v1.5**: `list_obligations` is concise by default (fields that decide the next step, empty values left out;
+`detail="full"` returns every column) and filters by `state` and `asset_id`. `get_coverage(by_control=true)` adds
+state counts per control. Answers stay below 48,000 bytes; a longer single record is shortened, marked with
+`shortened`. Four prompts were added. Server instructions put the safety rules first and stay below the length at
+which clients cut them.
 Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-07-28 via the official Python SDK
 `mcp` 2.3.0 (ADR-0004).
 
@@ -34,7 +39,8 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 - **Unknown arguments are rejected** (`validation_failed`) for every tool. The SDK would otherwise drop them silently.
 - Responses are `{"request_id": "req_…", "result": …}`. List results have `items`, `next_cursor` and `limit`.
 - Bounds: `limit` ≤ 100 (default 25), graph depth ≤ 2, query and text arguments ≤ 4,000 characters, and a
-  serialized response ≤ 64 KiB. Larger lists are truncated with `"truncated": true`.
+  serialized response ≤ 48,000 bytes. Larger lists are truncated with `"truncated": true` and a `next_cursor`;
+  a larger single record has long texts and lists cut, with `"shortened": true`.
 - Errors: the tool result has `isError: true` and its text is the JSON `{"code", "message", "request_id"}`. Codes:
   `validation_failed`, `not_found`, `permission_denied`, `conflict`, `invalid_transition`, `workspace_error`,
   `internal_error`. Messages never include secrets or raw imported content.
@@ -52,8 +58,8 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `list_operations` | read | `engagement_id`, `host`?, `method`?, `cursor`?, `limit` | Operation inventory page |
 | `get_record` | read | `engagement_id`, `record_id` | Any record (asset, interface, operation, parameter, evidence, source, batch, obligation, finding) with provenance |
 | `get_relationships` | read | `engagement_id`, `record_id`, `depth`=1, `limit` | Bounded typed edges |
-| `get_coverage` | read | `engagement_id`, `pack`?, `context`? | Coverage with denominators and definitions |
-| `list_obligations` | read | `engagement_id`, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `cursor`?, `limit` | Obligation page |
+| `get_coverage` | read | `engagement_id`, `pack`?, `context`?, `by_control`=false | Coverage with denominators and definitions; optionally state counts per control |
+| `list_obligations` | read | `engagement_id`, `state`?, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `asset_id`?, `cursor`?, `limit`, `detail`=`concise` | Obligation page |
 | `get_history` | read | `engagement_id`, `subject_id`?, `after_seq`=0, `limit` | Audit events (and obligation dimension history when `subject_id` is an obligation) |
 | `propose_observation` | draft | `engagement_id`, `subject_id`, `statement`, `confidence` (low, medium, high), `evidence_ids`=[], `client_key`? | Proposal record (`status: open`, `source: ai_suggestion`) |
 | `propose_obligation` | draft | `engagement_id`, `subject_id` (or `operation_id`), `control_id`, `context`=`default`, `rationale`, `pack`?, `client_key`? | Proposal record. A human must accept it before an obligation exists |
@@ -89,6 +95,10 @@ are not registered, and the services refuse them too.
 Still human-only with setup enabled: approving scope, designating approvers, accepting proposals, recording or
 reviewing conclusions directly, confirming findings, export and raw evidence access
 (`tests/contract/test_mcp_setup.py`).
+
+## Prompts
+`resume`, `plan_next`, `record_attempt` and `review_stale`, each with `engagement_id`. Some clients show them as
+slash commands. They contain fixed text and the checked ID only, never imported content.
 
 ## Resources
 - `rtic://engagements/{engagement_id}/brief`: the same brief as `get_engagement_context`, for clients that read

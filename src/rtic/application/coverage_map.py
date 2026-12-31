@@ -33,8 +33,9 @@ def _where(
 ) -> tuple[str, list[Any]]:
     clauses, params = ["o.engagement_id = ?"], [eid]
     if pack:
-        clauses.append("t.pack_row_id = ?")
-        params.append(obl.resolve_pack(ctx, pack)["id"])
+        clause, value = obl.pack_clause(ctx, pack)
+        clauses.append(clause)
+        params.append(value)
     if context:
         clauses.append("c.label = ?")
         params.append(context)
@@ -43,6 +44,22 @@ def _where(
 
 def _empty() -> dict[str, int]:
     return dict.fromkeys(STATES, 0)
+
+
+def by_control(
+    ctx: ServiceContext, engagement_id: str, *, pack: str | None = None, context: str | None = None
+) -> list[dict[str, Any]]:
+    """The compact form for agents and the terminal: non-zero counts per control."""
+    rows = coverage_map(ctx, engagement_id, pack=pack, context=context)["controls"]
+    return [
+        {
+            "control_id": r["control_id"],
+            "title": r["title"],
+            "counts": {k: n for k, n in r["counts"].items() if n},
+            **({"issues_observed": r["issues"]} if r["issues"] else {}),
+        }
+        for r in rows
+    ]
 
 
 def coverage_map(

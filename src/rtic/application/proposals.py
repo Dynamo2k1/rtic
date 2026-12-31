@@ -265,9 +265,12 @@ def _create_proposed_obligation(
             raise NotFound("assessment context no longer exists")
         ctx_row = create_context(ctx, eid, CreateContext(label="default"))
     existing = ctx.conn.execute(
-        "SELECT id FROM assessment_obligation WHERE engagement_id = ? AND template_id = ?"
-        " AND subject_id = ? AND context_id = ?",
-        (eid, payload["template_id"], p["subject_id"], ctx_row["id"]),
+        "SELECT o.id FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+        " JOIN control_pack p ON p.id = t.pack_row_id"
+        " JOIN control_template t2 ON t2.id = ? AND t2.control_id = t.control_id"
+        " JOIN control_pack p2 ON p2.id = t2.pack_row_id AND p2.pack_id = p.pack_id"
+        " WHERE o.engagement_id = ? AND o.subject_id = ? AND o.context_id = ?",
+        (payload["template_id"], eid, p["subject_id"], ctx_row["id"]),
     ).fetchone()
     if existing:
         return str(existing["id"])

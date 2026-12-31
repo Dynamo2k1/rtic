@@ -17,8 +17,18 @@ All notable changes to this project are documented here. The project follows sem
   blocked, not done, applicability unknown, not applicable), shown in total and per control and asset, and
   every mark opens its records. A burn-up replays the recorded history: the total rises when imports add work.
   The Overview leads with the same bar. New obligation filters `state` and `asset`.
+- MCP contract 1.5: safety rules come first in the server instructions and survive client truncation; concise
+  obligation lists (about a fifth of the former size); gaps per control; `state` and `asset_id` filters; the prompts
+  `resume`, `plan_next`, `record_attempt` and `review_stale`; long records are shortened instead of refused.
+- Control packs 0.2.0: every reference names its edition (WSTG 4.2, API Security Top 10 2023, ASVS 5.0.0,
+  ATT&CK 20.2, CWE 5.1). General CWEs that MITRE discourages for mapping were replaced. Run
+  `rtic pack install <name>` to get them. NOTICE file added.
+- `rtic plan --reassess`.
 - Workbench: single-key shortcuts can be turned off in the shortcuts dialog (WCAG 2.1.4), and screen readers
   no longer re-read a whole view on every change.
+### Changed
+- Installing a newer pack version no longer duplicates planned or assessed work (ADR-0015). A bare pack name in
+  coverage filters covers all installed versions.
 ### Security
 - MCP setup mode: an agent can import files only from folders named with `--import-root` (none by default).
   **Existing `--allow-setup` configurations need this flag to import.**

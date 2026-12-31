@@ -1169,8 +1169,12 @@ def plan(
     pack: Annotated[str, typer.Option(help="pack id, name or name@version")] = "web-api",
     context: Annotated[list[str] | None, typer.Option(help="Context label (repeat).")] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    reassess: Annotated[
+        bool,
+        typer.Option("--reassess", help="Plan controls again that an older pack version covers."),
+    ] = False,
 ) -> None:
-    """Generate a reviewable assessment plan for in-scope operations (never overwrites)."""
+    """Generate a reviewable assessment plan for in-scope subjects (never overwrites)."""
     from rtic.application.obligations import generate_plan
 
     def render(r: dict[str, Any]) -> str:
@@ -1186,12 +1190,26 @@ def plan(
                 ("excluded", ", ".join(f"{k}={v}" for k, v in r["operations_excluded"].items())),
                 ("created", r["created"]),
                 ("already existing", r["already_existing"]),
+                *(
+                    [("kept from an older pack version", r["kept_from_other_versions"])]
+                    if r["kept_from_other_versions"]
+                    else []
+                ),
+                *(
+                    [("objective changed, please re-check", ", ".join(changed))]
+                    if (changed := r["kept_with_changed_objective"])
+                    else []
+                ),
                 ("applicability", ", ".join(f"{k}={v}" for k, v in r["by_applicability"].items())),
             ]
         )
 
     _run(
-        ctx, lambda s: generate_plan(s, engagement, pack, contexts=context, dry_run=dry_run), render
+        ctx,
+        lambda s: generate_plan(
+            s, engagement, pack, contexts=context, dry_run=dry_run, reassess=reassess
+        ),
+        render,
     )
 
 

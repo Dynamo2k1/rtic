@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "pack_id": "active-directory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "title": "Active Directory assessment obligations (starter pack)",
   "maturity": "experimental",
   "description": "Control-level assessment objectives for Active Directory objects imported from SharpHound JSON (users, computers, groups, domains). Objectives describe what must be assessed and what evidence is expected, not how to attack. A flag the collector did not report stays unknown; it is never assumed. RTIC does not compute attack paths: use BloodHound for path analysis and record the conclusions here. References are identifiers only; a mapping never means the control was assessed.",
-  "reference_note": "MITRE ATT&CK and CWE identifiers only; re-verify against the published catalogues before a stable release.",
+  "reference_note": "Identifiers only: CWE 5.1 and MITRE ATT&CK 20.2 (see NOTICE). ATT&CK has no technique for Active Directory delegation settings; T1558 is the closest one.",
   "controls": [
     {
       "control_id": "AD-KERBEROAST",
@@ -20,12 +20,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1558.003"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-521"
         }
       ],
@@ -96,13 +96,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1558.004"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-287"
+          "version": "5.1",
+          "id": "CWE-1390"
         }
       ],
       "applicability": {
@@ -172,13 +172,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1558"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-269"
+          "version": "5.1",
+          "id": "CWE-266"
         }
       ],
       "applicability": {
@@ -261,13 +261,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1558"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-269"
+          "version": "5.1",
+          "id": "CWE-266"
         }
       ],
       "applicability": {
@@ -353,13 +353,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1558"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-269"
+          "version": "5.1",
+          "id": "CWE-266"
         }
       ],
       "applicability": {
@@ -419,12 +419,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1110"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-521"
         }
       ],
@@ -513,12 +513,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1078.003"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-1391"
         }
       ],
@@ -607,17 +607,17 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1078.002"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1098"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-250"
         }
       ],
@@ -695,13 +695,13 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1134.005"
         },
         {
           "framework": "CWE",
-          "version": "",
-          "id": "CWE-269"
+          "version": "5.1",
+          "id": "CWE-266"
         }
       ],
       "applicability": {
@@ -759,12 +759,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1482"
         },
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1134.005"
         }
       ],
@@ -834,12 +834,12 @@
       "references": [
         {
           "framework": "MITRE ATT&CK",
-          "version": "",
+          "version": "20.2",
           "id": "T1484"
         },
         {
           "framework": "CWE",
-          "version": "",
+          "version": "5.1",
           "id": "CWE-1188"
         }
       ],

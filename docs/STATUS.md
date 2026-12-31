@@ -12,7 +12,7 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
   inventory adapters, dry-run preview, idempotent imports, quarantine, web inventory (asset → interface → operation →
   parameter), provenance links, typed relationships, FTS search, bounded graph, CLI `import` / `inventory`.
 - **Phase 3 (obligations and findings):** gate verified (docs/phases/phase-3.md). Data-only versioned packs (starter
-  `web-api@0.1.0`, experimental), assessment contexts, plan generation with explained applicability, five-dimension
+  `web-api@0.2.0`, experimental), assessment contexts, plan generation with explained applicability, five-dimension
   lifecycle with DB-enforced invariants, immutable attempts, agent proposals that need human acceptance, review,
   findings with evidence-gated confirmation, and coverage with explicit denominators.
 - **Phase 4 (MCP and continuity):** gate verified with the official SDK client over real stdio subprocesses
@@ -54,7 +54,7 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
   - **CI:** the workflow is written with SHA-pinned actions, and its steps run locally (`scripts/ci.sh`).
   - **Open owner items:** security contact, project URLs, version bump, tag and publish. The GitHub CI run is
     pending a push.
-- **Test status:** `uv run pytest -q` → 449 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+- **Test status:** `uv run pytest -q` → 467 passed locally on 2026-12-31 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
   Browser: `cd tests/browser && npm ci && node run.mjs` → 23 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked

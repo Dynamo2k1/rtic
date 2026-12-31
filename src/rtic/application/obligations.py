@@ -160,6 +160,14 @@ def resolve_pack(ctx: ServiceContext, ref: str) -> sqlite3.Row:
     return row
 
 
+def pack_clause(ctx: ServiceContext, ref: str) -> tuple[str, str]:
+    """SQL for "this pack": a bare name means every installed version (ADR-0015)."""
+    row = resolve_pack(ctx, ref)
+    if "@" in ref or is_id(ref, "pck"):
+        return "t.pack_row_id = ?", row["id"]
+    return "t.pack_row_id IN (SELECT id FROM control_pack WHERE pack_id = ?)", row["pack_id"]
+
+
 # ------------------------------------------------------------------ contexts
 
 
@@ -362,8 +370,12 @@ def generate_plan(
     *,
     contexts: list[str] | None = None,
     dry_run: bool = False,
+    reassess: bool = False,
 ) -> dict[str, Any]:
-    """Create reviewable obligations for in-scope operations. Never overwrites existing ones."""
+    """Create reviewable obligations for in-scope subjects. Never overwrites existing ones.
+
+    Work planned under another version of the same pack is kept, not duplicated. ``reassess``
+    creates the new version's obligations next to it (ADR-0015)."""
     eng = ctx.engagement(engagement_id)
     ctx.require(
         Permission.SETUP,
@@ -395,6 +407,19 @@ def generate_plan(
         )
     }
     ctx_ids = _context_ids(ctx, eng.id, contexts)
+    # The same control in another version of this pack is the same work (ADR-0015).
+    existing = {
+        (r["control_id"], r["subject_id"], r["context_id"]): r
+        for r in ctx.conn.execute(
+            "SELECT t.control_id, o.subject_id, o.context_id, t.pack_row_id, t.objective,"
+            " t.expected_evidence"
+            " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+            " JOIN control_pack p ON p.id = t.pack_row_id"
+            " WHERE o.engagement_id = ? AND p.pack_id = ? AND (NOT ? OR p.id = ?)",
+            (eng.id, spec.pack_id, reassess, pack["id"]),
+        )
+    }
+    changed: set[str] = set()
     wants: set[str] = {c.subject for c in spec.controls}
     subjects = plan_subjects(ctx.conn, eng.id, wants)
     counted = Counter(sub.subject_type for sub in subjects)
@@ -410,6 +435,8 @@ def generate_plan(
         "operations_excluded": {},
         "created": 0,
         "already_existing": 0,
+        "kept_from_other_versions": 0,
+        "kept_with_changed_objective": [],
         "by_applicability": {a.value: 0 for a in Applicability},
         "dry_run": dry_run,
     }
@@ -437,13 +464,16 @@ def generate_plan(
                 continue
             result, because = evaluate(control.applicability, facts)
             for cid, _label in ctx_ids:
-                exists = ctx.conn.execute(
-                    "SELECT 1 FROM assessment_obligation WHERE engagement_id = ?"
-                    " AND template_id = ? AND subject_id = ? AND context_id = ?",
-                    (eng.id, templates[control.control_id], subject_id, cid),
-                ).fetchone()
-                if exists:
+                have = existing.get((control.control_id, subject_id, cid))
+                if have is not None:
                     summary["already_existing"] += 1
+                    if have["pack_row_id"] != pack["id"]:
+                        summary["kept_from_other_versions"] += 1
+                        if (have["objective"], json.loads(have["expected_evidence"])) != (
+                            control.objective,
+                            control.expected_evidence,
+                        ):
+                            changed.add(control.control_id)
                     continue
                 oid = new_id("obl")
                 created_rows.append(
@@ -479,6 +509,7 @@ def generate_plan(
                 summary["created"] += 1
                 summary["by_applicability"][result] += 1
     summary["operations_excluded"] = excluded
+    summary["kept_with_changed_objective"] = sorted(changed)
     if dry_run or not created_rows:
         return summary
     with ctx.write() as conn:
@@ -505,6 +536,7 @@ def generate_plan(
                     "pack",
                     "created",
                     "already_existing",
+                    "kept_from_other_versions",
                     "by_applicability",
                     "operations_excluded",
                 )
@@ -514,35 +546,6 @@ def generate_plan(
 
 
 # ------------------------------------------------------------------ queries
-
-_OBL_SELECT = (
-    "SELECT o.*, t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
-    " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
-    " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
-    " si.product AS service_product, si.version AS service_version,"
-    " en.kind AS entity_kind, en.object_type AS entity_type, en.identity_key AS entity_key,"
-    " CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
-    " WHEN 'interface' THEN si.identity_key ELSE en.object_type || ' ' || en.name END"
-    " AS subject_label,"
-    " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
-    " AS attempts,"
-    " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
-    " AS evidence_count"
-    " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
-    " JOIN control_pack p ON p.id = t.pack_row_id"
-    " JOIN assessment_context c ON c.id = o.context_id"
-    " LEFT JOIN operation op ON op.id = o.subject_id"
-    " LEFT JOIN interface si ON si.id = o.subject_id"
-    " LEFT JOIN interface oi ON oi.id = op.interface_id"
-    " LEFT JOIN entity en ON en.id = o.subject_id"
-)
-_FILTERS = {
-    "applicability": Applicability,
-    "execution": Execution,
-    "outcome": Outcome,
-    "review": Review,
-}
-
 
 _APPLICABLE = "o.applicability = 'applicable'"
 _COMPLETED = _APPLICABLE + " AND o.execution = 'completed'"
@@ -609,6 +612,34 @@ STATE_DEFINITIONS = {
     },
 }
 STATES = tuple(STATE_DEFINITIONS)
+_OBL_SELECT = (
+    "SELECT o.*, " + STATE_SQL + " AS state,"  # noqa: S608 - constant fragments only
+    " t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
+    " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
+    " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
+    " si.product AS service_product, si.version AS service_version,"
+    " en.kind AS entity_kind, en.object_type AS entity_type, en.identity_key AS entity_key,"
+    " CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
+    " WHEN 'interface' THEN si.identity_key ELSE en.object_type || ' ' || en.name END"
+    " AS subject_label,"
+    " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
+    " AS attempts,"
+    " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
+    " AS evidence_count"
+    " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+    " JOIN control_pack p ON p.id = t.pack_row_id"
+    " JOIN assessment_context c ON c.id = o.context_id"
+    " LEFT JOIN operation op ON op.id = o.subject_id"
+    " LEFT JOIN interface si ON si.id = o.subject_id"
+    " LEFT JOIN interface oi ON oi.id = op.interface_id"
+    " LEFT JOIN entity en ON en.id = o.subject_id"
+)
+_FILTERS = {
+    "applicability": Applicability,
+    "execution": Execution,
+    "outcome": Outcome,
+    "review": Review,
+}
 
 
 def list_obligations(
@@ -1449,9 +1480,9 @@ def coverage(
     )
     clauses, params = ["o.engagement_id = ?"], [eng.id]
     if pack:
-        p = resolve_pack(ctx, pack)
-        clauses.append("t.pack_row_id = ?")
-        params.append(p["id"])
+        clause, value = pack_clause(ctx, pack)
+        clauses.append(clause)
+        params.append(value)
     if context:
         clauses.append("c.label = ?")
         params.append(context)

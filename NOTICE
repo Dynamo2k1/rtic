@@ -1,0 +1,12 @@
+RTIC (Red Team Intelligence Core)
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The built-in control packs refer to published frameworks by identifier. Objectives are original text.
+
+MITRE ATT&CK(R): (c) 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of
+The MITRE Corporation. ATT&CK terms of use: https://attack.mitre.org/resources/legal-and-branding/terms-of-use/
+Common Weakness Enumeration (CWE): (c) The MITRE Corporation. Terms of use: https://cwe.mitre.org/about/termsofuse.html
+OWASP Web Security Testing Guide, OWASP Application Security Verification Standard and OWASP API Security
+Top 10: (c) The OWASP Foundation, CC BY-SA 4.0. https://owasp.org
+
+References do not imply endorsement by these organizations, or that a referenced item was assessed.

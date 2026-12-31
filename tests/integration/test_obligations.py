@@ -110,16 +110,18 @@ def test_pack_versions_are_immutable_and_never_overwrite(tmp_path: Path) -> None
     c, eng, _ = with_plan()
     assert obl.install_builtin(c, "web-api")["installed"] is False
     raw = json.loads(
-        (Path(obl.__file__).parents[1] / "methodology" / "packs" / "web-api-0.1.0.json").read_text()
+        (Path(obl.__file__).parents[1] / "methodology" / "packs" / "web-api-0.2.0.json").read_text()
     )
     raw["controls"][0]["title"] = "changed"
     with pytest.raises(Conflict):
         obl.install_pack(c, json.dumps(raw).encode())
-    raw["version"] = "0.2.0"
+    raw["version"] = "0.3.0"
     assert obl.install_pack(c, json.dumps(raw).encode())["installed"]
     before = c.conn.execute("SELECT count(*) FROM assessment_obligation").fetchone()[0]
-    s = obl.generate_plan(c, eng.id, "web-api@0.2.0")
-    assert s["created"] == 64  # new template version -> new obligations; old ones untouched
+    s = obl.generate_plan(c, eng.id, "web-api@0.3.0")
+    assert (s["created"], s["kept_from_other_versions"]) == (0, 64)  # ADR-0015
+    s = obl.generate_plan(c, eng.id, "web-api@0.3.0", reassess=True)
+    assert s["created"] == 64  # on request: new obligations next to the untouched old ones
     assert c.conn.execute("SELECT count(*) FROM assessment_obligation").fetchone()[0] == before + 64
     with pytest.raises(sqlite3.IntegrityError, match="immutable"):
         c.conn.execute("UPDATE control_pack SET title = 'x'")
