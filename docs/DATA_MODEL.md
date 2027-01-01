@@ -89,5 +89,11 @@ keys off and must pass `PRAGMA foreign_key_check` before it commits.
 | `attempt_evidence.role`, `.quote` | What a piece of evidence is for (`proof`, `baseline`, `context`) and the words in it that show the result. NULL = not stated. The comparison with the evidence runs on every read and is never stored |
 | `attempt.not_tried` | Variants the test left out. NULL = recorded before RTIC asked |
 
+## Implemented (migration 0012: saved views)
+
+`saved_view` (`viw_`) holds a name, the list (`matrix` or `results`) and its filters and sort order as JSON. It belongs to
+the workspace, so a view cannot hold the ID of one record, and engagement archives leave it out. The filters are checked
+by the code that reads the list, both when a view is saved and when it is counted.
+
 ## Planned (later migrations, not yet implemented)
 Hypotheses as a separate type, retention and purge workflows. See spec §7 and ROADMAP.md.

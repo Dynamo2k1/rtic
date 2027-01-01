@@ -18,6 +18,7 @@ PREFIXES = frozenset(
         "scr",  # scope rule
         "aud",  # audit event
         "req",  # request id
+        "viw",  # saved view of a list
         "imp",  # import batch
         "src",  # source record
         "evd",  # evidence artifact

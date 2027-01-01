@@ -32,6 +32,7 @@ from rtic.application import (
     scope,
     surface_map,
     tasks,
+    views,
     workspace,
 )
 from rtic.application import portability as port
@@ -308,9 +309,42 @@ def obligation_list(req: Request) -> dict[str, Any]:
         control_id=req.q("control"),
         subject_id=req.q("subject"),
         freshness=req.q("freshness"),
+        sort=req.q("sort"),
         after=req.q("after"),
         limit=req.qint("limit", 100, hi=200),
     )
+
+
+@router.get("/e/{eid}/views")
+def view_list(req: Request) -> list[dict[str, Any]]:
+    return views.list_views(req.ctx, req.params["eid"], req.q("page") or "")
+
+
+class ViewBody(_In):
+    page: Literal["matrix", "results"]
+    name: str = Field(max_length=200)
+    query: dict[str, str] = Field(max_length=12)
+
+
+@router.post("/views")
+def view_save(req: Request) -> dict[str, Any]:
+    b = body(req, ViewBody)
+    return views.save_view(req.ctx, b.page, b.name, b.query)
+
+
+@router.post("/views/{vid}/delete")
+def view_delete(req: Request) -> dict[str, Any]:
+    views.delete_view(req.ctx, req.params["vid"])
+    return {"deleted": req.params["vid"]}
+
+
+class PreviewBody(_In):
+    ids: list[str] = Field(min_length=1, max_length=obligations.MAX_REVIEW)
+
+
+@router.post("/e/{eid}/review-preview")
+def review_preview(req: Request) -> list[dict[str, Any]]:
+    return obligations.review_preview(req.ctx, req.params["eid"], body(req, PreviewBody).ids)
 
 
 @router.get("/e/{eid}/obligations/{oid}")
@@ -472,8 +506,10 @@ def scanner_result_list(req: Request) -> dict[str, Any]:
         severity=req.q("severity"),
         tool=req.q("tool"),
         latest=None if latest is None else latest == "yes",
+        again=req.q("again") == "yes",
+        sort=req.q("sort"),
         after=req.q("after"),
-        limit=req.qint("limit", 50),
+        limit=req.qint("limit", 50, hi=200),
     )
 
 

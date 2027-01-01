@@ -1,8 +1,8 @@
 // Working views: overview, inventory, assessment matrix, evidence, findings.
 import { api } from "./api.mjs";
 import { h, clear, kv, pill, sev, method, fmtTime, plural, section } from "./dom.mjs";
-import { table, filters, pager, load, formDialog, toast, rowChecks } from "./ui.mjs";
-import { state, href, setParams, currentFilters, applyFilters, refresh } from "./state.mjs";
+import { table, filters, pager, load, formDialog, toast, rowChecks, viewBar } from "./ui.mjs";
+import { state, href, setParams, currentFilters, applyFilters, only, refresh } from "./state.mjs";
 import { covBar, covLegend } from "./charts.mjs";
 import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
 import { findingDialog } from "./finding-form.mjs";
@@ -303,7 +303,7 @@ function objectsTab(body, p) {
 
 // ------------------------------------------------------------------ assessment matrix
 
-const MATRIX_KEYS = ["set", "applicability", "execution", "outcome", "review", "freshness", "state", "control", "subject", "asset"];
+const MATRIX_KEYS = ["set", "applicability", "execution", "outcome", "review", "freshness", "state", "control", "subject", "asset", "sort"];
 const SET_LABELS = {
   applicable: "applicable (coverage denominator)",
   completed: "completed (execution completion numerator)",
@@ -332,7 +332,9 @@ export function matrix(main) {
     ),
   );
   const opt = (k) => ENUMS[k].map((x) => [x, x.replaceAll("_", " ")]);
+  const show = (v) => applyFilters("matrix", MATRIX_KEYS, v);
   main.append(
+    viewBar("matrix", values),
     filters(
       [
         { name: "state", label: "State", options: [["reviewed", "reviewed"], ["concluded", "not yet accepted"], ["stale", "stale"], ["blocked", "blocked"], ["open", "not done"], ["unknown", "applicability unknown"], ["not_applicable", "not applicable"]] },
@@ -347,7 +349,7 @@ export function matrix(main) {
         { name: "asset", label: "Asset ID", placeholder: "ast_…" },
       ],
       values,
-      (v) => applyFilters("matrix", MATRIX_KEYS, v),
+      (v) => show(values.sort ? { ...v, sort: values.sort } : v),
     ),
   );
   const box = h("div");
@@ -362,15 +364,17 @@ export function matrix(main) {
     const { selected } = checks;
     bulk.append(
       count,
+      h("button", { type: "button", disabled: true, onclick: () => bulkReview(selected) }, "Review…"),
       h("button", { type: "button", disabled: true, onclick: () => bulkExecution(page.items, selected) }, "Set execution…"),
       h("button", { type: "button", disabled: true, onclick: () => bulkApplicability(page.items, selected) }, "Set applicability…"),
     );
     const t = table(
       [
         checks.column,
-        { label: "Control", cell: (r) => h("span", { title: r.control_title }, r.control_id) },
+        { label: "Control", sort: "control", cell: (r) => h("span", { title: r.control_title }, r.control_id) },
         {
           label: "Subject",
+          sort: "subject",
           cell: (r) =>
             r.subject_type === "entity"
               ? h("span", { title: r.subject_label }, r.subject_label)
@@ -379,7 +383,7 @@ export function matrix(main) {
               : h("span", {}, method(r.method), " ", r.path || r.subject_id, r.graphql_operation_name ? ` ${r.graphql_operation_name}` : ""),
           class: "path",
         },
-        { label: "Context", cell: (r) => r.context },
+        page.items.some((r) => r.context !== "default") ? { label: "Context", cell: (r) => r.context } : null,
         { label: "Applicability", cell: (r) => pill(r.applicability, "applicability") },
         { label: "Execution", cell: (r) => pill(r.execution, "execution") },
         { label: "Outcome", cell: (r) => pill(r.outcome, "outcome") },
@@ -387,14 +391,17 @@ export function matrix(main) {
         { label: "Freshness", cell: (r) => pill(r.freshness, "freshness") },
         { label: "Attempts", cell: (r) => r.attempts, num: true },
         { label: "Evidence", cell: (r) => r.evidence_count, num: true },
-        { label: "Priority", cell: (r) => r.priority, num: true },
-      ],
+        { label: "Priority", sort: "priority", cell: (r) => r.priority, num: true },
+        { label: "Changed", sort: "updated", cell: (r) => fmtTime(r.updated_at) },
+      ].filter(Boolean),
       page.items,
       {
         caption: "Obligations. Enter opens the inspector; Space checks the focused row's box after Tab.",
         rowId: (r) => r.id,
         selected: p.sel,
         onOpen: (r) => setParams({ sel: r.id }),
+        sort: values.sort,
+        onSort: (sort) => show(sort ? { ...values, sort } : only(values, MATRIX_KEYS.filter((k) => k !== "sort"))),
         empty: Object.keys(values).length ? "No obligations match these filters." : "No obligations yet. Generate a plan in Settings after importing inventory.",
       },
     );
@@ -417,6 +424,58 @@ async function runBulk(items, selected, label, call) {
   toast(`${label}: ${ok} updated${failed.length ? `, ${failed.length} refused` : ""}`, failed.length ? "bad" : "");
   if (failed.length) toast(failed.slice(0, 5).join(" · "), "bad");
   refresh();
+}
+
+const PREVIEW = [
+  ["ready", "Ready", "Nothing speaks against these."],
+  ["look", "Look first", "Open these one by one, or check them here if you already have."],
+  ["refused", "Cannot be accepted", ""],
+];
+
+/** Review several results. The dialog shows every one of them, and why some need a closer look. */
+async function bulkReview(selected) {
+  let items;
+  try {
+    items = await api.post(`${E()}/review-preview`, { ids: [...selected] });
+  } catch (e) {
+    toast(e.message, "bad");
+    return;
+  }
+  const picked = new Set(items.filter((i) => i.state === "ready").map((i) => i.id));
+  const row = (i) => {
+    const check = h("input", { type: "checkbox", checked: picked.has(i.id), "data-pick": i.id });
+    check.addEventListener("change", () => (check.checked ? picked.add(i.id) : picked.delete(i.id)));
+    const text = [h("b", {}, i.control_id), ` ${i.subject_label || i.subject_id}`];
+    return h(
+      "li",
+      {},
+      i.state === "refused" ? h("span", {}, text) : h("label", {}, check, " ", text),
+      h("div", { class: "muted" }, i.applicability === "not_applicable" ? "not applicable" : `${(i.outcome || "no result").replaceAll("_", " ")}, ${plural(i.evidence_count, "evidence record")}`, i.summary ? `: ${i.summary.length > 200 ? `${i.summary.slice(0, 200)}…` : i.summary}` : ""),
+      i.reasons.map((x) => h("div", { class: "why" }, x)),
+    );
+  };
+  const preview = h(
+    "div",
+    { class: "batch", role: "group", "aria-label": "Checked results" },
+    PREVIEW.map(([key, title, about]) => {
+      const of = items.filter((i) => i.state === key);
+      return of.length ? [h("h3", {}, `${title} (${of.length})`), about ? h("p", { class: "muted" }, about) : null, h("ul", {}, of.map(row))] : null;
+    }),
+  );
+  formDialog({
+    title: `Review ${plural(items.length, "result")}`,
+    preview,
+    fields: [
+      { name: "value", label: "Decision for the checked ones", type: "select", options: [["accepted", "accept"], ["disputed", "dispute"], ["rejected", "reject"]] },
+      { name: "note", label: "Note", type: "textarea", hint: "Needed to dispute or reject. It is stored with each of them." },
+    ],
+    submitLabel: "Record review",
+    onSubmit: (v) => {
+      if (!picked.size) throw new Error("Check at least one result.");
+      if (v.value !== "accepted" && !v.note) throw new Error("Say why, in the note.");
+      return runBulk(items, picked, "Review", (r) => api.post(`${E()}/obligations/${r.id}/review`, { value: v.value, reason: v.note, expected_row_version: r.row_version }));
+    },
+  });
 }
 
 function bulkExecution(items, selected) {

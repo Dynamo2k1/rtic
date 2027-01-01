@@ -18,9 +18,9 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Importer: Prowler, with a cloud pack | done (published samples only) |
 | Importer: Nessus | done (published files) |
 | Surface map: states, findings, groups, search, table, SVG and PNG | done |
-| Saved views, sorting, batch triage | next |
+| Views with counts, sorting, batch review | done |
+| Retest view; risk acceptance that expires | next |
 | Importer: SARIF | planned |
-| Retest view; risk acceptance that expires | planned |
 | WSTG and ASVS packs | planned |
 | Offline KEV, EPSS and CWE data; Caido, ZAP, Katana and Amass importers | later |
 | Word export; write-up library; recorded attack chains | later |

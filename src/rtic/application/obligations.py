@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from rtic.application import tasks
+from rtic.application import paging, tasks
 from rtic.application.context import ServiceContext
 from rtic.authorization import scope_policy
 from rtic.domain import cvss
@@ -26,6 +26,7 @@ from rtic.domain.obligations import (
     REVIEW_TRANSITIONS,
     Applicability,
     Execution,
+    Freshness,
     Outcome,
     Review,
 )
@@ -44,6 +45,7 @@ from rtic.methodology.packs import (
 from rtic.storage import repositories as repo
 
 MAX_LIST = 200
+MAX_REVIEW = 100
 
 # ------------------------------------------------------------------ packs
 
@@ -615,21 +617,12 @@ STATE_DEFINITIONS = {
     },
 }
 STATES = tuple(STATE_DEFINITIONS)
-_OBL_SELECT = (
-    "SELECT o.*, " + STATE_SQL + " AS state,"  # noqa: S608 - constant fragments only
-    " t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
-    " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
-    " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
-    " si.product AS service_product, si.version AS service_version,"
-    " en.kind AS entity_kind, en.object_type AS entity_type, en.identity_key AS entity_key,"
-    " CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
+_SUBJECT_LABEL = (
+    "CASE o.subject_type WHEN 'operation' THEN op.method || ' ' || op.path"
     " WHEN 'interface' THEN si.identity_key ELSE en.object_type || ' ' || en.name END"
-    " AS subject_label,"
-    " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
-    " AS attempts,"
-    " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
-    " AS evidence_count"
-    " FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
+)
+OBL_FROM = (
+    "FROM assessment_obligation o JOIN control_template t ON t.id = o.template_id"
     " JOIN control_pack p ON p.id = t.pack_row_id"
     " JOIN assessment_context c ON c.id = o.context_id"
     " LEFT JOIN operation op ON op.id = o.subject_id"
@@ -637,6 +630,27 @@ _OBL_SELECT = (
     " LEFT JOIN interface oi ON oi.id = op.interface_id"
     " LEFT JOIN entity en ON en.id = o.subject_id"
 )
+_OBL_SELECT = (
+    "SELECT o.*, " + STATE_SQL + " AS state,"  # noqa: S608 - constant fragments only
+    " t.control_id, t.title AS control_title, p.pack_id, p.version AS pack_version,"
+    " c.label AS context, op.method, op.path, op.protocol, op.graphql_operation_name,"
+    " si.identity_key AS interface_key, si.kind AS interface_kind, si.service_name,"
+    " si.product AS service_product, si.version AS service_version,"
+    " en.kind AS entity_kind, en.object_type AS entity_type, en.identity_key AS entity_key, "
+    + _SUBJECT_LABEL
+    + " AS subject_label,"
+    " (SELECT count(*) FROM attempt a WHERE a.obligation_id = o.id AND a.status = 'recorded')"
+    " AS attempts,"
+    " (SELECT count(*) FROM attempt_evidence ae WHERE ae.attempt_id = o.deciding_attempt_id)"
+    " AS evidence_count " + OBL_FROM
+)
+OBL_SORTS = {
+    "id": "o.id",
+    "control": "t.control_id",
+    "subject": f"coalesce({_SUBJECT_LABEL}, '')",
+    "priority": "o.priority",
+    "updated": "o.updated_at",
+}
 
 
 def state_counts(ctx: ServiceContext, eid: str) -> dict[str, int]:
@@ -668,9 +682,7 @@ _FILTERS = {
 }
 
 
-def list_obligations(
-    ctx: ServiceContext,
-    engagement_id: str,
+def obligation_where(
     *,
     filters: dict[str, str] | None = None,
     coverage_set: str | None = None,
@@ -679,17 +691,10 @@ def list_obligations(
     subject_id: str | None = None,
     asset_id: str | None = None,
     freshness: str | None = None,
-    after: str | None = None,
-    limit: int = 50,
-) -> dict[str, Any]:
-    eng = ctx.engagement(engagement_id)
-    ctx.require(
-        Permission.VIEW,
-        action="obligation.list",
-        subject_type="assessment_obligation",
-        engagement_id=eng.id,
-    )
-    clauses, params = ["o.engagement_id = ?"], [eng.id]
+) -> tuple[list[str], list[Any]]:
+    """Conditions on OBL_FROM and their bound values. Refuses what no list could show."""
+    clauses: list[str] = []
+    params: list[Any] = []
     for key, value in (filters or {}).items():
         if key not in _FILTERS:
             raise ValidationFailed(f"unknown filter {key!r}")
@@ -720,12 +725,49 @@ def list_obligations(
     if subject_id:
         clauses.append("o.subject_id = ?")
         params.append(subject_id)
+    return clauses, params
+
+
+def list_obligations(
+    ctx: ServiceContext,
+    engagement_id: str,
+    *,
+    filters: dict[str, str] | None = None,
+    coverage_set: str | None = None,
+    state: str | None = None,
+    control_id: str | None = None,
+    subject_id: str | None = None,
+    asset_id: str | None = None,
+    freshness: str | None = None,
+    sort: str | None = None,
+    after: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW,
+        action="obligation.list",
+        subject_type="assessment_obligation",
+        engagement_id=eng.id,
+    )
+    clauses, params = obligation_where(
+        filters=filters,
+        coverage_set=coverage_set,
+        state=state,
+        control_id=control_id,
+        subject_id=subject_id,
+        asset_id=asset_id,
+        freshness=freshness,
+    )
+    clauses.insert(0, "o.engagement_id = ?")
+    params.insert(0, eng.id)
+    position, ordering = paging.clauses(*paging.order(sort, OBL_SORTS, "id"), "o.id", OBL_FROM)
     if after:
-        clauses.append("o.id > ?")
-        params.append(after)
+        clauses.append(position)
+        params += [after, eng.id]
     lim = max(1, min(limit, MAX_LIST))
     rows = ctx.conn.execute(
-        _OBL_SELECT + " WHERE " + " AND ".join(clauses) + " ORDER BY o.id LIMIT ?",
+        _OBL_SELECT + " WHERE " + " AND ".join(clauses) + ordering + " LIMIT ?",
         (*params, lim + 1),
     ).fetchall()
     items = [dict(r) for r in rows[:lim]]
@@ -1391,6 +1433,60 @@ def review_obligation(
             detail={"from": current.value, "to": target.value},
         )
     return _load(ctx, eng.id, ob["id"])
+
+
+def review_preview(ctx: ServiceContext, engagement_id: str, ids: list[str]) -> list[dict[str, Any]]:
+    """What accepting these results would mean, one by one, before anything changes.
+
+    "ready": nothing speaks against it. "look": a reviewer should open this one first.
+    "refused": it cannot be accepted now. Accepting still goes through review_obligation.
+    """
+    eng = ctx.engagement(engagement_id)
+    ctx.require(
+        Permission.VIEW,
+        action="obligation.review_preview",
+        subject_type="assessment_obligation",
+        engagement_id=eng.id,
+    )
+    ids = list(dict.fromkeys(ids))
+    if not 1 <= len(ids) <= MAX_REVIEW:
+        raise ValidationFailed(f"choose 1 to {MAX_REVIEW} checks")
+    out = []
+    for oid in ids:
+        ob = _load(ctx, eng.id, oid)
+        attempt = ctx.conn.execute(
+            "SELECT summary FROM attempt WHERE id = ?", (ob["deciding_attempt_id"],)
+        ).fetchone()
+        decided_out = ob["applicability"] == Applicability.NOT_APPLICABLE.value
+        if Review.ACCEPTED not in REVIEW_TRANSITIONS[Review(ob["review"])]:
+            state, reasons = "refused", [f"The review is already {ob['review']}."]
+        elif ob["execution"] != Execution.COMPLETED.value and not decided_out:
+            state, reasons = "refused", ["There is no result to review yet."]
+        else:
+            reasons = []
+            if not decided_out:
+                if not ob["evidence_count"]:
+                    reasons.append("No evidence is linked, so it would not count as reviewed.")
+                if ob["outcome"] == Outcome.INCONCLUSIVE.value:
+                    reasons.append("The result is inconclusive.")
+                if ob["freshness"] in (Freshness.STALE.value, Freshness.NEEDS_RETEST.value):
+                    reasons.append("Something changed since this result.")
+                if attempt is not None:
+                    reasons += [w["message"] for w in warnings_of(ctx, ob["deciding_attempt_id"])]
+            if ob["review"] == Review.DISPUTED.value:
+                reasons.append("A reviewer disputed it.")
+            state = "look" if reasons else "ready"
+        out.append(
+            {
+                **{k: ob[k] for k in ("id", "control_id", "subject_label", "subject_id")},
+                **{k: ob[k] for k in ("applicability", "outcome", "review", "evidence_count")},
+                "row_version": ob["row_version"],
+                "summary": attempt["summary"] if attempt else ob["na_reason"],
+                "state": state,
+                "reasons": reasons,
+            }
+        )
+    return out
 
 
 # ------------------------------------------------------------------ findings

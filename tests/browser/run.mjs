@@ -96,6 +96,11 @@ async function api(page, path) {
   }, path);
 }
 
+/** Change a record as the page itself would. */
+async function post(page, path, data) {
+  return page.evaluate(async ([p, d]) => (await import("/js/api.mjs")).api.post(p, d), [path, data]);
+}
+
 async function view(page, v, query = "", eid = EID) {
   await page.goto(`${ORIGIN}/#/e/${eid}/${v}${query ? "?" + query : ""}`);
   await page.waitForLoadState("networkidle");
@@ -342,6 +347,7 @@ await test("scanner results: dismiss with a reason, reopen, and make one draft o
   await page.waitForSelector("#inspector :text('Recipe nuclei/1')");
   await page.screenshot({ path: join(ART, "shots", "scanner-results.png") });
   await page.click("#inspector button:has-text('Dismiss')");
+  await page.waitForSelector("#dialog .why:has-text('rated high or critical')");
   await page.click("#dialog .dlg-foot button.primary");
   await page.waitForSelector("#dialog .form-error:has-text('Reason is required')");
   await page.fill("#dialog textarea[name=reason]", "Public by design");
@@ -359,6 +365,76 @@ await test("scanner results: dismiss with a reason, reopen, and make one draft o
   const f = (await api(page, `/e/${EID}/findings`)).result.find((x) => x.title === "Missing Security Headers");
   const full = (await api(page, `/e/${EID}/findings/${f.id}`)).result;
   assert(full.status === "draft" && full.links.filter((l) => l.link_type === "scanner_result").length === 2, "one draft, two results");
+  await page.context().close();
+});
+
+await test("views and sorting: counts, save, delete, and sorted heads that keep the focus", async () => {
+  const page = await newPage();
+  await view(page, "matrix");
+  const unknown = page.locator(".views a:has-text('Applicability unknown')");
+  const n = Number(await unknown.locator("b").textContent());
+  await unknown.click();
+  await page.waitForSelector(".views a[aria-current=true]:has-text('Applicability unknown')");
+  await page.waitForSelector("#main tbody tr");
+  assert(n > 0 && (await page.locator("#main tbody tr").count()) === Math.min(n, 100), "the view opens as many rows as it says");
+
+  await page.click("th button:has-text('Control')");
+  await page.waitForSelector("th[aria-sort=ascending] button:has-text('Control')");
+  await page.waitForFunction(() => document.activeElement?.textContent.startsWith("Control"));
+  const controls = () => page.locator("#main tbody tr td:nth-child(2)").allTextContents();
+  const up = await controls();
+  assert(up.join() === [...up].sort().join(), "sorted");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("th[aria-sort=descending] button:has-text('Control')");
+  const down = await controls();
+  assert(down.join() === [...down].sort().reverse().join(), "sorted the other way");
+
+  await page.click("button:has-text('Save view…')");
+  expectedHttp.add(409); // the name is taken
+  await page.fill("#dialog input[name=name]", "blocked");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('exists')");
+  await page.fill("#dialog input[name=name]", "Unknown, by control");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector(".views a[aria-current=true]:has-text('Unknown, by control')");
+  await page.screenshot({ path: join(ART, "shots", "views.png") });
+  await view(page, "matrix", "set=applicable", seed.restricted_engagement_id);
+  await page.waitForSelector(".views a:has-text('Unknown, by control')");
+  await view(page, "matrix");
+  await page.click(".views a:has-text('Unknown, by control')");
+  await page.click("button:has-text('Delete view')");
+  await page.waitForFunction(() => !document.querySelector(".views").textContent.includes("Unknown, by control"));
+  await page.context().close();
+});
+
+await test("batch review: a preview with reasons, and only the checked results change", async () => {
+  const page = await newPage();
+  await view(page, "matrix", "state=open");
+  const open = (await api(page, `/e/${EID}/obligations?state=open&sort=-control&limit=2`)).result.items;
+  const evidence = (await api(page, `/e/${EID}/evidence?kind=http_exchange`)).result.items[0].id;
+  for (const [i, o] of open.entries())
+    await post(page, `/e/${EID}/obligations/${o.id}/attempt`, { outcome: "no_issue_observed", summary: `<b>batch ${i}</b>`, conditions: "as a user", not_tried: "other roles", evidence_ids: i ? [] : [evidence], expected_row_version: o.row_version });
+  await view(page, "matrix", "execution=completed&review=unreviewed&sort=-updated");
+  for (const o of open) await page.check(`input[data-row="${o.id}"]`);
+  await page.click("button:has-text('Review…')");
+  await page.waitForSelector("#dialog h3:has-text('Ready (1)')");
+  await page.waitForSelector("#dialog h3:has-text('Look first (1)')");
+  await page.waitForSelector("#dialog .why:has-text('No evidence is linked')");
+  assert(await page.isChecked(`#dialog [data-pick="${open[0].id}"]`), "ready ones are checked");
+  assert(!(await page.isChecked(`#dialog [data-pick="${open[1].id}"]`)), "the others are not");
+  assert((await page.textContent("#dialog .batch")).includes("<b>batch 0</b>"), "text stays text");
+  await page.screenshot({ path: join(ART, "shots", "batch-review.png") });
+  await page.evaluate(AXE);
+  const bad = await page.evaluate(async () => (await window.axe.run("#dialog", { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => `${v.id}: ${v.nodes[0].html}`));
+  assert(bad.length === 0, bad.join("; "));
+  await page.selectOption("#dialog select[name=value]", "rejected");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('Say why')");
+  await page.selectOption("#dialog select[name=value]", "accepted");
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog:not([open])", { state: "attached" });
+  const now = await Promise.all(open.map(async (o) => (await api(page, `/e/${EID}/obligations/${o.id}`)).result.review));
+  assert(now.join() === "accepted,unreviewed", now.join());
   await page.context().close();
 });
 

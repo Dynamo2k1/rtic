@@ -1,5 +1,7 @@
 // Shared components: data tables with keyboard navigation, filters, pager, dialogs, JSON viewer.
 import { h, clear, append, errorBox } from "./dom.mjs";
+import { api } from "./api.mjs";
+import { state, href } from "./state.mjs";
 
 // ------------------------------------------------------------------ toast
 
@@ -12,9 +14,37 @@ export function toast(text, tone = "") {
 
 // ------------------------------------------------------------------ table
 
+let sortedBy = null; // the header button that was pressed gets the focus back after loading
+
+/** A column head. With column.sort (a key of the server) it is a button that sorts the whole list,
+ * not only this page: first one way, then the other, then the order the list has by itself. */
+function headCell(c, opts) {
+  const th = h("th", { scope: "col", class: c.num ? "num" : c.class || null });
+  if (!c.sort || !opts.onSort) {
+    th.append(c.label);
+    return th;
+  }
+  const [first, second] = c.num ? [`-${c.sort}`, c.sort] : [c.sort, `-${c.sort}`];
+  const now = [first, second].indexOf(opts.sort || opts.defaultSort);
+  const down = now >= 0 && (opts.sort || opts.defaultSort).startsWith("-") !== Boolean(c.worstFirst);
+  if (now >= 0) th.setAttribute("aria-sort", down ? "descending" : "ascending");
+  const press = () => {
+    sortedBy = c.sort;
+    opts.onSort(now < 0 ? first : now === 0 ? second : null);
+  };
+  const button = h("button", { type: "button", class: "sort", onclick: press }, c.label, h("span", { class: "dir", "aria-hidden": "true" }, now < 0 ? "↕" : down ? "↓" : "↑"));
+  if (sortedBy === c.sort)
+    requestAnimationFrame(() => {
+      sortedBy = null;
+      button.focus();
+    });
+  th.append(button);
+  return th;
+}
+
 /**
- * columns: [{ label, cell: (row) => Node|string, class?, num? }]
- * opts: { caption, rowId(row), selected, onOpen(row), empty }
+ * columns: [{ label, cell: (row) => Node|string, class?, num?, sort?, worstFirst? }]
+ * opts: { caption, rowId(row), selected, onOpen(row), empty, sort, defaultSort, onSort(key|null) }
  * Rows are focusable; ArrowUp/ArrowDown (or j/k) move, Enter/Space opens, Home/End jump.
  */
 export function table(columns, rows, opts = {}) {
@@ -24,7 +54,7 @@ export function table(columns, rows, opts = {}) {
     "table",
     { class: "grid" },
     opts.caption ? h("caption", {}, opts.caption) : null,
-    h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col", class: c.num ? "num" : c.class || null }, c.label)))),
+    h("thead", {}, h("tr", {}, columns.map((c) => headCell(c, opts)))),
     tbody,
   );
   rows.forEach((row, i) => {
@@ -139,7 +169,13 @@ export function rowChecks(box, describe, onCount) {
     });
     return cb;
   };
-  return { selected, column: { label: all, cell } };
+  /** Check rows that other pages hold as well. */
+  const check = (ids) => {
+    for (const id of ids) selected.add(id);
+    for (const cb of box.querySelectorAll("input[data-row]")) cb.checked = selected.has(cb.dataset.row);
+    onCount(selected.size);
+  };
+  return { selected, check, column: { label: all, cell } };
 }
 
 export function pager(page, onNext, onFirst) {
@@ -151,13 +187,64 @@ export function pager(page, onNext, onFirst) {
   return box;
 }
 
+// ------------------------------------------------------------------ views
+
+const sameQuery = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/** Named filters above a list, each with its number of rows. `values` is what the list shows now. */
+export function viewBar(page, values) {
+  const bar = h("nav", { class: "views", "aria-label": "Views" });
+  const again = async () => {
+    let views;
+    try {
+      views = await api.get(`/e/${encodeURIComponent(state.eid)}/views`, { page });
+    } catch {
+      return; // the list below reports what is wrong
+    }
+    const active = views.find((v) => sameQuery(v.query, values));
+    clear(bar);
+    bar.append(
+      ...views.map((v) =>
+        h("a", { class: `view${v.count ? "" : " none"}`, href: href(page, v.query), "aria-current": v === active ? "true" : null }, v.name, " ", h("b", {}, String(v.count))),
+      ),
+    );
+    if (active?.id) bar.append(h("button", { type: "button", class: "ghost", onclick: () => remove(active, again) }, "Delete view"));
+    else if (!active && Object.keys(values).length) bar.append(h("button", { type: "button", class: "ghost", onclick: () => save(page, values, again) }, "Save view…"));
+  };
+  again();
+  return bar;
+}
+
+function save(page, query, done) {
+  formDialog({
+    title: "Save this view",
+    intro: "The filters and the sort order get a name. The view is there in every engagement of this workspace.",
+    fields: [{ name: "name", label: "Name", required: true }],
+    onSubmit: async (v) => {
+      await api.post("/views", { page, name: v.name, query });
+      toast("View saved");
+      await done();
+    },
+  });
+}
+
+async function remove(view, done) {
+  try {
+    await api.post(`/views/${view.id}/delete`, {});
+    toast(`View "${view.name}" deleted. No record changed.`);
+    await done();
+  } catch (e) {
+    toast(e.message, "bad");
+  }
+}
+
 // ------------------------------------------------------------------ dialogs
 
 /**
  * Form dialog. fields: [{ name, label, type: text|textarea|select|checkbox|number|file, options,
  * value, required, hint }]. onSubmit(values) returns a promise; errors are shown in the dialog.
  */
-export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmit, danger = false }) {
+export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmit, danger = false, preview = null }) {
   const dlg = document.getElementById("dialog");
   clear(dlg);
   const err = h("p", { class: "form-error", role: "alert" });
@@ -189,7 +276,7 @@ export function formDialog({ title, intro, fields, submitLabel = "Save", onSubmi
   const cancel = h("button", { type: "button", onclick: () => dlg.close() }, "Cancel");
   dlg.append(
     h("div", { class: "dlg-head" }, h("h2", { id: "dlg-title" }, title)),
-    h("div", { class: "dlg-body" }, intro ? h("p", { class: "sub" }, intro) : null, form, err),
+    h("div", { class: "dlg-body" }, intro ? h("p", { class: "sub" }, intro) : null, preview, form, err),
     h("div", { class: "dlg-foot" }, cancel, submit),
   );
   dlg.setAttribute("aria-labelledby", "dlg-title");

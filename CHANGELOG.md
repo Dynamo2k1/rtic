@@ -38,6 +38,11 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **Views:** the matrix and the scanner results start with named views, each with its number of rows (to review, stale,
+  not done, blocked and more). Save your own filters and sort order under a name; it works in every engagement.
+- **Sorting:** click a column head to sort the whole list, not only the page you see.
+- **Batch review:** check several results and review them together. The dialog lists each one first, and sets aside those
+  that need a closer look, with the reason. Dismissing many scanner results shows the rules and ratings you would dismiss.
 - **Surface map** (`g l`, replaces Relationships): one tree from the engagement over hosts, services and operations to
   findings and their evidence. Every record shows how much of its assessment is reviewed and its worst finding.
   Look-alike records are grouped, and every number opens. Find a record by name, highlight one state, make any record the

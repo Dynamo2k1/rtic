@@ -56,7 +56,7 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
 - **Reports and export:** HTML, Markdown, JSON, spreadsheet-safe CSV, and a checked archive that restores elsewhere.
   `rtic report <engagement> --check` lists what to settle before you send one.
 
-Next: saved views, a retest view and more importers. See the [roadmap](docs/ROADMAP.md).
+Next: a retest view, more control packs and more importers. See the [roadmap](docs/ROADMAP.md).
 
 ## The demo
 ```bash

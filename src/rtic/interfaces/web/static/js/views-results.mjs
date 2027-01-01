@@ -1,11 +1,13 @@
 // Scanner results: what tools reported. A person dismisses a result or makes a draft finding of it.
 import { api } from "./api.mjs";
 import { h, clear, kv, pill, sev, fmtTime, plural } from "./dom.mjs";
-import { table, filters, pager, load, formDialog, toast, rowChecks } from "./ui.mjs";
-import { state, href, setParams, currentFilters, applyFilters, refresh } from "./state.mjs";
+import { table, filters, pager, load, formDialog, toast, rowChecks, viewBar } from "./ui.mjs";
+import { state, href, setParams, currentFilters, applyFilters, only, refresh } from "./state.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
-const KEYS = ["status", "severity", "tool", "latest"];
+const KEYS = ["status", "severity", "tool", "latest", "again", "sort"];
+const MOST = 2000; // rows that "check all" collects at most
+const BATCH = 100; // rows the server decides on at once
 const SEVERITIES = ["critical", "high", "medium", "low", "informational", "unknown"];
 
 const same = (x) => [x, x];
@@ -21,19 +23,22 @@ function marks(r) {
 export function results(main) {
   const p = state.route.params;
   const values = currentFilters("results", KEYS);
+  const show = (v) => applyFilters("results", KEYS, v);
   clear(main);
   main.append(
     h("div", { class: "page-head" }, h("h1", {}, "Scanner results")),
     h("p", { class: "sub" }, "What tools reported, most severe first. A result is not a finding. Dismiss it with a reason, or make a draft finding and test it."),
+    viewBar("results", values),
     filters(
       [
         { name: "status", label: "Status", options: ["new", "promoted", "dismissed"].map(same) },
-        { name: "severity", label: "Severity", options: SEVERITIES.map(same) },
+        { name: "severity", label: "Severity", options: [...SEVERITIES.map(same), ["critical,high", "critical or high"]] },
         { name: "latest", label: "In latest scan", options: ["yes", "no"].map(same) },
+        { name: "again", label: "Seen again", options: [["yes", "after a decision"]] },
         { name: "tool", label: "Tool", placeholder: "nuclei" },
       ],
       values,
-      (v) => applyFilters("results", KEYS, v),
+      (v) => show(values.sort ? { ...v, sort: values.sort } : v),
     ),
   );
   const box = h("div");
@@ -43,12 +48,30 @@ export function results(main) {
     const bulk = h("div", { class: "actions", role: "group", "aria-label": "Actions on checked rows" }, count);
     const checks = rowChecks(box, (r) => `Check ${r.title}, ${r.target}`, (n) => {
       count.textContent = `${n} checked`;
-      for (const b of bulk.querySelectorAll("button")) b.disabled = n === 0;
+      for (const b of bulk.querySelectorAll("button:not(.ghost)")) b.disabled = n === 0;
     });
-    const ids = () => page.items.map((r) => r.id).filter((id) => checks.selected.has(id));
+    const known = new Map(page.items.map((r) => [r.id, r]));
+    const ids = () => [...known.keys()].filter((id) => checks.selected.has(id));
+    const everything = async (ev) => {
+      ev.target.disabled = true;
+      let after = null;
+      try {
+        do {
+          const more = await api.get(`${E()}/scanner-results`, { ...values, after, limit: 200 });
+          for (const r of more.items) known.set(r.id, r);
+          after = more.next_cursor;
+        } while (after && known.size < MOST);
+        checks.check(known.keys());
+        if (after) toast(`The first ${known.size} are checked. Narrow the filters for the rest.`);
+      } catch (e) {
+        toast(e.message, "bad");
+      }
+      ev.target.disabled = false;
+    };
     bulk.append(
       h("button", { type: "button", disabled: true, onclick: () => promote(ids()) }, "Make one draft finding"),
-      h("button", { type: "button", disabled: true, onclick: () => dismiss(ids()) }, "Dismiss…"),
+      h("button", { type: "button", disabled: true, onclick: () => dismiss(ids().map((id) => known.get(id))) }, "Dismiss…"),
+      page.next_cursor || p.after ? h("button", { type: "button", class: "ghost", onclick: everything }, "Check all pages") : "",
     );
     const c = page.counts;
     return [
@@ -57,19 +80,22 @@ export function results(main) {
       table(
         [
           checks.column,
-          { label: "Severity", cell: (r) => sev(r.severity) },
-          { label: "Result", cell: (r) => [r.title, r.matcher ? h("span", { class: "muted" }, ` ${r.matcher}`) : null], class: "wrap" },
-          { label: "Where", cell: (r) => h("span", { title: r.target }, r.target), class: "path" },
+          { label: "Severity", sort: "severity", worstFirst: true, cell: (r) => sev(r.severity) },
+          { label: "Result", sort: "title", cell: (r) => [r.title, r.matcher ? h("span", { class: "muted" }, ` ${r.matcher}`) : null], class: "wrap" },
+          { label: "Where", sort: "target", cell: (r) => h("span", { title: r.target }, r.target), class: "path" },
           { label: "Status", cell: (r) => [r.status === "new" ? null : pill(r.status), ...marks(r)] },
-          { label: "Tool", cell: (r) => r.tool },
-          { label: "Seen", cell: (r) => r.sightings, num: true },
-          { label: "Last seen", cell: (r) => fmtTime(r.last_seen_at) },
+          { label: "Tool", sort: "tool", cell: (r) => r.tool },
+          { label: "Seen", sort: "seen", cell: (r) => r.sightings, num: true },
+          { label: "Last seen", sort: "last_seen", cell: (r) => fmtTime(r.last_seen_at) },
         ],
         page.items,
         {
           rowId: (r) => r.id,
           selected: p.sel,
           onOpen: (r) => setParams({ sel: r.id }),
+          sort: values.sort,
+          defaultSort: "severity",
+          onSort: (sort) => show(sort ? { ...values, sort } : only(values, KEYS.filter((k) => k !== "sort"))),
           empty: Object.keys(values).length ? "No scanner results match these filters." : "No scanner results yet. Import a Nuclei JSON file to add some.",
         },
       ),
@@ -92,14 +118,35 @@ function promote(ids) {
   });
 }
 
-function dismiss(ids) {
+/** What is about to be dismissed, by rule, the most severe first. */
+function summary(rows) {
+  const rank = (s) => (SEVERITIES.includes(s) ? SEVERITIES.indexOf(s) : SEVERITIES.length);
+  const rules = new Map();
+  for (const r of rows) {
+    const g = rules.get(r.rule_id) || { title: r.title, severity: r.severity, n: 0, open: 0 };
+    if (rank(r.severity) < rank(g.severity)) g.severity = r.severity;
+    g.n += 1;
+    rules.set(r.rule_id, g);
+  }
+  const severe = rows.filter((r) => rank(r.severity) < 2).length;
+  return h(
+    "div",
+    { class: "batch", role: "group", "aria-label": "Results to dismiss" },
+    severe ? h("p", { class: "why" }, `${severe} of them ${severe === 1 ? "is" : "are"} rated high or critical.`) : null,
+    h("ul", {}, [...rules.values()].sort((a, b) => rank(a.severity) - rank(b.severity) || b.n - a.n).map((g) => h("li", {}, sev(g.severity), ` ${g.title}`, h("span", { class: "muted" }, ` × ${g.n}`)))),
+  );
+}
+
+function dismiss(rows) {
+  const ids = rows.map((r) => r.id);
   formDialog({
     title: `Dismiss ${plural(ids.length, "result")}`,
+    preview: summary(rows),
     intro: "They stay recorded with your reason. If a later scan reports one again, it is marked as seen again.",
     fields: [{ name: "reason", label: "Reason", type: "textarea", required: true, max: 2000 }],
     submitLabel: "Dismiss",
     onSubmit: async (v) => {
-      await api.post(`${E()}/scanner-results`, { action: "dismiss", ids, reason: v.reason });
+      for (let i = 0; i < ids.length; i += BATCH) await api.post(`${E()}/scanner-results`, { action: "dismiss", ids: ids.slice(i, i + BATCH), reason: v.reason });
       toast(`${plural(ids.length, "result")} dismissed`);
       refresh();
     },
@@ -142,7 +189,7 @@ export async function resultDetail(id, idLink) {
       "div",
       { class: "actions" },
       r.status === "new"
-        ? [h("button", { type: "button", class: "primary", onclick: () => promote([id]) }, "Make draft finding"), h("button", { type: "button", onclick: () => dismiss([id]) }, "Dismiss…")]
+        ? [h("button", { type: "button", class: "primary", onclick: () => promote([id]) }, "Make draft finding"), h("button", { type: "button", onclick: () => dismiss([r]) }, "Dismiss…")]
         : h("button", { type: "button", onclick: () => reopen(id) }, "Reopen"),
     ),
     text("Description from the scanner", r.description),

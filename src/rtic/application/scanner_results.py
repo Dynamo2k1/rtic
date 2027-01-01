@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 from rtic.application import obligations as obl
+from rtic.application import paging
 from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
 from rtic.domain.enums import Permission
@@ -35,12 +36,20 @@ _LATEST = (
     "(r.last_seen_batch = (SELECT b.id FROM import_batch b WHERE b.engagement_id = r.engagement_id"
     " AND b.adapter = r.adapter ORDER BY b.created_at DESC, b.id DESC LIMIT 1))"
 )
+FROM = "FROM scanner_result r JOIN asset a ON a.id = r.asset_id"
+_SEEN_AGAIN = "(r.decided_batch IS NOT NULL AND r.decided_batch != r.last_seen_batch)"
+_SIGHTINGS = "(SELECT count(*) FROM scanner_sighting s WHERE s.result_id = r.id)"
+SORTS = {
+    "severity": _ORDER,
+    "title": "lower(r.title)",
+    "target": "lower(r.target)",
+    "tool": "r.tool",
+    "seen": _SIGHTINGS,
+    "last_seen": "r.last_seen_at",
+}
 _SELECT = (
-    "SELECT r.*, a.identity_key AS asset, " + _LATEST + " AS in_latest_import,"  # noqa: S608 - constants
-    " (r.decided_batch IS NOT NULL AND r.decided_batch != r.last_seen_batch)"
-    " AS seen_since_decision,"
-    " (SELECT count(*) FROM scanner_sighting s WHERE s.result_id = r.id) AS sightings"
-    " FROM scanner_result r JOIN asset a ON a.id = r.asset_id"
+    "SELECT r.*, a.identity_key AS asset, " + _LATEST + " AS in_latest_import,"
+    f" {_SEEN_AGAIN} AS seen_since_decision, {_SIGHTINGS} AS sightings {FROM}"
 )
 
 
@@ -67,6 +76,40 @@ _LIST_FIELDS = (
 )
 
 
+def result_where(
+    *,
+    status: str | None = None,
+    severity: str | None = None,
+    tool: str | None = None,
+    latest: bool | None = None,
+    again: bool = False,
+) -> tuple[list[str], list[Any]]:
+    """Conditions on FROM and their bound values. ``severity`` takes several, comma-separated;
+    ``latest`` filters on the tool's latest import; ``again``: reported after the decision."""
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status is not None:
+        if status not in STATUSES:
+            raise ValidationFailed("unknown status", allowed=list(STATUSES))
+        clauses.append("r.status = ?")
+        params.append(status)
+    if severity is not None:
+        wanted = severity.split(",")
+        if not {*wanted} <= {*SEVERITIES, "unknown"}:
+            raise ValidationFailed("unknown severity", allowed=[*SEVERITIES, "unknown"])
+        marks = ", ".join("?" * len(wanted))
+        clauses.append(f"coalesce(r.severity, 'unknown') IN ({marks})")
+        params += wanted
+    if tool is not None:
+        clauses.append("r.tool = ?")
+        params.append(tool[:100])
+    if latest is not None:
+        clauses.append(_LATEST if latest else f"NOT {_LATEST}")
+    if again:
+        clauses.append(_SEEN_AGAIN)
+    return clauses, params
+
+
 def list_results(
     ctx: ServiceContext,
     engagement_id: str,
@@ -75,27 +118,19 @@ def list_results(
     severity: str | None = None,
     tool: str | None = None,
     latest: bool | None = None,
+    again: bool = False,
+    sort: str | None = None,
     after: str | None = None,
     limit: int = 50,
 ) -> dict[str, Any]:
-    """Results with the most severe first. ``latest`` filters on the tool's latest import."""
+    """Results with the most severe first, unless ``sort`` says otherwise."""
     eid = _view(ctx, engagement_id, "scanner_result.list")
-    clauses, params = ["r.engagement_id = ?"], [eid]
-    if status is not None:
-        if status not in STATUSES:
-            raise ValidationFailed("unknown status", allowed=list(STATUSES))
-        clauses.append("r.status = ?")
-        params.append(status)
-    if severity is not None:
-        if severity not in (*SEVERITIES, "unknown"):
-            raise ValidationFailed("unknown severity", allowed=[*SEVERITIES, "unknown"])
-        clauses.append("coalesce(r.severity, 'unknown') = ?")
-        params.append(severity)
-    if tool is not None:
-        clauses.append("r.tool = ?")
-        params.append(tool[:100])
-    if latest is not None:
-        clauses.append(_LATEST if latest else f"NOT {_LATEST}")
+    clauses, params = result_where(
+        status=status, severity=severity, tool=tool, latest=latest, again=again
+    )
+    clauses.insert(0, "r.engagement_id = ?")
+    params.insert(0, eid)
+    position, ordering = paging.clauses(*paging.order(sort, SORTS, "severity"), "r.id", FROM)
     counts = {
         r[0]: r[1]
         for r in ctx.conn.execute(
@@ -103,17 +138,12 @@ def list_results(
         )
     }
     if after is not None:
-        # The order is by severity, so the cursor is the position of the last row shown.
-        clauses.append(
-            f"({_ORDER}, r.id) > (SELECT {_ORDER}, r.id"  # noqa: S608 - constants only
-            " FROM scanner_result r WHERE r.id = ?"
-            " AND r.engagement_id = ?)"
-        )
+        clauses.append(position)
         params += [after, eid]
     lim = max(1, min(int(limit), MAX_LIMIT))
     where = " AND ".join(clauses)  # fixed clause strings only; values are bound
     rows = ctx.conn.execute(
-        f"{_SELECT} WHERE {where} ORDER BY {_ORDER}, r.id LIMIT ?", (*params, lim + 1)
+        f"{_SELECT} WHERE {where}{ordering} LIMIT ?", (*params, lim + 1)
     ).fetchall()
     items = [{k: v for k, v in _item(r).items() if k in _LIST_FIELDS} for r in rows[:lim]]
     return {
