@@ -260,6 +260,21 @@ def render_markdown(d: dict[str, Any]) -> str:
                     ),
                     [md_cell("Weakness"), md_cell(f["cwe_id"] or "not stated")],
                     [md_cell("Reviewed"), md_cell(f"{f['reviewed_at']} by {f['reviewed_by']}")],
+                    [md_cell("Retest"), md_cell(f["retest"]["label"])],
+                    *(
+                        [
+                            [
+                                md_cell("Risk accepted"),
+                                md_cell(
+                                    f"by {r['owner']} until {r['until']}"
+                                    + ("" if r["active"] else " (this day has passed)")
+                                    + f": {r['reason']}"
+                                ),
+                            ]
+                        ]
+                        if (r := f["risk"])
+                        else []
+                    ),
                     [
                         md_cell("Supporting evidence"),
                         ", ".join(md_code(x) for x in f["evidence"]) or md_cell("none"),

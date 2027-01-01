@@ -32,6 +32,7 @@ from rtic.application import (
     inventory,
     proposals,
     reports,
+    retests,
     scanner_results,
     scope,
     tasks,
@@ -458,7 +459,7 @@ class RticMCP:
                 if record_id.startswith("obl_"):
                     return obl.get_obligation(c, engagement_id, record_id)
                 if record_id.startswith("fnd_"):
-                    return obl.get_finding(c, engagement_id, record_id)
+                    return retests.get_finding(c, engagement_id, record_id)
                 if record_id.startswith("res_"):
                     return scanner_results.get_result(c, engagement_id, record_id)
                 return inventory.get_record(c, engagement_id, record_id)

@@ -1676,6 +1676,66 @@ def finding_review(
     )
 
 
+@finding_app.command("retests")
+def finding_retests(ctx: typer.Context, engagement: _Eng) -> None:
+    """Confirmed findings: gone, still there or not retested, and whose risk was accepted."""
+    from rtic.application.retests import list_retests
+
+    def risk(r: dict[str, Any] | None) -> str:
+        if r is None:
+            return "-"
+        return f"{r['owner']}, {'until' if r['active'] else 'ended'} {r['until']}"
+
+    _run(
+        ctx,
+        lambda s: list_retests(s, engagement),
+        lambda d: out.table(
+            ["id", "severity", "retest", "risk accepted", "title"],
+            [
+                [f["id"], f["severity"] or "-", f["label"], risk(f["risk"]), f["title"]]
+                for f in d["items"]
+            ],
+        ),
+    )
+
+
+@finding_app.command("accept-risk")
+def finding_accept_risk(
+    ctx: typer.Context,
+    engagement: _Eng,
+    finding: Annotated[str, typer.Argument()],
+    owner: Annotated[str, typer.Option(help="Who accepts the risk.")],
+    reason: Annotated[str, typer.Option()],
+    until: Annotated[str, typer.Option(help="Last day, YYYY-MM-DD, at most a year ahead.")],
+) -> None:
+    """Record that somebody accepts the risk of a confirmed finding until a day."""
+    from rtic.application.retests import RiskInput, accept_risk
+
+    values = {"owner": owner, "reason": reason, "until": until}
+    _run(
+        ctx,
+        lambda s: accept_risk(s, engagement, finding, RiskInput.model_validate(values)),
+        lambda f: f"finding {f['id']}: risk accepted until {f['since']['risk']['until']}",
+    )
+
+
+@finding_app.command("end-risk")
+def finding_end_risk(
+    ctx: typer.Context,
+    engagement: _Eng,
+    finding: Annotated[str, typer.Argument()],
+    note: Annotated[str, typer.Option(help="Why the risk is no longer accepted.")],
+) -> None:
+    """End an accepted risk before its day."""
+    from rtic.application.retests import end_risk
+
+    _run(
+        ctx,
+        lambda s: end_risk(s, engagement, finding, note),
+        lambda f: f"finding {f['id']}: risk no longer accepted",
+    )
+
+
 # ----------------------------------------------------------------------------- scanner results
 
 _Results = Annotated[list[str], typer.Argument(help="Scanner result IDs (res_...).")]

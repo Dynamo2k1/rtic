@@ -283,10 +283,36 @@ def _summary(d: dict[str, Any]) -> Markup:
     return join((tag("ul", *lines), tag("p", d["statement"], cls="statement")))
 
 
-def _finding(f: dict[str, Any], d: dict[str, Any]) -> Markup:
+def _retest(r: dict[str, Any]) -> Markup | None:
+    """The state, then each place that was tested again."""
+    done = [p for p in r["places"] if p["retest"]]
+    if not done:
+        return None
+    return join(
+        (
+            tag("strong", r["label"]),
+            *(
+                tag(
+                    "div",
+                    f"{when(p['retest']['performed_at'])}: {words(p['retest']['outcome'])}, ",
+                    p["subject_label"],
+                )
+                for p in done
+            ),
+        )
+    )
+
+
+def _risk(r: dict[str, Any] | None) -> Markup | None:
+    if r is None:
+        return None
+    until = f"until {r['until']}" if r["active"] else f"until {r['until']}. This day has passed"
+    return join((f"By {r['owner']} {until}. ", tag("div", r["reason"], cls="prose")))
+
+
+def _finding(f: dict[str, Any]) -> Markup:
     c = f["cvss"]
     severity = f["severity"] or "not rated"
-    later = [r for r in d["retests"] if r["before"] and r["before"]["id"] in f["attempts"]]
     return tag(
         "article",
         tag("h3", f["title"]),
@@ -301,17 +327,8 @@ def _finding(f: dict[str, Any], d: dict[str, Any]) -> Markup:
                     else None,
                 ),
                 ("Weakness", f["cwe_id"]),
-                (
-                    "Retest",
-                    join(
-                        tag(
-                            "div",
-                            f"{when(r['after']['performed_at'])}: {words(r['after']['outcome'])}",
-                        )
-                        for r in later
-                    )
-                    or None,
-                ),
+                ("Retest", _retest(f["retest"])),
+                ("Risk accepted", _risk(f["risk"])),
                 ("Accepted", f"{when(f['reviewed_at'])} by {f['reviewed_by']}"),
                 ("Evidence", _codes(f["evidence"])),
                 ("Contradicting evidence", _codes(f["contradicting"])),
@@ -396,7 +413,7 @@ def _findings(d: dict[str, Any]) -> Markup:
                 ],
             )
         )
-    out += [_finding(f, d) for f in confirmed]
+    out += [_finding(f) for f in confirmed]
     if not confirmed:
         out.append(tag("p", "No confirmed findings. This is not proof that there are none."))
     drafts = d["findings"]["unconfirmed"]

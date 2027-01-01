@@ -1693,3 +1693,61 @@ table.grid th:not([aria-sort]) .dir {
 .batch .why {
   color: var(--warn);
 }
+
+/* ------------------------------------------------------------------ retests */
+
+.retest {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: var(--sp-4);
+  margin: var(--sp-4) 0 0;
+}
+
+.retest h2 {
+  margin: 0 0 var(--sp-2);
+}
+
+button.link {
+  all: unset;
+  cursor: pointer;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+button.link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.place {
+  border-top: 1px solid var(--border);
+  padding: var(--sp-3) 0;
+}
+
+.place > p {
+  margin: 0 0 var(--sp-2);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--sp-3) var(--sp-5);
+}
+
+.pair h4,
+.pair p {
+  margin: 0 0 var(--sp-2);
+}
+
+[role="tablist"] + div > .views:first-child {
+  margin-top: var(--sp-3);
+}
+
+dl.kv + .place {
+  margin-top: var(--sp-3);
+}

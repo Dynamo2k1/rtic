@@ -53,10 +53,12 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
   scanner results, findings, timeline and review queue. It works by keyboard and has dark and light themes.
 - **AI clients:** tested with Claude Code and Codex CLI ([setup](docs/integrations/mcp-clients.md)). Several agents can
   share one record, with leases so that two never take the same task.
+- **Retests:** each confirmed finding shows its original result beside the latest retest, and who accepted its risk until
+  when.
 - **Reports and export:** HTML, Markdown, JSON, spreadsheet-safe CSV, and a checked archive that restores elsewhere.
   `rtic report <engagement> --check` lists what to settle before you send one.
 
-Next: a retest view, more control packs and more importers. See the [roadmap](docs/ROADMAP.md).
+Next: more control packs and more importers. See the [roadmap](docs/ROADMAP.md).
 
 ## The demo
 ```bash

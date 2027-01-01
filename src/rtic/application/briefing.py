@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from rtic.application import obligations as obl
-from rtic.application import scanner_results
+from rtic.application import retests, scanner_results
 from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
 from rtic.domain.enums import Permission, RuleEffect, ScopeStatus
@@ -151,6 +151,13 @@ def _next_steps(ctx: ServiceContext, eid: str, scope: Any, draft: Any) -> list[d
         "Confirm or reject draft findings.",
         f"rtic finding list {eid}",
         count("SELECT count(*) FROM finding WHERE engagement_id = ? AND status = 'draft'"),
+    )
+    step(
+        "risk_ended",
+        "human",
+        "The day until which a risk was accepted has passed. Retest, or decide again.",
+        f"rtic finding retests {eid}",
+        len(retests.ended_risks(retests.after_report(ctx, eid))),
     )
     step(
         "review_scanner_results",

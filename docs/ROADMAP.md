@@ -19,9 +19,9 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Importer: Nessus | done (published files) |
 | Surface map: states, findings, groups, search, table, SVG and PNG | done |
 | Views with counts, sorting, batch review | done |
-| Retest view; risk acceptance that expires | next |
+| Retest view; risk acceptance that expires | done |
+| WSTG and ASVS packs | next |
 | Importer: SARIF | planned |
-| WSTG and ASVS packs | planned |
 | Offline KEV, EPSS and CWE data; Caido, ZAP, Katana and Amass importers | later |
 | Word export; write-up library; recorded attack chains | later |
 | Exports for DefectDojo, SARIF, ATT&CK Navigator and BloodHound OpenGraph | later |

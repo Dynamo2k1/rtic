@@ -207,7 +207,7 @@ MACHINE = re.compile(
     r"|status|kind|source|severity|confidence|position|priority|effect|ports|schemes|value_raw"
     r"|value_norm|applicability|applicability_source|execution|outcome|review|freshness"
     r"|dimension|from_value|to_value|cause_type|subject_type|is_retest|role|evidence_ids"
-    r"|resolved_by_attempt|cvss_vector|freshness_before|claim_count)$"
+    r"|resolved_by_attempt|until|cvss_vector|freshness_before|claim_count)$"
 )
 
 

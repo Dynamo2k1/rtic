@@ -28,6 +28,7 @@ from rtic.application import (
     obligations,
     proposals,
     reports,
+    retests,
     scanner_results,
     scope,
     surface_map,
@@ -456,7 +457,28 @@ def finding_list(req: Request) -> list[dict[str, Any]]:
 
 @router.get("/e/{eid}/findings/{fid}")
 def finding(req: Request) -> dict[str, Any]:
-    return obligations.get_finding(req.ctx, req.params["eid"], req.params["fid"])
+    return retests.get_finding(req.ctx, req.params["eid"], req.params["fid"])
+
+
+@router.get("/e/{eid}/retests")
+def retest_list(req: Request) -> dict[str, Any]:
+    return retests.list_retests(req.ctx, req.params["eid"])
+
+
+@router.post("/e/{eid}/findings/{fid}/risk")
+def risk_accept(req: Request) -> dict[str, Any]:
+    cmd = body(req, retests.RiskInput)
+    return retests.accept_risk(req.ctx, req.params["eid"], req.params["fid"], cmd)
+
+
+class EndRiskBody(_In):
+    note: str = Field(max_length=5000)
+
+
+@router.post("/e/{eid}/findings/{fid}/risk/end")
+def risk_end(req: Request) -> dict[str, Any]:
+    note = body(req, EndRiskBody).note
+    return retests.end_risk(req.ctx, req.params["eid"], req.params["fid"], note)
 
 
 @router.post("/e/{eid}/findings")

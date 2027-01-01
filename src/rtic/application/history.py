@@ -624,7 +624,7 @@ def decide_change(
                 expected_row_version=expected_row_version,
                 current_row_version=row["row_version"],
             )
-        ob = obl._load(ctx, eng.id, row["obligation_id"])
+        ob = obl.load_obligation(ctx, eng.id, row["obligation_id"])
         outstanding = {
             r[0]: r[1]
             for r in conn.execute(

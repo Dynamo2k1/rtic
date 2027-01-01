@@ -95,5 +95,13 @@ keys off and must pass `PRAGMA foreign_key_check` before it commits.
 the workspace, so a view cannot hold the ID of one record, and engagement archives leave it out. The filters are checked
 by the code that reads the list, both when a view is saved and when it is counted.
 
+## Implemented (migration 0013: accepted risk)
+
+`risk_acceptance` (`rsk_`) says who accepts a confirmed finding, why and until which day. A row is fixed: it can only be
+ended, and a renewal is a new row, so every decision stays. Whether it still holds is computed from `until` on every read.
+Nothing runs in the background, so a passed day shows up as a next step in the brief and in the report check, not as a
+task record. The retest state of a finding is not stored at all: it follows from the attempts on the checks that showed it
+(`application/retests.py`).
+
 ## Planned (later migrations, not yet implemented)
 Hypotheses as a separate type, retention and purge workflows. See spec §7 and ROADMAP.md.

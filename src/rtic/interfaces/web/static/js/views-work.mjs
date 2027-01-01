@@ -4,7 +4,8 @@ import { h, clear, kv, pill, sev, method, fmtTime, plural, section } from "./dom
 import { table, filters, pager, load, formDialog, toast, rowChecks, viewBar } from "./ui.mjs";
 import { state, href, setParams, currentFilters, applyFilters, only, refresh } from "./state.mjs";
 import { covBar, covLegend } from "./charts.mjs";
-import { ENUMS, recordLink, flagPill } from "./inspector.mjs";
+import { ENUMS, recordLink, flagPill, attemptDialog } from "./inspector.mjs";
+import { retests } from "./views-retests.mjs";
 import { findingDialog } from "./finding-form.mjs";
 
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
@@ -31,6 +32,7 @@ const STEP_VIEW = {
   triage_stale: ["review"],
   review_results: ["matrix", { state: "concluded" }],
   confirm_findings: ["findings"],
+  risk_ended: ["findings", { tab: "retests", state: "risk" }],
   review_scanner_results: ["results", { status: "new" }],
   unblock: ["matrix", { state: "blocked" }],
   decide_applicability: ["matrix", { state: "unknown" }],
@@ -551,6 +553,13 @@ export function findings(main) {
   clear(main);
   const create = h("button", { type: "button", class: "primary", onclick: () => findingDialog() }, "New draft finding");
   main.append(...head("Findings", "Drafts are not findings until a human confirms them with reviewed supporting evidence.", create));
+  const tab = p.tab === "retests" ? "retests" : "list";
+  const link = (key, label) => h("a", { class: `btn ${key === tab ? "primary" : ""}`, role: "tab", "aria-selected": key === tab ? "true" : "false", href: href("findings", { tab: key === "list" ? null : key, sel: p.sel }) }, label);
+  main.append(h("div", { class: "row", role: "tablist", "aria-label": "Findings views" }, link("list", "All findings"), link("retests", "Retests and accepted risk")));
+  if (tab === "retests") {
+    retests(main, (place) => attemptDialog(place, place.original));
+    return;
+  }
   const box = h("div");
   main.append(box);
   load(box, () => api.get(`${E()}/findings`), (items) => {

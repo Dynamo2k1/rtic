@@ -177,7 +177,7 @@ for (const theme of ["dark", "light"]) {
   await test(`accessibility: axe finds no serious or critical violations (${theme})`, async () => {
     const page = await newPage({ theme });
     const report = [];
-    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["inventory", "tab=objects"], ["graph", "layout=table"], ["graph", "layout=radial"], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
+    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["inventory", "tab=objects"], ["graph", "layout=table"], ["graph", "layout=radial"], ["findings", "tab=retests"], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
     for (const [v, q] of pages) {
       await view(page, v, q);
       if (q.startsWith("sel=")) await page.waitForSelector("#inspector:not([hidden]) .insp-head");
@@ -435,6 +435,47 @@ await test("batch review: a preview with reasons, and only the checked results c
   await page.waitForSelector("#dialog:not([open])", { state: "attached" });
   const now = await Promise.all(open.map(async (o) => (await api(page, `/e/${EID}/obligations/${o.id}`)).result.review));
   assert(now.join() === "accepted,unreviewed", now.join());
+  await page.context().close();
+});
+
+await test("retests: the original beside the retest, accepted risk, and dialogs that say why", async () => {
+  const page = await newPage();
+  const evidence = (await api(page, `/e/${EID}/evidence?kind=http_exchange`)).result.items[0].id;
+  const open = (await api(page, `/e/${EID}/obligations?state=open&sort=control&limit=1`)).result.items[0];
+  const done = await post(page, `/e/${EID}/obligations/${open.id}/attempt`, { outcome: "issue_observed", summary: "It is <i>there</i>", conditions: "as a guest", evidence_ids: [evidence], expected_row_version: open.row_version });
+  await post(page, `/e/${EID}/obligations/${open.id}/review`, { value: "accepted", reason: "ok", expected_row_version: done.row_version });
+  const draft = await post(page, `/e/${EID}/findings`, { title: "To be retested", severity: "high", attempt_ids: [done.deciding_attempt_id], evidence_ids: [evidence] });
+  await post(page, `/e/${EID}/findings/${draft.id}/review`, { decision: "confirmed", note: "ok", expected_row_version: draft.row_version });
+  await view(page, "findings", "tab=retests");
+  const card = page.locator(`[data-finding="${draft.id}"]`);
+  await card.locator(".pill:has-text('Not retested')").waitFor();
+  assert((await card.textContent()).includes("It is <i>there</i>"), "text stays text");
+
+  await card.locator("button:has-text('Accept risk…')").click();
+  await page.click("#dialog .dlg-foot button.primary");
+  await page.waitForSelector("#dialog .form-error:has-text('Who accepts it is required')");
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await page.fill("#dialog input[name=owner]", "Head of IT");
+  await page.fill("#dialog textarea[name=reason]", "Replaced in spring");
+  await page.fill("#dialog input[name=until]", day(30));
+  await page.click("#dialog .dlg-foot button.primary");
+  await card.locator(`.pill:has-text('risk accepted until ${day(30)}')`).waitFor();
+
+  await card.locator("button:has-text('Record a retest…')").click();
+  await page.waitForSelector("#dialog :text('The original result')");
+  await page.waitForSelector("#dialog :text('as a guest')");
+  await page.fill("#dialog textarea[name=summary]", "Gone in build 7");
+  await page.fill("#dialog input[name=evidence_ids]", evidence);
+  await page.click("#dialog .dlg-foot button.primary");
+  await card.locator(".pill:has-text('Not observed, to review')").waitFor();
+  const o = (await api(page, `/e/${EID}/obligations/${open.id}`)).result;
+  await post(page, `/e/${EID}/obligations/${open.id}/review`, { value: "accepted", reason: "ok", expected_row_version: o.row_version });
+  await view(page, "findings", "tab=retests&state=not_observed");
+  await card.locator(".pill:has-text('Not observed in the retest')").waitFor();
+  await page.screenshot({ path: join(ART, "shots", "retests.png") });
+  await card.locator("h2 button").click();
+  await page.waitForSelector("#inspector h3:text-is('Retest')");
+  await page.screenshot({ path: join(ART, "shots", "retests-inspector.png") });
   await page.context().close();
 });
 

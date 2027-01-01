@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import zipfile
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +15,10 @@ from rtic.application import imports as imp
 from rtic.application import inventory as inv
 from rtic.application import obligations as obl
 from rtic.application import portability as port
-from rtic.application import proposals, scanner_results, tasks
+from rtic.application import proposals, retests, scanner_results, tasks
 from rtic.application import scope as scope_svc
 from rtic.application.context import ServiceContext
+from rtic.domain.clock import utcnow
 from rtic.errors import Conflict, PermissionDenied, ValidationFailed
 from rtic.reporting import archive
 
@@ -70,6 +72,11 @@ def rich_engagement() -> tuple[ServiceContext, str]:
         c, eng.id, obl.FindingInput(title="Synthetic issue", attempt_ids=[att], evidence_ids=[evd])
     )
     obl.review_finding(c, eng.id, f["id"], "confirmed", "ok", f["row_version"])
+    for days in (30, 60):  # one ended by its renewal, one open
+        risk = retests.RiskInput(
+            owner="Head of IT", reason="later", until=utcnow().date() + timedelta(days=days)
+        )
+        retests.accept_risk(c, eng.id, f["id"], risk)
     agent = helpers.ctx(c.paths, "agent:claude-code")
     other = obl.list_obligations(c, eng.id, control_id="WEBAPI-ERROR-HANDLING")["items"][0]
     p = obl.submit_attempt_proposal(

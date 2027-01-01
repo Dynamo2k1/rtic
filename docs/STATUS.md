@@ -58,14 +58,15 @@ _Last updated: 2026-12-31 (v0.1.0 released; 0.2 in progress)_
   Nuclei output is not tested yet. Migration 0010, archive format v4.
 - **ffuf, httpx and subfinder import:** verified with synthetic files and published sample lines
   (docs/integrations/web-tools.md, R-ING-13).
+- **Retests and accepted risk:** verified (R-RET-01, R-RET-02, migration 0013, archive format 5).
 - **Views, sorting, batch review:** verified (R-UI-11, R-UI-12; counting all views over 48,000 checks takes 0.2 s).
 - **Surface map:** verified (R-UI, browser tests; 6,000 operations with 48,000 checks load in 0.2 s).
 - **Nessus import:** verified with a synthetic file and 12 published files (docs/integrations/nessus.md, R-ING-15).
 - **Prowler import and the `cloud` pack:** verified with a synthetic file and Prowler's published AWS, Azure and Google
   Cloud samples (ADR-0017, docs/integrations/prowler.md, R-ING-14).
 - **Proof, baseline and quotes:** done (migration 0011, R-OBL-10 in REQUIREMENTS.md).
-- **Test status:** `uv run pytest -q` → 764 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
-  Browser: `cd tests/browser && npm ci && node run.mjs` → 33 passed. GitHub Actions runs on the private repository
+- **Test status:** `uv run pytest -q` → 786 passed locally on 2027-01-01 (396 at v0.1.0 on Python 3.12, 3.13 and 3.14). ruff clean. mypy strict clean. `scripts/smoke.sh` → SMOKE OK.
+  Browser: `cd tests/browser && npm ci && node run.mjs` → 34 passed. GitHub Actions runs on the private repository
   https://github.com/Dynamo2k1/rtic.
   **Flake resolved:** the rare unexplained failure was `test_db_invariants_hold_without_the_service`. It picked
   "the first" obligation, and IDs created in the same millisecond sort randomly; when that obligation was

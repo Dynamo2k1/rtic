@@ -778,7 +778,7 @@ def list_obligations(
     }
 
 
-def _load(ctx: ServiceContext, eid: str, oid: str) -> dict[str, Any]:
+def load_obligation(ctx: ServiceContext, eid: str, oid: str) -> dict[str, Any]:
     row = ctx.conn.execute(
         _OBL_SELECT + " WHERE o.id = ? AND o.engagement_id = ?", (oid, eid)
     ).fetchone()
@@ -795,7 +795,7 @@ def get_obligation(ctx: ServiceContext, engagement_id: str, obligation_id: str) 
         subject_type="assessment_obligation",
         engagement_id=eng.id,
     )
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     ob["history"] = [
         dict(r)
         for r in ctx.conn.execute(
@@ -921,7 +921,7 @@ def set_applicability(
     if not reason:
         raise ValidationFailed("a reason is required to change applicability")
     reason = ctx.scrub(reason)
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     changes: dict[str, Any] = {
         "applicability": target.value,
         "applicability_source": "human",
@@ -939,7 +939,7 @@ def set_applicability(
             engagement_id=eng.id,
             detail={"from": ob["applicability"], "to": target.value},
         )
-    return _load(ctx, eng.id, ob["id"])
+    return load_obligation(ctx, eng.id, ob["id"])
 
 
 def set_execution(
@@ -965,7 +965,7 @@ def set_execution(
         target = Execution(value)
     except ValueError as exc:
         raise ValidationFailed(f"invalid execution state {value!r}") from exc
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     current = Execution(ob["execution"])
     if target is Execution.COMPLETED:
         raise InvalidTransition(
@@ -1001,7 +1001,7 @@ def set_execution(
             engagement_id=eng.id,
             detail={"from": current.value, "to": target.value},
         )
-    return _load(ctx, eng.id, ob["id"])
+    return load_obligation(ctx, eng.id, ob["id"])
 
 
 class EvidenceUse(BaseModel):
@@ -1198,7 +1198,7 @@ def record_attempt(
         subject_id=obligation_id,
         engagement_id=eng.id,
     )
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     _check_attemptable(ob)
     a = _as_retest_if_stale(ob, a)
     with ctx.write():
@@ -1216,7 +1216,7 @@ def record_attempt(
                 "retest": a.retest,
             },
         )
-    return {**_load(ctx, eng.id, ob["id"]), "warnings": warnings_of(ctx, aid)}
+    return {**load_obligation(ctx, eng.id, ob["id"]), "warnings": warnings_of(ctx, aid)}
 
 
 def _check_attemptable(ob: dict[str, Any]) -> None:
@@ -1300,7 +1300,7 @@ def submit_attempt_proposal(
         subject_id=obligation_id,
         engagement_id=eng.id,
     )
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     if a.client_key:
         prior = ctx.conn.execute(
             "SELECT id FROM attempt WHERE engagement_id = ? AND created_by = ? AND client_key = ?",
@@ -1352,7 +1352,7 @@ def accept_attempt_proposal(
         raise NotFound("proposed attempt not found")
     if ctx.conn.execute("SELECT 1 FROM attempt WHERE accepted_from = ?", (attempt_id,)).fetchone():
         raise Conflict("this proposal was already accepted")
-    ob = _load(ctx, eng.id, row["obligation_id"])
+    ob = load_obligation(ctx, eng.id, row["obligation_id"])
     _check_attemptable(ob)
     a = AttemptInput(
         outcome=Outcome(row["outcome"]),
@@ -1389,7 +1389,7 @@ def accept_attempt_proposal(
             engagement_id=eng.id,
             detail={"proposal": attempt_id, "obligation_id": ob["id"]},
         )
-    return _load(ctx, eng.id, ob["id"])
+    return load_obligation(ctx, eng.id, ob["id"])
 
 
 def review_obligation(
@@ -1412,7 +1412,7 @@ def review_obligation(
         target = Review(value)
     except ValueError as exc:
         raise ValidationFailed(f"invalid review state {value!r}") from exc
-    ob = _load(ctx, eng.id, obligation_id)
+    ob = load_obligation(ctx, eng.id, obligation_id)
     current = Review(ob["review"])
     if target not in REVIEW_TRANSITIONS[current]:
         raise InvalidTransition(f"review cannot move from '{current}' to '{target}'")
@@ -1432,7 +1432,7 @@ def review_obligation(
             engagement_id=eng.id,
             detail={"from": current.value, "to": target.value},
         )
-    return _load(ctx, eng.id, ob["id"])
+    return load_obligation(ctx, eng.id, ob["id"])
 
 
 def review_preview(ctx: ServiceContext, engagement_id: str, ids: list[str]) -> list[dict[str, Any]]:
@@ -1453,7 +1453,7 @@ def review_preview(ctx: ServiceContext, engagement_id: str, ids: list[str]) -> l
         raise ValidationFailed(f"choose 1 to {MAX_REVIEW} checks")
     out = []
     for oid in ids:
-        ob = _load(ctx, eng.id, oid)
+        ob = load_obligation(ctx, eng.id, oid)
         attempt = ctx.conn.execute(
             "SELECT summary FROM attempt WHERE id = ?", (ob["deciding_attempt_id"],)
         ).fetchone()

@@ -11,11 +11,13 @@ import json
 import os
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from rtic.application import obligations as obl
-from rtic.application import reports, scanner_results
+from rtic.application import reports, retests, scanner_results
 from rtic.application.context import ServiceContext, open_context
+from rtic.domain.clock import utcnow
 from rtic.storage.paths import workspace_paths
 
 FINDINGS = {
@@ -149,6 +151,17 @@ def main() -> int:
     )
     r = obl.record_attempt(c, eid, fixed["id"], retest, fixed["row_version"])
     obl.review_obligation(c, eid, fixed["id"], "accepted", "synthetic", r["row_version"])
+    slow = next(f for f in obl.list_findings(c, eid) if "expensive queries" in f["title"])
+    retests.accept_risk(
+        c,
+        eid,
+        slow["id"],
+        retests.RiskInput(
+            owner="Synthetic: head of engineering",
+            reason="The gateway that limits query cost goes live next quarter.",
+            until=utcnow().date() + timedelta(days=90),
+        ),
+    )
     low = scanner_results.list_results(c, eid, severity="informational")["items"]
     scanner_results.dismiss(c, eid, [x["id"] for x in low], "Synthetic: accepted by the owner")
     reports.write_report(c, eid, Path(sys.argv[1]), "html", overwrite=True)

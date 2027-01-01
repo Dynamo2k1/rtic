@@ -2,9 +2,10 @@
 import { api } from "./api.mjs";
 import { h, clear, kv, pill, sev, method, fmtTime, empty, errorBox } from "./dom.mjs";
 import { formDialog, jsonView, toast } from "./ui.mjs";
-import { state, href, setParams, actorLabel } from "./state.mjs";
+import { state, href, setParams, actorLabel, refresh } from "./state.mjs";
 import { findingDialog } from "./finding-form.mjs";
 import { resultDetail } from "./views-results.mjs";
+import { retestPairs, retestPill, riskActions, riskPill } from "./views-retests.mjs";
 
 export const ENUMS = {
   applicability: ["unknown", "applicable", "not_applicable"],
@@ -219,11 +220,13 @@ function events(items) {
   return h("ul", { class: "events" }, items.map((e) => h("li", {}, h("div", {}, e.text), h("div", { class: "muted" }, `${fmtTime(e.at)} · ${actorLabel(e.who)}`))));
 }
 
-function attemptDialog(o) {
-  const retest = o.freshness === "stale" || o.freshness === "needs_retest";
+/** `original` is the result that a retest repeats. It is shown above the form. */
+export function attemptDialog(o, original = null) {
+  const retest = original !== null || o.freshness === "stale" || o.freshness === "needs_retest";
   formDialog({
     title: retest ? "Record retest" : "Record attempt",
     intro: "An attempt is immutable once recorded. No issue observed means none was observed under the stated conditions, not that the subject is secure.",
+    preview: original ? h("div", { class: "batch" }, h("h3", {}, "The original result"), h("p", { class: "wrap" }, original.summary), original.conditions ? h("p", { class: "muted wrap" }, `Conditions: ${original.conditions}`) : null, h("p", { class: "muted" }, "Test the same way, then say what you saw.")) : null,
     fields: [
       { name: "outcome", label: "Outcome", type: "select", required: true, options: [["no_issue_observed", "no issue observed"], ["issue_observed", "issue observed"], ["inconclusive", "inconclusive"]] },
       { name: "summary", label: "Summary", type: "textarea", required: true },
@@ -465,6 +468,16 @@ async function finding(id) {
     h("h3", {}, "Derived from attempts"),
     h("ul", { class: "plain mono" }, f.links.filter((l) => l.link_type === "derived_from_attempt").map((l) => h("li", {}, l.target_id))),
   );
+  if (f.since) {
+    const s = f.since;
+    wrap.append(
+      h("h3", {}, "Retest"),
+      h("p", { class: "row" }, retestPill(s), riskPill(s.risk)),
+      s.risk ? kv([["Accepted by", s.risk.owner], ["Reason", s.risk.reason], ["Recorded", `${fmtTime(s.risk.created_at)} by ${s.risk.created_by}`]]) : null,
+      ...retestPairs(s, (p) => attemptDialog(p, p.original)),
+      h("div", { class: "actions" }, riskActions(f, s.risk, refresh)),
+    );
+  }
   if (f.status !== "rejected") {
     wrap.append(h("p", {}, h("a", { href: href("graph", { root: f.id, sel: f.id }) }, "Show in map")));
   }

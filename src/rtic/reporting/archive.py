@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 FORMAT = "rtic-engagement-archive"
-FORMAT_VERSION = 4
+FORMAT_VERSION = 5
 # Tables added by each format version. Older archives are accepted: their missing tables are empty.
 # Restoring an older archive into a newer schema relies on migrations being additive (new tables
 # and nullable columns only); a non-additive migration must bump FORMAT_VERSION and convert.
@@ -32,6 +32,7 @@ ADDED_IN = {
     2: frozenset({"subject_version", "change_record", "review_task"}),
     3: frozenset({"entity"}),
     4: frozenset({"scanner_result", "scanner_sighting"}),
+    5: frozenset({"risk_acceptance"}),
 }
 MAX_ENTRY_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
@@ -166,6 +167,12 @@ TABLES: tuple[TableSpec, ...] = (
         "SELECT * FROM finding_link WHERE engagement_id = ?",
         "finding_id, link_type, target_id",
         ("created_by",),
+    ),
+    TableSpec(
+        "risk_acceptance",
+        "SELECT * FROM risk_acceptance WHERE engagement_id = ?",
+        "rowid",
+        ("created_by", "ended_by"),
     ),
     TableSpec(
         "change_record",

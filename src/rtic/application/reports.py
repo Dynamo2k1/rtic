@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from rtic import __version__
-from rtic.application import coverage_map, scanner_results
+from rtic.application import coverage_map, retests, scanner_results
 from rtic.application import obligations as obl
 from rtic.application.context import ServiceContext
 from rtic.domain.clock import now_text
@@ -134,6 +134,9 @@ FINDING_COLUMNS = (
     "created_at",
     "reviewed_at",
     "reviewed_by",
+    "retest_state",
+    "risk_accepted_by",
+    "risk_accepted_until",
 )
 
 
@@ -169,6 +172,7 @@ def _proof(ctx: ServiceContext, attempts: list[str]) -> list[dict[str, Any]]:
 
 def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
     out = []
+    since = retests.after_report(ctx, eid)
     for r in ctx.conn.execute(
         "SELECT * FROM finding WHERE engagement_id = ? ORDER BY created_at, id", (eid,)
     ):
@@ -192,6 +196,9 @@ def _findings(ctx: ServiceContext, eid: str) -> list[dict[str, Any]]:
         f["proof"] = _proof(ctx, f["attempts"])
         f["reviewed_by"] = _actor_label(ctx, f["reviewed_by"])
         f["cvss"] = obl.rating(f["cvss_vector"])
+        later = since.get(f["id"])
+        f["risk"] = later["risk"] if later else None
+        f["retest"] = {k: later[k] for k in ("state", "label", "places")} if later else None
         out.append(f)
     return out
 
@@ -328,7 +335,7 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         trend = coverage_map.coverage_trend(ctx, eng.id)
         rows = _matrix(ctx, eng.id)
         findings = _findings(ctx, eng.id)
-        retests = _retests(ctx, eng.id, rows)
+        repeated = _retests(ctx, eng.id, rows)
         scanner = scanner_results.summary(ctx, eng.id)
         quarantined = conn.execute(
             "SELECT count(*) FROM source_record WHERE engagement_id = ? AND status = 'quarantined'",
@@ -415,7 +422,7 @@ def report_data(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         "residual": _residual(rows, change_reasons),
         "not_applicable": _not_applicable(rows),
         "not_tried": _not_tried(ctx, eng.id, rows),
-        "retests": retests,
+        "retests": repeated,
         "findings": {
             "confirmed": [f for f in findings if f["status"] == "confirmed"],
             "unconfirmed": [
@@ -492,6 +499,7 @@ _TYPED_TEXT: dict[str, tuple[str, tuple[str, ...]]] = {
     "proposal": ("id", ("text", "payload", "decision_note")),
     "review_task": ("id", ("title", "note")),
     "scanner_result": ("id", ("reason",)),
+    "risk_acceptance": ("finding_id", ("owner", "reason", "end_note")),
 }
 
 
@@ -654,6 +662,13 @@ def report_checks(ctx: ServiceContext, engagement_id: str) -> dict[str, Any]:
         "Draft findings. The report only lists their titles.",
         [f["id"] for f in drafts],
     )
+    add(
+        "risk_ended",
+        "open",
+        "Findings whose risk was accepted until a day that has passed.",
+        retests.ended_risks({f["id"]: {**f["retest"], "risk": f["risk"]} for f in confirmed}),
+        nothing=no_findings,
+    )
     waiting = [
         r[0]
         for r in ctx.conn.execute(
@@ -742,6 +757,9 @@ def render_csv_findings(data: dict[str, Any]) -> str:
                 f["created_at"],
                 f["reviewed_at"],
                 f["reviewed_by"],
+                f["retest"]["state"] if f["retest"] else None,
+                f["risk"]["owner"] if f["risk"] else None,
+                f["risk"]["until"] if f["risk"] else None,
             ]
             for f in data["_findings"]
         ),

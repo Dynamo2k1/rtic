@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -345,6 +346,40 @@ def test_cli_obligation_flow(tmp_path: Path) -> None:
     )
     assert accepted["outcome"] == "inconclusive" and accepted["review"] == "unreviewed"
     assert rtic(home, "proposal", "list", a) == []
+
+
+def test_cli_retests_and_accepted_risk(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    har = str(Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "web-a.har")
+    rtic(home, "import", "file", a, har)
+    rtic(home, "pack", "install", "web-api")
+    rtic(home, "plan", a)
+    o = rtic(home, "obligation", "list", a, "--state", "open", "--limit", "1")["items"][0]
+    ev = rtic(home, "inventory", "show", a, o["subject_id"])["evidence"][0]
+    version = ("--expected-version", str(o["row_version"]))
+    done = rtic(
+        home, "obligation", "attempt", a, o["id"], "issue_observed", "--summary", "s",
+        "--evidence", ev, *version,
+    )  # fmt: skip
+    version = ("--expected-version", str(done["row_version"]))
+    rtic(home, "obligation", "review", a, o["id"], "accepted", *version)
+    attempt = done["deciding_attempt_id"]
+    f = rtic(
+        home, "finding", "create", a, "--title", "Found", "--attempt", attempt, "--evidence", ev
+    )
+    version = ("--expected-version", str(f["row_version"]))
+    rtic(home, "finding", "review", a, f["id"], "confirmed", *version)
+    assert rtic(home, "finding", "retests", a)["counts"]["not_retested"] == 1
+    day = (datetime.now(UTC) + timedelta(days=30)).date().isoformat()
+    risk = ("finding", "accept-risk", a, f["id"], "--owner", "Head of IT", "--reason", "later")
+    assert rtic(home, *risk, "--until", day)["since"]["risk"]["until"] == day
+    code, refused = rtic(home, *risk, "--until", "soon", check=False)
+    assert code != 0 and "until" in json.dumps(refused)
+    assert rtic(home, *risk, "--until", day, actor="agent:bot", check=False)[0] == 4
+    ended = rtic(home, "finding", "end-risk", a, f["id"], "--note", "fixed")
+    assert ended["since"]["risk"] is None
 
 
 def test_cli_export_restore_and_backup(tmp_path: Path) -> None:

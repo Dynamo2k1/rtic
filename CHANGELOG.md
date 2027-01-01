@@ -38,6 +38,11 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **Retests** (Findings, "Retests and accepted risk"; `rtic finding retests`): every confirmed finding with its original
+  result beside the latest retest. "Not observed" needs a retest that a person accepted, and one place that is still open
+  keeps the finding open. Reports show the state; before, they left out a second retest of the same finding.
+- **Accepted risk** (`rtic finding accept-risk`, `end-risk`): who accepts a finding, why and until when, at most a year
+  ahead. After that day the brief and the report check ask again. Agents cannot accept a risk. Archive format 5.
 - **Views:** the matrix and the scanner results start with named views, each with its number of rows (to review, stale,
   not done, blocked and more). Save your own filters and sort order under a name; it works in every engagement.
 - **Sorting:** click a column head to sort the whole list, not only the page you see.
