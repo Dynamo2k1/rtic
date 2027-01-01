@@ -1159,80 +1159,245 @@ svg.burnup {
   margin-top: var(--sp-3);
 }
 
-/* ------------------------------------------------------------------ graph */
+/* ------------------------------------------------------------------ surface map */
 
-.graph {
-  width: 100%;
-  height: 460px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
 }
 
-.graph text {
-  font: var(--fs-xs) var(--mono);
-  fill: var(--text);
+.trail li + li::before {
+  content: "›";
+  color: var(--faint);
+  margin-right: var(--sp-3);
 }
 
-.graph line {
-  stroke: var(--border-strong);
+.map-search {
+  position: relative;
 }
 
-.graph-scroll {
+.map-found {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 5;
+  min-width: 320px;
+  max-width: 560px;
+  max-height: 320px;
   overflow: auto;
-  max-height: 72vh;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  margin: 2px 0 0;
+  padding: var(--sp-2);
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
 }
 
-.graph.tree {
-  height: auto;
-  width: auto;
-  border: 0;
+.map-found li {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.map-found li[role="presentation"] {
+  cursor: default;
+}
+
+.map-found li[aria-selected="true"],
+.map-found li[role="option"]:hover {
+  background: var(--accent-soft);
+}
+
+.map-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+  margin: 0 0 var(--sp-3);
+}
+
+.map-sum p {
+  margin: 0;
+}
+
+.map-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.map-tools [data-zoom] {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 270px);
+  min-height: 320px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: grab;
+}
+
+.map-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.map {
   display: block;
 }
 
-.graph path.link {
+.map text {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  fill: var(--text);
+}
+
+.map text.small {
+  font-family: var(--font);
+  fill: var(--muted);
+}
+
+.map text.badge {
+  font-weight: 600;
+}
+
+.map .wire {
   fill: none;
   stroke: var(--border-strong);
   stroke-width: 1.2;
 }
 
-.graph path.link.extra {
+.map .wire.also {
   stroke-dasharray: 4 3;
-  stroke: var(--faint);
 }
 
-.graph g.node {
-  cursor: pointer;
-}
-
-.legend .dash {
-  display: inline-block;
-  width: 18px;
-  border-top: 2px dashed var(--faint);
-  margin-right: 4px;
-  vertical-align: middle;
-}
-
-.graph .edge-label {
-  fill: var(--faint);
-}
-
-.graph g.node circle {
-  stroke: var(--bg);
+.map .wire.hot {
+  stroke: var(--accent);
   stroke-width: 2;
 }
 
-.graph g.node:focus-visible circle,
-.graph g.node:hover circle {
-  stroke: var(--focus);
+.map .node {
+  cursor: pointer;
+  outline: none;
 }
 
-.graph g.node.root circle {
+.map .card {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+}
+
+.map .card.back {
+  fill: var(--raised);
+}
+
+.map .ty-group .card {
+  fill: var(--raised);
+}
+
+.map .node.root .card {
+  stroke-width: 2;
+}
+
+.map .node.hot .card,
+.map .node:hover .card {
   stroke: var(--accent);
+}
+
+.map .node[aria-selected="true"] .card {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.map .node:focus-visible .card,
+.map .node:focus-visible .halo {
+  stroke: var(--focus);
   stroke-width: 3;
+}
+
+.map .dim {
+  opacity: 0.25;
+}
+
+.map .node.dim:focus-visible {
+  opacity: 1;
+}
+
+.map .shape,
+.map-key .shape {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.map .halo {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 2.5;
+}
+
+.map .handle rect {
+  fill: var(--raised);
+  stroke: var(--border-strong);
+}
+
+.map .handle:hover rect {
+  stroke: var(--accent);
+}
+
+.map .handle text {
+  font-family: var(--font);
+}
+
+.map .b-reviewed { fill: var(--cov-reviewed); }
+.map .b-concluded { fill: var(--cov-concluded); }
+.map .b-stale { fill: var(--cov-stale); }
+.map .b-blocked { fill: var(--cov-blocked); }
+.map .b-open { fill: var(--cov-open); }
+.map .b-unknown { fill: url("#map-hatch"); }
+.map .hatch { fill: var(--cov-open); }
+
+.map .halo[class] { fill: var(--surface); }
+.map .halo.b-reviewed { stroke: var(--cov-reviewed); }
+.map .halo.b-concluded { stroke: var(--cov-concluded); }
+.map .halo.b-stale { stroke: var(--cov-stale); }
+.map .halo.b-blocked { stroke: var(--cov-blocked); }
+.map .halo.b-open { stroke: var(--cov-open); }
+.map .halo.b-unknown { stroke: var(--cov-open); stroke-dasharray: 3 2; }
+
+.map text.sv-critical { fill: var(--sev-critical); }
+.map text.sv-high { fill: var(--sev-high); }
+.map text.sv-medium { fill: var(--sev-medium); }
+.map text.sv-low { fill: var(--sev-low); }
+.map .shape.sv-critical { stroke: var(--sev-critical); fill: var(--sev-critical); }
+.map .shape.sv-high { stroke: var(--sev-high); fill: var(--sev-high); }
+.map .shape.sv-medium { stroke: var(--sev-medium); fill: var(--sev-medium); }
+.map .shape.sv-low { stroke: var(--sev-low); fill: var(--sev-low); }
+
+.map-key {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.map-legend .cov-key {
+  display: inline-block;
+  margin-right: 4px;
 }
 
 .legend {
@@ -1242,51 +1407,6 @@ svg.burnup {
   color: var(--muted);
   font-size: var(--fs-sm);
   margin: var(--sp-3) 0;
-}
-
-.t-ast {
-  background: var(--warn);
-  fill: var(--warn);
-}
-
-.t-ifc {
-  background: var(--info);
-  fill: var(--info);
-}
-
-.t-opr {
-  background: var(--accent);
-  fill: var(--accent);
-}
-
-.t-ent {
-  background: var(--sev-high);
-  fill: var(--sev-high);
-}
-
-.t-prm {
-  background: var(--faint);
-  fill: var(--faint);
-}
-
-.t-evd {
-  background: var(--ok);
-  fill: var(--ok);
-}
-
-.t-src,
-.t-other {
-  background: var(--muted);
-  fill: var(--muted);
-}
-
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 4px;
-  vertical-align: -1px;
 }
 
 /* ------------------------------------------------------------------ dialogs and palette */

@@ -6,13 +6,14 @@ import { state, VIEWS, parseHash, href, go, setParams } from "./state.mjs";
 import { renderInspector, onChanged } from "./inspector.mjs";
 import { results } from "./views-results.mjs";
 import * as work from "./views-work.mjs";
+import { graph } from "./graph.mjs";
 import { coverage } from "./views-coverage.mjs";
 import * as admin from "./views-admin.mjs";
 
 const RENDERERS = {
   overview: work.overview,
   inventory: work.inventory,
-  graph: work.graph,
+  graph,
   coverage,
   matrix: work.matrix,
   evidence: work.evidence,

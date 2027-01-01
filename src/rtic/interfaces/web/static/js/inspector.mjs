@@ -376,7 +376,7 @@ async function inventoryRecord(id) {
         "div",
         { class: "actions" },
         h("a", { class: "btn", href: href("matrix", { subject: id }) }, "Obligations for this subject"),
-        h("a", { class: "btn", href: href("graph", { root: id }) }, "Relationships"),
+        h("a", { class: "btn", href: href("graph", { root: id, sel: id }) }, "Show in map"),
       ),
     );
   }
@@ -465,6 +465,9 @@ async function finding(id) {
     h("h3", {}, "Derived from attempts"),
     h("ul", { class: "plain mono" }, f.links.filter((l) => l.link_type === "derived_from_attempt").map((l) => h("li", {}, l.target_id))),
   );
+  if (f.status !== "rejected") {
+    wrap.append(h("p", {}, h("a", { href: href("graph", { root: f.id, sel: f.id }) }, "Show in map")));
+  }
   if (f.status === "draft") {
     wrap.append(
       h(

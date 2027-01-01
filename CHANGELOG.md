@@ -38,6 +38,11 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **Surface map** (`g l`, replaces Relationships): one tree from the engagement over hosts, services and operations to
+  findings and their evidence. Every record shows how much of its assessment is reviewed and its worst finding.
+  Look-alike records are grouped, and every number opens. Find a record by name, highlight one state, make any record the
+  root, and go back to exactly the same picture. Four layouts, one of them a table with the same content; the keyboard
+  works as in any tree. Save it as SVG or PNG, with names hidden if you want to share it.
 - **Nessus importer** (`--format nessus`, docs/integrations/nessus.md): rated items become scanner results and open ports
   become services. The scan policy and raw output are never stored.
 - **Prowler importer and a cloud pack** (`--format prowler`, `rtic pack install cloud`, docs/integrations/prowler.md,

@@ -99,6 +99,11 @@ export async function download(path) {
   const disposition = res.headers.get("Content-Disposition") || "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] || "download";
   const blob = await res.blob();
+  saveBlob(blob, name);
+  return { name, bytes: blob.size };
+}
+
+export function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -107,5 +112,4 @@ export async function download(path) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return { name, bytes: blob.size };
 }

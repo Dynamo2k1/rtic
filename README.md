@@ -7,8 +7,8 @@ accepted each result.** RTIC runs on your computer, works with the tools you alr
 shared memory in which only people approve results.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/coverage-map-light.png">
-  <img alt="The coverage map in the RTIC workbench: one bar for all planned checks (50 reviewed, 7 blocked, 26 not done, 79 undecided), and a table of controls by asset." src="docs/img/coverage-map-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/surface-map-light.png">
+  <img alt="The surface map in the RTIC workbench: a tree from the engagement over hosts and services to operations and findings. Each record shows how many of its checks are reviewed." src="docs/img/surface-map-dark.png">
 </picture>
 
 Try it with synthetic data. You need Python 3.12 or later and [uv](https://docs.astral.sh/uv/):
@@ -28,7 +28,7 @@ git clone https://github.com/Dynamo2k1/rtic && cd rtic && uv sync --all-extras &
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/report-light.png">
-  <img alt="The first page of the sample report: three confirmed findings, and 50 of 84 applicable checks with an accepted result." src="docs/img/report-dark.png" width="720">
+  <img alt="The first page of the sample report: three confirmed findings, and 51 of 84 applicable checks with an accepted result." src="docs/img/report-dark.png" width="720">
 </picture>
 
 ## What it refuses to do
@@ -49,14 +49,14 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
 - **Assessment:** five separate facts per check (applies, done, outcome, reviewed, still current). Attempts cannot be
   edited, only repeated. An attempt can quote its proof: RTIC refuses words that are not in the stored evidence.
 - **Changes:** `rtic import diff` explains what is new or changed since the last import, and which results are stale.
-- **Workbench:** `rtic ui` opens a local browser app: overview, coverage map, matrix, relationship graph, evidence,
+- **Workbench:** `rtic ui` opens a local browser app: overview, surface map, coverage map, matrix, evidence,
   scanner results, findings, timeline and review queue. It works by keyboard and has dark and light themes.
 - **AI clients:** tested with Claude Code and Codex CLI ([setup](docs/integrations/mcp-clients.md)). Several agents can
   share one record, with leases so that two never take the same task.
 - **Reports and export:** HTML, Markdown, JSON, spreadsheet-safe CSV, and a checked archive that restores elsewhere.
   `rtic report <engagement> --check` lists what to settle before you send one.
 
-Next: more importers, saved views and a better graph. See the [roadmap](docs/ROADMAP.md).
+Next: saved views, a retest view and more importers. See the [roadmap](docs/ROADMAP.md).
 
 ## The demo
 ```bash

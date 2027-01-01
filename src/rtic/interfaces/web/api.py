@@ -30,6 +30,7 @@ from rtic.application import (
     reports,
     scanner_results,
     scope,
+    surface_map,
     tasks,
     workspace,
 )
@@ -257,15 +258,25 @@ def record(req: Request) -> dict[str, Any]:
     return inventory.get_record(req.ctx, req.params["eid"], req.params["rid"])
 
 
-@router.get("/e/{eid}/graph/{rid}")
-def graph(req: Request) -> dict[str, Any]:
-    return inventory.relationships(
+def _ids(text: str | None) -> list[str]:
+    return [x for x in (text or "").split(",") if x]
+
+
+@router.get("/e/{eid}/map")
+def surface(req: Request) -> dict[str, Any]:
+    return surface_map.surface_map(
         req.ctx,
         req.params["eid"],
-        req.params["rid"],
-        depth=req.qint("depth", 1, hi=3),
-        limit=req.qint("limit", 60, hi=200),
+        root=req.q("root"),
+        opened=_ids(req.q("open")),
+        closed=_ids(req.q("shut")),
+        show=_ids(req.q("show")),
     )
+
+
+@router.get("/e/{eid}/find")
+def find(req: Request) -> dict[str, Any]:
+    return surface_map.find(req.ctx, req.params["eid"], req.q("q") or "")
 
 
 @router.get("/e/{eid}/versions/{sid}")

@@ -172,14 +172,17 @@ for (const theme of ["dark", "light"]) {
   await test(`accessibility: axe finds no serious or critical violations (${theme})`, async () => {
     const page = await newPage({ theme });
     const report = [];
-    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["inventory", "tab=objects"], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
+    const pages = [...VIEWS.map((v) => [v, ""]), ["inventory", `sel=${seed.login_operation}`], ["inventory", "tab=objects"], ["graph", "layout=table"], ["graph", "layout=radial"], ["evidence", `sel=${seed.evidence_id}`], ["matrix", `sel=${seed.concluded_obligations[0]}`]];
     for (const [v, q] of pages) {
       await view(page, v, q);
       if (q.startsWith("sel=")) await page.waitForSelector("#inspector:not([hidden]) .insp-head");
       await page.evaluate(AXE);
       const res = await page.evaluate(async () => {
         const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
-        return r.violations.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(" ") }));
+        // This rule also compares the numbers on a map card. Its name says them in words and starts
+        // with the visible name, which the surface map tests check.
+        for (const x of r.violations) if (x.id === "label-content-name-mismatch") x.nodes = x.nodes.filter((n) => !document.querySelector(n.target[0])?.closest("svg.map [role=treeitem]"));
+        return r.violations.filter((x) => x.nodes.length).map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(" ") }));
       });
       for (const x of res) report.push({ view: `${v}${q ? "+inspector" : ""}`, ...x });
     }
@@ -495,47 +498,113 @@ await test("reports: audited Markdown download", async () => {
   await page.context().close();
 });
 
-await test("relationships: tree layouts (horizontal and vertical), radial, inspect and re-root", async () => {
+await test("surface map: states, findings, groups, opening, search and Back", async () => {
   const page = await newPage();
-  // Default: first asset as root, depth 3, horizontal tree.
   await view(page, "graph");
-  await page.waitForSelector("svg.graph.tree g.node");
-  const nodes = await page.locator("svg.graph.tree g.node").count();
-  const rows = await page.locator("tbody tr").count();
-  assert(nodes > 10 && rows >= nodes - 1, `tree ${nodes} nodes, ${rows} edges`);
-  const rootLabel = await page.locator("svg.graph g.node.root text").textContent();
-  assert(rootLabel.includes("example.test"), "asset root by default");
-  // Levels run left to right: an operation sits to the right of the asset root.
-  const [rx, ox] = await page.evaluate(() => {
-    const x = (el) => el.getBoundingClientRect().x;
-    const root = document.querySelector("svg.graph g.node.root");
-    const op = [...document.querySelectorAll("svg.graph g.node")].find((n) => /\/api\/login/.test(n.textContent));
-    return [x(root), x(op)];
-  });
-  assert(ox > rx + 300, "operations are two levels to the right of the asset");
-  await page.screenshot({ path: join(ART, "shots", "graph-tree-horizontal.png") });
-  // Click inspects; R re-roots.
-  const login = page.locator("svg.graph g.node", { hasText: "/api/login" }).first();
+  await page.waitForSelector("svg.map [role=treeitem]");
+  const node = (text) => page.locator("svg.map [role=treeitem]", { hasText: text });
+  const root = page.locator("svg.map .node.root");
+  assert((await root.getAttribute("aria-label")).includes("Web A"), "starts at the engagement");
+  const findings = (await page.request.get(`${ORIGIN}/api/e/${EID}/findings`).then((r) => r.json())).result;
+  assert(findings.length > 1 && (await page.locator("svg.map .ty-finding").count()) === findings.length, "every finding is drawn");
+  const drawn = await page.locator("svg.map [role=treeitem]").count();
+  assert(drawn > 20 && drawn <= 80, `a readable number of nodes: ${drawn}`);
+  await page.screenshot({ path: join(ART, "shots", "map-right.png") });
+  const misnamed = await page.$$eval("svg.map [role=treeitem]", (all) => all.filter((n) => !n.getAttribute("aria-label").startsWith(n.querySelector("text").textContent.replace("…", ""))).length);
+  assert(misnamed === 0, "every accessible name starts with the name on the card");
+  // The numbers are those of the coverage map.
+  const totals = (await page.request.get(`${ORIGIN}/api/e/${EID}/coverage-map`).then((r) => r.json())).result.totals;
+  assert((await root.getAttribute("aria-label")).includes(`${totals.reviewed} reviewed`), "same numbers as the coverage map");
+  // Opening a group keeps it in place on the screen and is undone by Back.
+  const group = page.locator("svg.map .ty-group").first();
+  const size = Number(/\d+/.exec(await group.getAttribute("aria-label"))[0]);
+  const id = await group.getAttribute("data-node");
+  const same = page.locator(`svg.map [data-node="${id}"]`);
+  await group.scrollIntoViewIfNeeded();
+  const before = await same.boundingBox();
+  await same.locator(".handle").click();
+  await page.waitForSelector(`svg.map [data-node="${id}"][aria-expanded=true]`);
+  const after = await same.boundingBox();
+  assert(Math.abs(after.y - before.y) < 60, `the group stays in place: ${before.y} → ${after.y}`);
+  assert((await page.locator("svg.map [role=treeitem]").count()) === drawn + size, "all members are drawn");
+  await page.goBack();
+  await page.waitForSelector(`svg.map [data-node="${id}"][aria-expanded=false]`);
+  // Search pulls a record out of its group and selects it.
+  await page.fill("input[name=find]", "graphql getuser");
+  await page.waitForSelector("#map-found li[role=option]");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("svg.map [aria-selected=true]:has-text('GetUser')");
+  assert((await page.evaluate(() => document.activeElement.textContent)).includes("GetUser"), "the found record has the focus");
+  await page.waitForSelector("#inspector:not([hidden])");
+  // Highlight: everything without a finding steps back.
+  await page.selectOption("select[name=mark]", "findings");
+  await page.waitForSelector("svg.map .node.dim");
+  assert(!/dim/.test(await node("/api/feedback").first().getAttribute("class")), "a place with findings stays bright");
+  assert(/dim/.test(await node("GetUser").first().getAttribute("class")), "a place without findings steps back");
+  await page.context().close();
+});
+
+await test("surface map: one tab stop, tree keys, root and trail", async () => {
+  const page = await newPage();
+  await view(page, "graph");
+  await page.waitForSelector("svg.map [role=treeitem]");
+  assert((await page.locator("svg.map [tabindex='0']").count()) === 1, "one tab stop");
+  await page.locator("svg.map [tabindex='0']").focus();
+  const now = () => page.evaluate(() => document.activeElement.getAttribute("aria-label") || document.activeElement.tagName);
+  await page.keyboard.press("ArrowDown");
+  const second = await now();
+  await page.keyboard.press("End");
+  const last = await now();
+  await page.keyboard.press("Home");
+  assert((await now()).includes("Web A") && second !== last, "Home, End and arrows move");
+  // Left closes, Right opens again, and the focus stays on the node.
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForSelector("svg.map .node.root[aria-expanded=false]");
+  await page.waitForFunction(() => document.activeElement.classList.contains("root"));
+  await page.keyboard.press("ArrowRight");
+  await page.waitForSelector("svg.map .node.root[aria-expanded=true]");
+  const login = page.locator("svg.map .ty-finding", { hasText: "verbose" }).first();
   await login.focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector(`#inspector:not([hidden]) h2:has-text('${seed.login_operation}')`);
+  await page.waitForSelector("#inspector:not([hidden]) :text('verbose error')");
   await login.focus();
   await page.keyboard.press("r");
-  await page.waitForURL((u) => u.toString().includes(`root=${seed.login_operation}`));
-  await page.waitForSelector("svg.graph g.node.root text:has-text('/api/login')");
-  // Vertical tree: levels run top to bottom.
-  await view(page, "graph", "layout=tree-v");
-  await page.waitForSelector("svg.graph.tree g.node");
-  const [ry, oy] = await page.evaluate(() => {
-    const y = (el) => el.getBoundingClientRect().y;
-    const root = document.querySelector("svg.graph g.node.root");
-    const op = [...document.querySelectorAll("svg.graph g.node")].find((n) => /\/api\/login/.test(n.textContent));
-    return [y(root), y(op)];
-  });
-  assert(oy > ry + 100, "vertical layout puts deeper levels lower");
-  await page.screenshot({ path: join(ART, "shots", "graph-tree-vertical.png") });
-  await view(page, "graph", "layout=radial");
-  await page.waitForSelector("svg.graph:not(.tree) g.node");
+  await page.waitForSelector("svg.map .node.root.ty-finding");
+  const trail = await page.locator(".trail li").allTextContents();
+  assert(trail.length === 5 && trail[3].includes("/api/feedback"), `trail: ${trail.join(" > ")}`);
+  await page.waitForSelector("svg.map .ty-evidence");
+  await page.screenshot({ path: join(ART, "shots", "map-finding.png") });
+  await page.locator(".trail a").first().click();
+  await page.waitForSelector("svg.map .node.root.ty-engagement");
+  await page.context().close();
+});
+
+await test("surface map: other layouts, an equal table, and pictures without names", async () => {
+  const page = await newPage();
+  for (const layout of ["down", "radial"]) {
+    await view(page, "graph", `layout=${layout}`);
+    await page.waitForSelector("svg.map [role=treeitem]");
+    await page.screenshot({ path: join(ART, "shots", `map-${layout}.png`) });
+  }
+  const nodes = await page.locator("svg.map [role=treeitem]").count();
+  await view(page, "graph", "layout=table");
+  await page.waitForSelector("#main tbody tr");
+  assert((await page.locator("#main tbody tr").count()) === nodes, "the table has every node");
+  await page.screenshot({ path: join(ART, "shots", "map-table.png") });
+  await view(page, "graph", "names=0");
+  await page.waitForSelector("svg.map [role=treeitem]");
+  await page.screenshot({ path: join(ART, "shots", "map-no-names.png") });
+  for (const kind of ["SVG", "PNG"]) {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.click(`button:has-text('Save ${kind}')`)]);
+    const path = join(ART, "shots", `map-saved.${kind.toLowerCase()}`);
+    await file.saveAs(path);
+    const bytes = readFileSync(path);
+    if (kind === "SVG") {
+      const text = bytes.toString();
+      for (const secret of ["example.test", "api/", "Web A", "SVC_SQL", "111122223333", "_01", "<script"]) assert(!text.includes(secret), `no "${secret}" in the picture`);
+      assert(text.includes("finding 1") && text.includes("fill="), "aliases and colors are in the file");
+    } else assert(bytes.length > 20_000 && bytes.subarray(1, 4).toString() === "PNG", `a PNG of ${bytes.length} bytes`);
+  }
   await page.context().close();
 });
 
@@ -636,7 +705,7 @@ await test("directory objects: inventory tab, inspector, matrix, graph and impor
   await page.locator("#main tbody tr").first().click();
   await page.waitForSelector("#inspector dd:has-text('SVC_SQL@CORP.EXAMPLE.TEST')");
   await view(page, "graph", `root=${ent}`);
-  await page.waitForSelector("svg.graph g.node.root:has-text('SVC_SQL')");
+  await page.waitForSelector("svg.map .node.root:has-text('SVC_SQL')");
   await view(page, "timeline", "tab=diff");
   // An earlier test imported a Burp file, so choose the SharpHound import explicitly.
   const batch = await page.locator("#main select option", { hasText: "sharphound" }).getAttribute("value");

@@ -17,9 +17,9 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Importers: ffuf, httpx, subfinder | done (large genuine files not tested) |
 | Importer: Prowler, with a cloud pack | done (published samples only) |
 | Importer: Nessus | done (published files) |
-| Importer: SARIF | next |
-| Saved views, sorting, batch triage | planned |
-| Graph: focus, expand, group, path between records, export | planned |
+| Surface map: states, findings, groups, search, table, SVG and PNG | done |
+| Saved views, sorting, batch triage | next |
+| Importer: SARIF | planned |
 | Retest view; risk acceptance that expires | planned |
 | WSTG and ASVS packs | planned |
 | Offline KEV, EPSS and CWE data; Caido, ZAP, Katana and Amass importers | later |

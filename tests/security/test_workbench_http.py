@@ -363,13 +363,19 @@ def test_upload_import_preview_then_commit(wb: tuple[Client, str]) -> None:
     assert not list((client.server.paths.root / "tmp").iterdir())
 
 
-def test_coverage_set_filter_and_graph_labels(wb: tuple[Client, str]) -> None:
+def test_coverage_set_filter_and_surface_map(wb: tuple[Client, str]) -> None:
     client, eid = wb
     client.login()
     assert client.get(f"/e/{eid}/obligations?set=bogus").status == 400
     ops = client.get(f"/e/{eid}/operations").json()["result"]["items"]
-    g = client.get(f"/e/{eid}/graph/{ops[0]['id']}").json()["result"]
-    assert g["labels"][ops[0]["id"]].startswith(ops[0]["method"])
+    m = client.get(f"/e/{eid}/map?root={ops[0]['id']}").json()["result"]
+    assert m["nodes"][0]["label"].startswith(ops[0]["method"])
+    assert client.get(f"/e/{eid}/map?root=opr_nope").status == 404
+    assert client.get(f"/e/{eid}/map?open=;drop,..,grp:x").status == 200
+    path = ops[0]["path"]
+    hits = client.get(f"/e/{eid}/find?q={path}").json()["result"]["items"]
+    assert ops[0]["id"] in {x["id"] for x in hits}
+    assert client.get(f"/e/{eid}/find?q=x").status == 400
 
 
 def test_login_token_never_logged(capsys: pytest.CaptureFixture[str]) -> None:
