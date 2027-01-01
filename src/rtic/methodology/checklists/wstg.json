@@ -1,0 +1,455 @@
+{
+ "framework": "OWASP WSTG",
+ "version": "4.2",
+ "title": "OWASP Web Security Testing Guide 4.2",
+ "groups": [
+  {
+   "title": "Information gathering",
+   "items": [
+    {
+     "id": "WSTG-INFO-01",
+     "title": "Information leaked through search engines"
+    },
+    {
+     "id": "WSTG-INFO-02",
+     "title": "Web server product and version"
+    },
+    {
+     "id": "WSTG-INFO-03",
+     "title": "Hints in robots, sitemap and metadata files"
+    },
+    {
+     "id": "WSTG-INFO-04",
+     "title": "Other applications on the same server"
+    },
+    {
+     "id": "WSTG-INFO-05",
+     "title": "Sensitive details in page content"
+    },
+    {
+     "id": "WSTG-INFO-06",
+     "title": "Entry points"
+    },
+    {
+     "id": "WSTG-INFO-07",
+     "title": "Paths through the application"
+    },
+    {
+     "id": "WSTG-INFO-08",
+     "title": "Frameworks in use"
+    },
+    {
+     "id": "WSTG-INFO-09",
+     "title": "Application product in use"
+    },
+    {
+     "id": "WSTG-INFO-10",
+     "title": "Architecture"
+    }
+   ]
+  },
+  {
+   "title": "Configuration and deployment",
+   "items": [
+    {
+     "id": "WSTG-CONF-01",
+     "title": "Network and infrastructure settings"
+    },
+    {
+     "id": "WSTG-CONF-02",
+     "title": "Platform settings"
+    },
+    {
+     "id": "WSTG-CONF-03",
+     "title": "Handling of file extensions"
+    },
+    {
+     "id": "WSTG-CONF-04",
+     "title": "Old, backup and forgotten files"
+    },
+    {
+     "id": "WSTG-CONF-05",
+     "title": "Administration interfaces"
+    },
+    {
+     "id": "WSTG-CONF-06",
+     "title": "HTTP methods"
+    },
+    {
+     "id": "WSTG-CONF-07",
+     "title": "HTTP Strict Transport Security"
+    },
+    {
+     "id": "WSTG-CONF-08",
+     "title": "Cross-domain policy files"
+    },
+    {
+     "id": "WSTG-CONF-09",
+     "title": "File permissions"
+    },
+    {
+     "id": "WSTG-CONF-10",
+     "title": "Subdomain takeover"
+    },
+    {
+     "id": "WSTG-CONF-11",
+     "title": "Cloud storage"
+    }
+   ]
+  },
+  {
+   "title": "Identity management",
+   "items": [
+    {
+     "id": "WSTG-IDNT-01",
+     "title": "Role definitions"
+    },
+    {
+     "id": "WSTG-IDNT-02",
+     "title": "User registration"
+    },
+    {
+     "id": "WSTG-IDNT-03",
+     "title": "Account provisioning"
+    },
+    {
+     "id": "WSTG-IDNT-04",
+     "title": "Guessing which accounts exist"
+    },
+    {
+     "id": "WSTG-IDNT-05",
+     "title": "User name rules"
+    }
+   ]
+  },
+  {
+   "title": "Authentication",
+   "items": [
+    {
+     "id": "WSTG-ATHN-01",
+     "title": "Credentials in transit"
+    },
+    {
+     "id": "WSTG-ATHN-02",
+     "title": "Default credentials"
+    },
+    {
+     "id": "WSTG-ATHN-03",
+     "title": "Lock-out"
+    },
+    {
+     "id": "WSTG-ATHN-04",
+     "title": "Bypassing the sign-in"
+    },
+    {
+     "id": "WSTG-ATHN-05",
+     "title": "Remembered passwords"
+    },
+    {
+     "id": "WSTG-ATHN-06",
+     "title": "Browser cache"
+    },
+    {
+     "id": "WSTG-ATHN-07",
+     "title": "Password rules"
+    },
+    {
+     "id": "WSTG-ATHN-08",
+     "title": "Security questions"
+    },
+    {
+     "id": "WSTG-ATHN-09",
+     "title": "Changing and resetting passwords"
+    },
+    {
+     "id": "WSTG-ATHN-10",
+     "title": "Weaker sign-in elsewhere"
+    }
+   ]
+  },
+  {
+   "title": "Authorization",
+   "items": [
+    {
+     "id": "WSTG-ATHZ-01",
+     "title": "Path traversal and file inclusion"
+    },
+    {
+     "id": "WSTG-ATHZ-02",
+     "title": "Bypassing authorization"
+    },
+    {
+     "id": "WSTG-ATHZ-03",
+     "title": "Gaining higher rights"
+    },
+    {
+     "id": "WSTG-ATHZ-04",
+     "title": "Direct object references"
+    }
+   ]
+  },
+  {
+   "title": "Session management",
+   "items": [
+    {
+     "id": "WSTG-SESS-01",
+     "title": "How sessions are built"
+    },
+    {
+     "id": "WSTG-SESS-02",
+     "title": "Cookie attributes"
+    },
+    {
+     "id": "WSTG-SESS-03",
+     "title": "Session fixation"
+    },
+    {
+     "id": "WSTG-SESS-04",
+     "title": "Exposed session tokens"
+    },
+    {
+     "id": "WSTG-SESS-05",
+     "title": "Cross-site request forgery"
+    },
+    {
+     "id": "WSTG-SESS-06",
+     "title": "Signing out"
+    },
+    {
+     "id": "WSTG-SESS-07",
+     "title": "Session timeout"
+    },
+    {
+     "id": "WSTG-SESS-08",
+     "title": "Session puzzling"
+    },
+    {
+     "id": "WSTG-SESS-09",
+     "title": "Session hijacking"
+    }
+   ]
+  },
+  {
+   "title": "Input validation",
+   "items": [
+    {
+     "id": "WSTG-INPV-01",
+     "title": "Reflected cross-site scripting"
+    },
+    {
+     "id": "WSTG-INPV-02",
+     "title": "Stored cross-site scripting"
+    },
+    {
+     "id": "WSTG-INPV-03",
+     "title": "Tampering with HTTP methods"
+    },
+    {
+     "id": "WSTG-INPV-04",
+     "title": "Repeated parameters"
+    },
+    {
+     "id": "WSTG-INPV-05",
+     "title": "SQL injection"
+    },
+    {
+     "id": "WSTG-INPV-06",
+     "title": "LDAP injection"
+    },
+    {
+     "id": "WSTG-INPV-07",
+     "title": "XML injection"
+    },
+    {
+     "id": "WSTG-INPV-08",
+     "title": "Server-side includes"
+    },
+    {
+     "id": "WSTG-INPV-09",
+     "title": "XPath injection"
+    },
+    {
+     "id": "WSTG-INPV-10",
+     "title": "Mail server injection"
+    },
+    {
+     "id": "WSTG-INPV-11",
+     "title": "Code injection"
+    },
+    {
+     "id": "WSTG-INPV-12",
+     "title": "Command injection"
+    },
+    {
+     "id": "WSTG-INPV-13",
+     "title": "Format strings"
+    },
+    {
+     "id": "WSTG-INPV-14",
+     "title": "Attacks that wait"
+    },
+    {
+     "id": "WSTG-INPV-15",
+     "title": "Response splitting and request smuggling"
+    },
+    {
+     "id": "WSTG-INPV-16",
+     "title": "Unexpected incoming requests"
+    },
+    {
+     "id": "WSTG-INPV-17",
+     "title": "Host header"
+    },
+    {
+     "id": "WSTG-INPV-18",
+     "title": "Template injection"
+    },
+    {
+     "id": "WSTG-INPV-19",
+     "title": "Server-side request forgery"
+    }
+   ]
+  },
+  {
+   "title": "Error handling",
+   "items": [
+    {
+     "id": "WSTG-ERRH-01",
+     "title": "Error handling"
+    },
+    {
+     "id": "WSTG-ERRH-02",
+     "title": "Stack traces"
+    }
+   ]
+  },
+  {
+   "title": "Cryptography",
+   "items": [
+    {
+     "id": "WSTG-CRYP-01",
+     "title": "Transport encryption"
+    },
+    {
+     "id": "WSTG-CRYP-02",
+     "title": "Padding oracle"
+    },
+    {
+     "id": "WSTG-CRYP-03",
+     "title": "Sensitive data without encryption"
+    },
+    {
+     "id": "WSTG-CRYP-04",
+     "title": "Weak encryption"
+    }
+   ]
+  },
+  {
+   "title": "Business logic",
+   "items": [
+    {
+     "id": "WSTG-BUSL-01",
+     "title": "Business data checks"
+    },
+    {
+     "id": "WSTG-BUSL-02",
+     "title": "Forged requests"
+    },
+    {
+     "id": "WSTG-BUSL-03",
+     "title": "Integrity checks"
+    },
+    {
+     "id": "WSTG-BUSL-04",
+     "title": "Timing of processes"
+    },
+    {
+     "id": "WSTG-BUSL-05",
+     "title": "Limits on use"
+    },
+    {
+     "id": "WSTG-BUSL-06",
+     "title": "Skipping steps"
+    },
+    {
+     "id": "WSTG-BUSL-07",
+     "title": "Defense against misuse"
+    },
+    {
+     "id": "WSTG-BUSL-08",
+     "title": "Unexpected file types"
+    },
+    {
+     "id": "WSTG-BUSL-09",
+     "title": "Malicious files"
+    }
+   ]
+  },
+  {
+   "title": "Client side",
+   "items": [
+    {
+     "id": "WSTG-CLNT-01",
+     "title": "DOM-based cross-site scripting"
+    },
+    {
+     "id": "WSTG-CLNT-02",
+     "title": "Script execution"
+    },
+    {
+     "id": "WSTG-CLNT-03",
+     "title": "HTML injection"
+    },
+    {
+     "id": "WSTG-CLNT-04",
+     "title": "Open redirects"
+    },
+    {
+     "id": "WSTG-CLNT-05",
+     "title": "CSS injection"
+    },
+    {
+     "id": "WSTG-CLNT-06",
+     "title": "Resource manipulation"
+    },
+    {
+     "id": "WSTG-CLNT-07",
+     "title": "Cross-origin resource sharing"
+    },
+    {
+     "id": "WSTG-CLNT-08",
+     "title": "Flash content"
+    },
+    {
+     "id": "WSTG-CLNT-09",
+     "title": "Clickjacking"
+    },
+    {
+     "id": "WSTG-CLNT-10",
+     "title": "WebSockets"
+    },
+    {
+     "id": "WSTG-CLNT-11",
+     "title": "Messages between windows"
+    },
+    {
+     "id": "WSTG-CLNT-12",
+     "title": "Browser storage"
+    },
+    {
+     "id": "WSTG-CLNT-13",
+     "title": "Cross-site script inclusion"
+    }
+   ]
+  },
+  {
+   "title": "API",
+   "items": [
+    {
+     "id": "WSTG-APIT-01",
+     "title": "GraphQL"
+    }
+   ]
+  }
+ ]
+}

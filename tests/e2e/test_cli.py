@@ -382,6 +382,19 @@ def test_cli_retests_and_accepted_risk(tmp_path: Path) -> None:
     assert ended["since"]["risk"] is None
 
 
+def test_cli_checklist(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    a, _ = _setup(home)
+    _approve_scope(home, a, ["*.example.test"], ["admin.example.test"])
+    har = str(Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "web-a.har")
+    rtic(home, "import", "file", a, har)
+    assert rtic(home, "checklist", a)["not_planned"] == 97
+    rtic(home, "pack", "install", "wstg")
+    assert rtic(home, "plan", a, "--pack", "wstg")["created"] >= 97
+    assert rtic(home, "checklist", a, "wstg")["not_planned"] == 0
+    assert rtic(home, "checklist", a, "nothing", check=False)[0] != 0
+
+
 def test_cli_export_restore_and_backup(tmp_path: Path) -> None:
     home = tmp_path / "home"
     a, _ = _setup(home)

@@ -127,18 +127,25 @@ class ControlSpec(Strict):
     # operation is not planned for a control about interfaces. Empty = every type.
     object_types: list[str] = Field(default_factory=list, max_length=20)
 
+    # Interfaces only: web origins, network services or (empty) both.
+    interface_kinds: list[Literal["web_origin", "network_service"]] = Field(
+        default_factory=list, max_length=2
+    )
+
     def concerns(self, facts: OperationFacts | InterfaceFacts | EntityFacts) -> bool:
-        return (
-            not self.object_types
-            or not isinstance(facts, EntityFacts)
-            or facts.object_type in self.object_types
-        )
+        if isinstance(facts, InterfaceFacts):
+            return not self.interface_kinds or facts.kind in self.interface_kinds
+        if isinstance(facts, EntityFacts):
+            return not self.object_types or facts.object_type in self.object_types
+        return True
 
     @model_validator(mode="after")
     def _predicates_fit_subject(self) -> ControlSpec:
         allowed = _SUBJECT_PREDICATES[self.subject]
         if self.object_types and self.subject != "entity":
             raise ValueError(f"control {self.control_id}: object_types needs an entity subject")
+        if self.interface_kinds and self.subject != "interface":
+            raise ValueError(f"control {self.control_id}: interface_kinds needs an interface")
         for rule in self.applicability.rules:
             wrong = sorted(_predicate_names(rule.when) - allowed - _COMBINATORS)
             if wrong:

@@ -66,6 +66,16 @@ def test_state_and_asset_filters_match_the_gap_counts() -> None:
     assert len(items) == g["counts"]["open"] and {i["state"] for i in items} == {"open"}
 
 
+def test_coverage_can_be_read_as_a_framework_checklist() -> None:
+    paths, eid, _ = seeded()
+    server = RticMCP(paths, "agent:x")
+    args = {"engagement_id": eid, "checklist": "wstg"}
+    [cov] = run(session(server, [("get_coverage", args)]))
+    got = payload(cov)["result"]["checklist"]
+    assert got["framework"] == "OWASP WSTG" and "WSTG-CRYP-02" in got["not_planned"]
+    assert len(got["not_planned"]) + len(got["planned"]) == 97
+
+
 def test_responses_stay_below_the_client_file_threshold() -> None:
     """Above 50,000 characters Claude Code moves a tool result into a file."""
     assert MAX_RESPONSE_BYTES < 50_000

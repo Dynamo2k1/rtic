@@ -20,8 +20,9 @@ item reads a local file or an existing record; nothing here contacts a target.
 | Surface map: states, findings, groups, search, table, SVG and PNG | done |
 | Views with counts, sorting, batch review | done |
 | Retest view; risk acceptance that expires | done |
-| WSTG and ASVS packs | next |
-| Importer: SARIF | planned |
+| WSTG 4.2 pack; WSTG, ASVS 5.0.0 and API Top 10 as checklists | done |
+| ASVS Level 1 pack; framework checklist in the report | planned |
+| Importer: SARIF | next |
 | Offline KEV, EPSS and CWE data; Caido, ZAP, Katana and Amass importers | later |
 | Word export; write-up library; recorded attack chains | later |
 | Exports for DefectDojo, SARIF, ATT&CK Navigator and BloodHound OpenGraph | later |

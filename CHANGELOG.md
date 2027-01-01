@@ -38,6 +38,12 @@ All notable changes to this project are documented here. The project follows sem
   which fields it compared. Dismiss with a reason, or turn one or more results into a draft finding: `rtic result …`, the
   Scanner results view (`g n`), and the read-only MCP tool `list_scanner_results`. A later scan never closes anything.
   Migration 0010, archive format 4 (older archives still restore).
+- **WSTG pack** (`rtic pack install wstg`): one check for each of the 97 tests of the OWASP Web Security Testing Guide 4.2
+  on each web origin, with RTIC's own short objectives. Tests that need something nobody has seen yet start undecided.
+- **Framework checklists** (Coverage map, "Framework checklists"; `rtic checklist <engagement> wstg|asvs|api-top-10`; MCP
+  `get_coverage(checklist=…)`): your plan, item by item. An item that no check refers to is "not in the plan", which is
+  not the same as "not done".
+- Workbench: install the built-in control packs under Settings.
 - **Retests** (Findings, "Retests and accepted risk"; `rtic finding retests`): every confirmed finding with its original
   result beside the latest retest. "Not observed" needs a retest that a person accepted, and one place that is still open
   keeps the finding open. Reports show the state; before, they left out a second retest of the same finding.
@@ -101,6 +107,7 @@ All notable changes to this project are documented here. The project follows sem
 - `draft_scope` applies a supplied expiry, source and notes to an existing draft (they were silently
   ignored), and a failed call no longer leaves part of its rules behind.
 ### Fixed
+- Workbench: a slow answer of a view you had left could replace the view you were on.
 - Workbench: the status bar could show the scope and last import twice.
 - Workbench: lists refresh at once after bulk actions, settings changes and decisions, instead of at the next live update.
 - The scope approval command that MCP suggests now works as printed.

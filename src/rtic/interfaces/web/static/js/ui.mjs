@@ -339,15 +339,25 @@ export function jsonView(value, depth = 0) {
 export async function load(el, loader, render) {
   clear(el);
   el.setAttribute("aria-busy", "true");
-  el.append(h("p", { class: "loading", role: "status" }, "Loading"));
+  const note = h("p", { class: "loading", role: "status" }, "Loading");
+  el.append(note);
+  const show = (draw) => {
+    clear(el);
+    try {
+      append(el, [draw()]);
+    } catch (e) {
+      clear(el);
+      el.append(errorBox(e, () => load(el, loader, render)));
+    }
+    el.removeAttribute("aria-busy");
+  };
+  // The note is gone once something else was drawn here (the next view, a newer load): then this
+  // answer comes too late and must not replace it.
+  const late = () => note.parentNode !== el;
   try {
     const data = await loader();
-    clear(el);
-    append(el, [render(data)]);
+    if (!late()) show(() => render(data));
   } catch (e) {
-    clear(el);
-    el.append(errorBox(e, () => load(el, loader, render)));
-  } finally {
-    el.removeAttribute("aria-busy");
+    if (!late()) show(() => errorBox(e, () => load(el, loader, render)));
   }
 }

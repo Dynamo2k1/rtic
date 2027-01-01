@@ -15,7 +15,7 @@ older name. `get_import_diff` reports `entities`. `draft_scope` saves everything
 are not available together with `--engagement`.
 **v1.5**: `list_obligations` is concise by default (fields that decide the next step, empty values left out;
 `detail="full"` returns every column) and filters by `state` and `asset_id`. `get_coverage(by_control=true)` adds
-state counts per control. Answers stay below 48,000 bytes; a longer single record is shortened, marked with
+state counts per control; `get_coverage(checklist="wstg")` reads the plan as a framework checklist. Answers stay below 48,000 bytes; a longer single record is shortened, marked with
 `shortened`. `submit_attempt_record` takes `evidence` with roles and exact quotes, and `not_tried`; its answer lists
 `warnings`. `get_engagement_context` starts with accepted results and ends with `next_steps`. `check_record` was added. Four prompts were added. Server instructions put the safety rules first and stay below the length at
 which clients cut them.
@@ -60,7 +60,7 @@ Server: `rtic mcp serve`, with transport **stdio only**, protocol revision 2026-
 | `list_operations` | read | `engagement_id`, `host`?, `method`?, `cursor`?, `limit` | Operation inventory page |
 | `get_record` | read | `engagement_id`, `record_id` | Any record (asset, interface, operation, parameter, evidence, source, batch, obligation, finding) with provenance |
 | `get_relationships` | read | `engagement_id`, `record_id`, `depth`=1, `limit` | Bounded typed edges |
-| `get_coverage` | read | `engagement_id`, `pack`?, `context`?, `by_control`=false | Coverage with denominators and definitions; optionally state counts per control |
+| `get_coverage` | read | `engagement_id`, `pack`?, `context`?, `by_control`=false, `checklist`? (`wstg`, `asvs`, `api-top-10`) | Coverage with denominators and definitions; optionally state counts per control, or a framework item by item with the items no check refers to |
 | `list_obligations` | read | `engagement_id`, `state`?, `applicability`?, `execution`?, `outcome`?, `review`?, `freshness`?, `control_id`?, `subject_id`?, `asset_id`?, `cursor`?, `limit`, `detail`=`concise` | Obligation page |
 | `list_scanner_results` | read | `engagement_id`, `status`=new, `severity`?, `in_latest_import`?, `cursor`?, `limit` | What scanners reported (untrusted), most severe first; claims, not findings |
 | `get_history` | read | `engagement_id`, `subject_id`?, `after_seq`=0, `limit` | Audit events (and obligation dimension history when `subject_id` is an obligation) |
@@ -92,7 +92,7 @@ are not registered, and the services refuse them too.
 | `create_engagement` | setup | `program` (id or name), `name`, `objective`, `owner`, `authorization_ref`, `starts_on`?, `ends_on`? | Engagement; the operator is its scope approver |
 | `draft_scope` | setup | `engagement_id`, `rules` (1–200 of `{effect, value, kind?, ports?, schemes?, note?}`), `source_ref`?, `notes`?, `expires_at`? | Draft (created if missing) and `next_step`: a human approves |
 | `import_file` | setup | `engagement_id`, `path`, `format`, `dry_run`=false, `base_url`? | Import summary (untrusted); needs an approved scope |
-| `install_pack` | setup | `name` (`web-api`, `network`, `active-directory`, `cloud`) | Installed pack |
+| `install_pack` | setup | `name` (`web-api`, `wstg`, `network`, `active-directory`, `cloud`) | Installed pack |
 | `generate_plan` | setup | `engagement_id`, `pack`="web-api", `contexts`?, `dry_run`=false | Plan summary |
 
 Still human-only with setup enabled: approving scope, designating approvers, accepting proposals, recording or

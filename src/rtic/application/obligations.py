@@ -134,6 +134,24 @@ def install_builtin(ctx: ServiceContext, name: str) -> dict[str, Any]:
     return install_pack(ctx, packs[matches[-1]])
 
 
+def list_builtin(ctx: ServiceContext) -> list[dict[str, Any]]:
+    """The packs that come with RTIC, and whether this exact version is installed."""
+    have = {(p["pack_id"], p["version"]) for p in list_packs(ctx)}
+    newest = {
+        s.pack_id: s for _, s in ((k, parse_pack(v)[0]) for k, v in sorted(builtin_packs().items()))
+    }
+    return [
+        {
+            "pack_id": s.pack_id,
+            "version": s.version,
+            "title": s.title,
+            "controls": len(s.controls),
+            "installed": (s.pack_id, s.version) in have,
+        }
+        for s in newest.values()
+    ]
+
+
 def list_packs(ctx: ServiceContext) -> list[dict[str, Any]]:
     ctx.require(Permission.VIEW, action="pack.list", subject_type="control_pack")
     rows = ctx.conn.execute(

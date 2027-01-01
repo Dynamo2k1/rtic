@@ -663,7 +663,20 @@ export function settings(main) {
       {},
     ),
   );
-  load(packs, () => api.get("/packs"), (items) => {
+  const loadPacks = () => load(packs, () => Promise.all([api.get("/packs"), api.get("/packs/builtin")]), ([items, builtin]) => {
+    const offer = builtin.filter((b) => !b.installed);
+    const install = async (b, ev) => {
+      const button = ev.currentTarget;
+      button.disabled = true;
+      try {
+        await api.post("/packs", { name: b.pack_id });
+        toast(`${b.pack_id}@${b.version} installed`);
+        loadPacks();
+      } catch (e) {
+        button.disabled = false;
+        toast(e.message, "bad");
+      }
+    };
     const out = [
       table(
         [
@@ -674,8 +687,11 @@ export function settings(main) {
           { label: "Installed", cell: (p) => fmtTime(p.installed_at) },
         ],
         items,
-        { empty: "No packs installed. Run: rtic pack install web-api" },
+        { empty: "No packs installed yet." },
       ),
+      offer.length
+        ? h("ul", { class: "plain offers" }, offer.map((b) => h("li", {}, h("button", { type: "button", onclick: (ev) => install(b, ev) }, `Install ${b.pack_id} ${b.version}`), " ", h("span", { class: "muted" }, `${b.title}, ${b.controls} controls`))))
+        : null,
     ];
     if (state.eid && items.length) {
       const sel = h("select", { "aria-label": "Pack" }, items.map((p) => h("option", { value: `${p.pack_id}@${p.version}` }, `${p.pack_id}@${p.version}`)));
@@ -698,6 +714,7 @@ export function settings(main) {
     }
     return out;
   });
+  loadPacks();
 }
 
 export function engagements(main) {

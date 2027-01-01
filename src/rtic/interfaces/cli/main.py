@@ -1221,6 +1221,33 @@ def plan(
     )
 
 
+@app.command("checklist")
+def checklist_cmd(
+    ctx: typer.Context,
+    engagement: _Eng,
+    name: Annotated[str, typer.Argument(help="wstg, asvs or api-top-10")] = "wstg",
+    missing: Annotated[
+        bool, typer.Option("--missing", help="Only items that are not in the plan.")
+    ] = False,
+) -> None:
+    """A framework item by item: planned checks and their state, and what nobody planned."""
+    from rtic.application.checklists import checklist
+
+    def render(c: dict[str, Any]) -> str:
+        total = c["planned"] + c["not_planned"]
+        lines = [f"{c['title']}: {c['not_planned']} of {total} items are not in the plan."]
+        for g in c["groups"]:
+            items = [i for i in g["items"] if not (missing and i["controls"])]
+            lines += ["", g["title"]] if items else []
+            for i in items:
+                counts = (i["counts"] or {}).items()
+                state = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in counts if n)
+                lines.append(f"  {i['id']:<14} {i['title']}: {state or 'not in the plan'}")
+        return "\n".join([*lines, "", c["notice"]])
+
+    _run(ctx, lambda s: checklist(s, engagement, name), render)
+
+
 @app.command("coverage")
 def coverage_cmd(
     ctx: typer.Context,

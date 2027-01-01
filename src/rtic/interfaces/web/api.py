@@ -20,6 +20,7 @@ from rtic import __version__
 from rtic.application import (
     audit,
     briefing,
+    checklists,
     coverage_map,
     engagements,
     history,
@@ -160,6 +161,11 @@ def coverage_by_control(req: Request) -> dict[str, Any]:
     return coverage_map.coverage_map(
         req.ctx, req.params["eid"], pack=req.q("pack"), context=req.q("context")
     )
+
+
+@router.get("/e/{eid}/checklist")
+def framework_checklist(req: Request) -> dict[str, Any]:
+    return checklists.checklist(req.ctx, req.params["eid"], req.q("name") or "wstg")
 
 
 @router.get("/e/{eid}/coverage-trend")
@@ -429,6 +435,20 @@ def accept_attempt(req: Request) -> dict[str, Any]:
     return obligations.accept_attempt_proposal(
         req.ctx, req.params["eid"], req.params["aid"], b.expected_row_version
     )
+
+
+class PackBody(_In):
+    name: str = Field(min_length=1, max_length=64)
+
+
+@router.get("/packs/builtin")
+def builtin_packs(req: Request) -> list[dict[str, Any]]:
+    return obligations.list_builtin(req.ctx)
+
+
+@router.post("/packs")
+def install_pack(req: Request) -> dict[str, Any]:
+    return obligations.install_builtin(req.ctx, body(req, PackBody).name)
 
 
 @router.get("/e/{eid}/contexts")

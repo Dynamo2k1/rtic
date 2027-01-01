@@ -1081,6 +1081,20 @@ table.cov-grid th[scope="row"] {
   background: var(--accent-soft);
 }
 
+.cov-cell.still:hover {
+  background: none;
+}
+
+table.checklist .checklist-state {
+  width: 150px;
+}
+
+table.checklist ul.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .cov-n {
   display: flex;
   gap: 4px;

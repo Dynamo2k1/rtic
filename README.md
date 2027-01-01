@@ -48,6 +48,8 @@ security review. [Status](docs/STATUS.md) says what is verified, and the [change
   tested with files from the real tools; the others so far with synthetic files and short published samples.
 - **Assessment:** five separate facts per check (applies, done, outcome, reviewed, still current). Attempts cannot be
   edited, only repeated. An attempt can quote its proof: RTIC refuses words that are not in the stored evidence.
+- **Checklists:** see your plan as OWASP WSTG 4.2, ASVS 5.0.0 or the API Security Top 10, including every item that
+  nobody planned.
 - **Changes:** `rtic import diff` explains what is new or changed since the last import, and which results are stale.
 - **Workbench:** `rtic ui` opens a local browser app: overview, surface map, coverage map, matrix, evidence,
   scanner results, findings, timeline and review queue. It works by keyboard and has dark and light themes.
@@ -101,6 +103,7 @@ uv run rtic inventory search $ENG graphql
 uv run rtic pack install web-api && uv run rtic plan $ENG
 uv run rtic obligation list $ENG --applicability applicable
 uv run rtic coverage $ENG
+uv run rtic checklist $ENG wstg --missing        # WSTG 4.2 tests that nobody planned (also asvs, api-top-10)
 uv run rtic import file $ENG fixtures/synthetic/web-a-revised.har   # one week later
 uv run rtic import diff $ENG                    # what changed, and which conclusions are stale
 uv run rtic change list $ENG --status open      # confirm or dismiss each change

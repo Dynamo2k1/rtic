@@ -8,11 +8,20 @@ import { covBar, covLegend, covRatio, covLabel, burnup, COV_STATES } from "./cha
 const E = () => `/e/${encodeURIComponent(state.eid)}`;
 
 export function coverage(main) {
-  const pack = state.route.params.pack;
+  const { pack, tab } = state.route.params;
   clear(main);
   const body = h("div");
+  const link = (key, label) => h("a", { class: `btn ${key === (tab || null) ? "primary" : ""}`, role: "tab", "aria-selected": key === (tab || null) ? "true" : "false", href: href("coverage", { tab: key }) }, label);
   main.append(
     h("div", { class: "page-head" }, h("h1", {}, "Coverage map")),
+    h("div", { class: "row", role: "tablist", "aria-label": "Coverage views" }, link(null, "By control and asset"), link("checklists", "Framework checklists")),
+  );
+  if (tab === "checklists") {
+    main.append(body);
+    checklists(body);
+    return;
+  }
+  main.append(
     h("p", { class: "sub" }, "What has been assessed, and what has not. Every mark opens the obligations behind it. This counts planned work; it cannot show parts of the target that no import has revealed."),
     body,
   );
@@ -39,24 +48,101 @@ export function coverage(main) {
   );
 }
 
+const SHOW = {
+  missing: ["not in the plan", (i) => !i.counts],
+  unfinished: ["planned and unfinished", (i) => i.counts && ["concluded", "stale", "blocked", "open", "unknown"].some((k) => i.counts[k])],
+  issues: ["with observed issues", (i) => i.issues],
+};
+
+/** A framework item by item: what the plan covers, how far that is, and what nobody planned. */
+function checklists(body) {
+  const { list = "wstg", show } = state.route.params;
+  load(
+    body,
+    () => api.get(`${E()}/checklist`, { name: list }),
+    (c) => {
+      const all = c.groups.flatMap((g) => g.items);
+      const wanted = SHOW[show]?.[1] || (() => true);
+      const rows = all.filter(wanted).length;
+      const tables = c.groups.map((g) => [g, g.items.filter(wanted)]).filter(([, items]) => items.length);
+      return [
+        filters(
+          [
+            { name: "list", label: "Framework", options: Object.entries(c.available).filter(([k]) => k !== "wstg"), any: c.available.wstg },
+            { name: "show", label: "Show", options: Object.entries(SHOW).map(([k, [label]]) => [k, label]), any: "all items" },
+          ],
+          { list, show },
+          (v) => setParams({ list: v.list || null, show: v.show || null }),
+        ),
+        h("h2", {}, c.title),
+        h("p", { class: "checklist-sum" }, h("strong", {}, `${c.not_planned} of ${all.length} items are not in the plan. `), c.notice),
+        c.not_planned && c.pack
+          ? h("p", { class: "muted" }, "To plan every item, install the ", h("code", {}, c.pack), " pack under ", h("a", { href: href("settings", {}, null) }, "Settings"), " and generate a plan from it.")
+          : null,
+        rows
+          ? h(
+              "div",
+              { class: "table-wrap cov-wrap", tabindex: "0", role: "region", "aria-label": c.title },
+              h(
+                "table",
+                { class: "grid cov-grid checklist" },
+                h("caption", {}, "State shows reviewed results out of applicable checks. “+n?” counts checks whose applicability nobody has decided. ▲ marks observed issues."),
+                h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Item"), h("th", { scope: "col" }, "State"), h("th", { scope: "col" }, "Checks in your plan"))),
+                h("tbody", {}, tables.map(([g, items]) => [h("tr", { class: "cov-pack" }, h("th", { colspan: 3, scope: "colgroup" }, g.title)), items.map((i) => checklistRow(c, i))])),
+              ),
+            )
+          : h("p", { class: "empty" }, "No item matches this filter."),
+      ];
+    },
+  );
+}
+
+function checklistRow(c, i) {
+  const one = i.controls.length === 1;
+  return h(
+    "tr",
+    { "data-item": i.id },
+    h("th", { scope: "row" }, h("span", { class: "cov-title" }, i.title), h("span", { class: "id" }, i.id)),
+    h("td", { class: "checklist-state" }, i.counts ? (one ? cell(c, i.counts, i.issues, i.controls[0].control_id, { control: i.controls[0].control_id }) : tally(c, i.counts, i.issues)) : h("span", { class: "muted" }, "Not in the plan")),
+    h(
+      "td",
+      { class: "wrap" },
+      h("ul", { class: "plain" }, i.controls.map((x) => h("li", {}, h("a", { href: href("matrix", { control: x.control_id }), "data-control": x.control_id, title: `${x.control_id}: ${describe(c, x.counts, x.issues)}` }, x.title), " ", h("span", { class: "muted" }, x.pack_id)))),
+    ),
+  );
+}
+
 function describe(m, counts, issues) {
   const parts = [...COV_STATES, "not_applicable"].filter((k) => counts[k]).map((k) => `${counts[k]} ${covLabel(m.states, k).toLowerCase()}`);
   if (issues) parts.push(`issue observed in ${issues}`);
   return parts.join(", ");
 }
 
-function cell(m, counts, issues, where, params) {
+function marks(counts, issues) {
   const r = covRatio(counts);
-  const text = r.of ? `${r.reviewed}/${r.of}` : r.unknown ? "" : "n/a";
-  const undecided = r.unknown ? `+${r.unknown}?` : "";
-  const flagged = issues ? `▲${issues}` : "";
+  return { text: r.of ? `${r.reviewed}/${r.of}` : r.unknown ? "" : "n/a", undecided: r.unknown ? `+${r.unknown}?` : "", flagged: issues ? `▲${issues}` : "" };
+}
+
+function numbers(counts, { text, undecided, flagged }) {
+  return [
+    h("span", { class: "cov-n" }, text ? h("span", {}, text) : null, undecided ? [" ", h("span", { class: "muted" }, undecided)] : null, flagged ? [" ", h("span", { class: "cov-issue" }, flagged)] : null),
+    covBar(counts),
+  ];
+}
+
+function cell(m, counts, issues, where, params) {
+  const shown = marks(counts, issues);
   const about = `${where}: ${describe(m, counts, issues)}`;
   return h(
     "a",
-    { class: "cov-cell", href: href("matrix", params), title: about, "aria-label": `${[text, undecided, flagged].filter(Boolean).join(" ")} ${about}`, "data-control": params.control, "data-asset": params.asset },
-    h("span", { class: "cov-n" }, text ? h("span", {}, text) : null, undecided ? [" ", h("span", { class: "muted" }, undecided)] : null, flagged ? [" ", h("span", { class: "cov-issue" }, flagged)] : null),
-    covBar(counts),
+    { class: "cov-cell", href: href("matrix", params), title: about, "aria-label": `${Object.values(shown).filter(Boolean).join(" ")} ${about}`, "data-control": params.control, "data-asset": params.asset },
+    numbers(counts, shown),
   );
+}
+
+/** The same numbers without a link: several controls together have no single list behind them. */
+function tally(m, counts, issues) {
+  return h("span", { class: "cov-cell still", title: describe(m, counts, issues) }, numbers(counts, marks(counts, issues)));
 }
 
 function grid(m) {

@@ -786,6 +786,71 @@ await test("coverage map: parts add up, every mark opens its records, table and 
   await page.context().close();
 });
 
+await test("slow answers: a view that was left never paints over the next one", async () => {
+  const page = await newPage();
+  await view(page, "timeline");
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  let asked;
+  const waiting = new Promise((ok) => (asked = ok));
+  await page.route("**/coverage-map", async (route) => {
+    asked();
+    await held;
+    await route.continue();
+  });
+  await page.click("nav a:has-text('Overview')");
+  await waiting;
+  await page.click("nav a:has-text('Surface map')");
+  await page.waitForSelector("#main svg.map .ty-finding");
+  const late = page.waitForResponse("**/coverage-map");
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+  assert(await page.locator("#main svg.map").count(), "the map stays");
+  assert(!(await page.locator("#main h1", { hasText: "Overview" }).count()), "the late overview is dropped");
+  await page.context().close();
+});
+
+await test("checklists: an item nobody planned is named, and planned ones open their records", async () => {
+  const page = await newPage();
+  const list = (await api(page, `/e/${EID}/checklist?name=wstg`)).result;
+  const items = list.groups.flatMap((g) => g.items);
+  await view(page, "coverage", "tab=checklists");
+  await page.waitForSelector("#main table.checklist");
+  assert((await page.locator("#main table.checklist tr[data-item]").count()) === 97, "every test of WSTG 4.2");
+  assert((await page.textContent("#main .checklist-sum")).includes(`${list.not_planned} of 97`), "says how many are not in the plan");
+  const missing = page.locator('#main tr[data-item="WSTG-CRYP-02"]');
+  assert((await missing.textContent()).includes("Not in the plan"), "not in the plan is its own state");
+  await page.locator('#main tr[data-item="WSTG-ATHZ-04"]').scrollIntoViewIfNeeded();
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((x) => (document.documentElement.dataset.theme = x), theme);
+    await page.screenshot({ path: join(ART, "shots", `checklist-${theme}.png`) });
+  }
+  // The hint leads to a page that can do it.
+  await page.click("#main a:has-text('Settings')");
+  await page.click("#main button:has-text('Install wstg')");
+  await page.waitForSelector("#main td:has-text('wstg@')");
+  assert(!(await page.locator("#main button:has-text('Install wstg')").count()), "an installed pack is not offered again");
+  await view(page, "coverage", "tab=checklists");
+  await page.waitForSelector("#main table.checklist");
+  await page.selectOption("#main select[name=show]", "missing");
+  await page.waitForURL(/show=missing/);
+  await page.waitForFunction((n) => document.querySelectorAll("#main table.checklist tr[data-item]").length === n, list.not_planned);
+  await page.selectOption("#main select[name=list]", "asvs");
+  await page.waitForURL(/list=asvs/);
+  await page.waitForSelector("#main h2:has-text('5.0.0')");
+  await view(page, "coverage", "tab=checklists");
+  const planned = items.find((i) => i.controls.length);
+  const link = page.locator(`#main tr[data-item="${planned.id}"] a[data-control]`).first();
+  const control = planned.controls[0];
+  await link.click();
+  await page.waitForURL(new RegExp(`control=${control.control_id}`));
+  await page.waitForSelector("#main tbody tr[data-id]");
+  const total = Object.values(control.counts).reduce((a, b) => a + b, 0);
+  assert((await page.locator("#main tbody tr[data-id]").count()) === total, "the records behind the numbers");
+  await page.context().close();
+});
+
 await test("cloud account: areas, planned topics and failed checks", async () => {
   const page = await newPage();
   await view(page, "inventory", "tab=objects");

@@ -1,0 +1,412 @@
+{
+ "framework": "OWASP ASVS",
+ "version": "5.0.0",
+ "title": "OWASP Application Security Verification Standard 5.0.0, by section",
+ "groups": [
+  {
+   "title": "V1 Encoding and Sanitization",
+   "items": [
+    {
+     "id": "1.1",
+     "title": "Encoding and Sanitization Architecture"
+    },
+    {
+     "id": "1.2",
+     "title": "Injection Prevention"
+    },
+    {
+     "id": "1.3",
+     "title": "Sanitization"
+    },
+    {
+     "id": "1.4",
+     "title": "Memory, String, and Unmanaged Code"
+    },
+    {
+     "id": "1.5",
+     "title": "Safe Deserialization"
+    }
+   ]
+  },
+  {
+   "title": "V2 Validation and Business Logic",
+   "items": [
+    {
+     "id": "2.1",
+     "title": "Validation and Business Logic Documentation"
+    },
+    {
+     "id": "2.2",
+     "title": "Input Validation"
+    },
+    {
+     "id": "2.3",
+     "title": "Business Logic Security"
+    },
+    {
+     "id": "2.4",
+     "title": "Anti-automation"
+    }
+   ]
+  },
+  {
+   "title": "V3 Web Frontend Security",
+   "items": [
+    {
+     "id": "3.1",
+     "title": "Web Frontend Security Documentation"
+    },
+    {
+     "id": "3.2",
+     "title": "Unintended Content Interpretation"
+    },
+    {
+     "id": "3.3",
+     "title": "Cookie Setup"
+    },
+    {
+     "id": "3.4",
+     "title": "Browser Security Mechanism Headers"
+    },
+    {
+     "id": "3.5",
+     "title": "Browser Origin Separation"
+    },
+    {
+     "id": "3.6",
+     "title": "External Resource Integrity"
+    },
+    {
+     "id": "3.7",
+     "title": "Other Browser Security Considerations"
+    }
+   ]
+  },
+  {
+   "title": "V4 API and Web Service",
+   "items": [
+    {
+     "id": "4.1",
+     "title": "Generic Web Service Security"
+    },
+    {
+     "id": "4.2",
+     "title": "HTTP Message Structure Validation"
+    },
+    {
+     "id": "4.3",
+     "title": "GraphQL"
+    },
+    {
+     "id": "4.4",
+     "title": "WebSocket"
+    }
+   ]
+  },
+  {
+   "title": "V5 File Handling",
+   "items": [
+    {
+     "id": "5.1",
+     "title": "File Handling Documentation"
+    },
+    {
+     "id": "5.2",
+     "title": "File Upload and Content"
+    },
+    {
+     "id": "5.3",
+     "title": "File Storage"
+    },
+    {
+     "id": "5.4",
+     "title": "File Download"
+    }
+   ]
+  },
+  {
+   "title": "V6 Authentication",
+   "items": [
+    {
+     "id": "6.1",
+     "title": "Authentication Documentation"
+    },
+    {
+     "id": "6.2",
+     "title": "Password Security"
+    },
+    {
+     "id": "6.3",
+     "title": "General Authentication Security"
+    },
+    {
+     "id": "6.4",
+     "title": "Authentication Factor Lifecycle and Recovery"
+    },
+    {
+     "id": "6.5",
+     "title": "General Multi-factor authentication requirements"
+    },
+    {
+     "id": "6.6",
+     "title": "Out-of-Band authentication mechanisms"
+    },
+    {
+     "id": "6.7",
+     "title": "Cryptographic authentication mechanism"
+    },
+    {
+     "id": "6.8",
+     "title": "Authentication with an Identity Provider"
+    }
+   ]
+  },
+  {
+   "title": "V7 Session Management",
+   "items": [
+    {
+     "id": "7.1",
+     "title": "Session Management Documentation"
+    },
+    {
+     "id": "7.2",
+     "title": "Fundamental Session Management Security"
+    },
+    {
+     "id": "7.3",
+     "title": "Session Timeout"
+    },
+    {
+     "id": "7.4",
+     "title": "Session Termination"
+    },
+    {
+     "id": "7.5",
+     "title": "Defenses Against Session Abuse"
+    },
+    {
+     "id": "7.6",
+     "title": "Federated Re-authentication"
+    }
+   ]
+  },
+  {
+   "title": "V8 Authorization",
+   "items": [
+    {
+     "id": "8.1",
+     "title": "Authorization Documentation"
+    },
+    {
+     "id": "8.2",
+     "title": "General Authorization Design"
+    },
+    {
+     "id": "8.3",
+     "title": "Operation Level Authorization"
+    },
+    {
+     "id": "8.4",
+     "title": "Other Authorization Considerations"
+    }
+   ]
+  },
+  {
+   "title": "V9 Self-contained Tokens",
+   "items": [
+    {
+     "id": "9.1",
+     "title": "Token source and integrity"
+    },
+    {
+     "id": "9.2",
+     "title": "Token content"
+    }
+   ]
+  },
+  {
+   "title": "V10 OAuth and OIDC",
+   "items": [
+    {
+     "id": "10.1",
+     "title": "Generic OAuth and OIDC Security"
+    },
+    {
+     "id": "10.2",
+     "title": "OAuth Client"
+    },
+    {
+     "id": "10.3",
+     "title": "OAuth Resource Server"
+    },
+    {
+     "id": "10.4",
+     "title": "OAuth Authorization Server"
+    },
+    {
+     "id": "10.5",
+     "title": "OIDC Client"
+    },
+    {
+     "id": "10.6",
+     "title": "OpenID Provider"
+    },
+    {
+     "id": "10.7",
+     "title": "Consent Management"
+    }
+   ]
+  },
+  {
+   "title": "V11 Cryptography",
+   "items": [
+    {
+     "id": "11.1",
+     "title": "Cryptographic Inventory and Documentation"
+    },
+    {
+     "id": "11.2",
+     "title": "Secure Cryptography Implementation"
+    },
+    {
+     "id": "11.3",
+     "title": "Encryption Algorithms"
+    },
+    {
+     "id": "11.4",
+     "title": "Hashing and Hash-based Functions"
+    },
+    {
+     "id": "11.5",
+     "title": "Random Values"
+    },
+    {
+     "id": "11.6",
+     "title": "Public Key Cryptography"
+    },
+    {
+     "id": "11.7",
+     "title": "In-Use Data Cryptography"
+    }
+   ]
+  },
+  {
+   "title": "V12 Secure Communication",
+   "items": [
+    {
+     "id": "12.1",
+     "title": "General TLS Security Guidance"
+    },
+    {
+     "id": "12.2",
+     "title": "HTTPS Communication with External Facing Services"
+    },
+    {
+     "id": "12.3",
+     "title": "General Service to Service Communication Security"
+    }
+   ]
+  },
+  {
+   "title": "V13 Configuration",
+   "items": [
+    {
+     "id": "13.1",
+     "title": "Configuration Documentation"
+    },
+    {
+     "id": "13.2",
+     "title": "Backend Communication Configuration"
+    },
+    {
+     "id": "13.3",
+     "title": "Secret Management"
+    },
+    {
+     "id": "13.4",
+     "title": "Unintended Information Leakage"
+    }
+   ]
+  },
+  {
+   "title": "V14 Data Protection",
+   "items": [
+    {
+     "id": "14.1",
+     "title": "Data Protection Documentation"
+    },
+    {
+     "id": "14.2",
+     "title": "General Data Protection"
+    },
+    {
+     "id": "14.3",
+     "title": "Client-side Data Protection"
+    }
+   ]
+  },
+  {
+   "title": "V15 Secure Coding and Architecture",
+   "items": [
+    {
+     "id": "15.1",
+     "title": "Secure Coding and Architecture Documentation"
+    },
+    {
+     "id": "15.2",
+     "title": "Security Architecture and Dependencies"
+    },
+    {
+     "id": "15.3",
+     "title": "Defensive Coding"
+    },
+    {
+     "id": "15.4",
+     "title": "Safe Concurrency"
+    }
+   ]
+  },
+  {
+   "title": "V16 Security Logging and Error Handling",
+   "items": [
+    {
+     "id": "16.1",
+     "title": "Security Logging Documentation"
+    },
+    {
+     "id": "16.2",
+     "title": "General Logging"
+    },
+    {
+     "id": "16.3",
+     "title": "Security Events"
+    },
+    {
+     "id": "16.4",
+     "title": "Log Protection"
+    },
+    {
+     "id": "16.5",
+     "title": "Error Handling"
+    }
+   ]
+  },
+  {
+   "title": "V17 WebRTC",
+   "items": [
+    {
+     "id": "17.1",
+     "title": "TURN Server"
+    },
+    {
+     "id": "17.2",
+     "title": "Media"
+    },
+    {
+     "id": "17.3",
+     "title": "Signaling"
+    }
+   ]
+  }
+ ]
+}

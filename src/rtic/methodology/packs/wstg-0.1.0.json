@@ -1,0 +1,2803 @@
+{
+  "schema_version": 1,
+  "pack_id": "wstg",
+  "version": "0.1.0",
+  "title": "OWASP Web Security Testing Guide 4.2 checklist",
+  "maturity": "experimental",
+  "description": "One obligation per test of the OWASP Web Security Testing Guide 4.2 and web origin. Titles and objectives are RTIC's own short text, not the text of the guide: read the guide for how to test. Tests that need a feature nobody has observed yet start undecided. Use it next to the web-api pack, which goes into each operation.",
+  "reference_note": "Identifiers of OWASP WSTG 4.2 (2020-12-03, CC BY-SA 4.0) and CWE 5.1. WSTG 5.0 is unreleased and renumbers many tests; it will be another version of this pack. Objectives here are original text.",
+  "controls": [
+    {
+      "control_id": "WSTG-INFO-01",
+      "title": "Information leaked through search engines",
+      "objective": "Find out whether search engines, caches and public archives show pages, files or errors of this site that should not be public.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "queries used and their dates",
+        "list of exposed items, or a statement that none were found"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-02",
+      "title": "Web server product and version",
+      "objective": "Establish which server software and version answers, and whether that version has known weaknesses.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "response headers or behavior that identify the server"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-03",
+      "title": "Hints in robots, sitemap and metadata files",
+      "objective": "Check whether files meant for crawlers and other tools give away paths that are not public.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "contents of the metadata files",
+        "result for each path they name"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-04",
+      "title": "Other applications on the same server",
+      "objective": "Find applications that share this host under other names, paths or ports, so that none is missed.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "names, paths and ports that were tried",
+        "applications found"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-05",
+      "title": "Sensitive details in page content",
+      "objective": "Look for comments, scripts, source maps and metadata in pages that reveal secrets or internals.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "pages and scripts reviewed",
+        "details found"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-06",
+      "title": "Entry points",
+      "objective": "List every place where the application takes input, so that the later tests can be complete.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "list of requests and their inputs"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-06"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-07",
+      "title": "Paths through the application",
+      "objective": "Map the main workflows and how their steps depend on each other.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "workflow map or crawl result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-07"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-08",
+      "title": "Frameworks in use",
+      "objective": "Establish which web frameworks the application is built with, and their versions where visible.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "cookies, headers or files that identify the framework"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-08"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-09",
+      "title": "Application product in use",
+      "objective": "Establish whether this is a known product, its version and its known weaknesses.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "markers that identify the product and version"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-09"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INFO-10",
+      "title": "Architecture",
+      "objective": "Describe proxies, firewalls, back-end systems and trust boundaries as far as they can be seen.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "architecture sketch",
+        "observations it is based on"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INFO-10"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-01",
+      "title": "Network and infrastructure settings",
+      "objective": "Confirm that the infrastructure behind the site is hardened and its administration is not exposed.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "configuration review or observed exposure"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-02",
+      "title": "Platform settings",
+      "objective": "Confirm that default files, samples, debug features and verbose logging are off.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "result for known default files and debug features"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-03",
+      "title": "Handling of file extensions",
+      "objective": "Confirm that files with unusual or sensitive extensions are not delivered as source or download.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "extensions tried and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-04",
+      "title": "Old, backup and forgotten files",
+      "objective": "Confirm that no backup copies, old versions or unlinked files can be fetched.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "names and patterns tried",
+        "files found"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-05",
+      "title": "Administration interfaces",
+      "objective": "Find administration pages and confirm that they are protected and reachable only where intended.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "interfaces found",
+        "how access to them is limited"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-06",
+      "title": "HTTP methods",
+      "objective": "Confirm that only the needed HTTP methods are accepted, and that none bypasses access control.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "methods tried per area and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-06"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-07",
+      "title": "HTTP Strict Transport Security",
+      "objective": "Confirm that the site tells browsers to use HTTPS only, for long enough and for all needed subdomains.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the response header from the main entry points"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-07"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "this origin is served without TLS; WSTG-CRYP-03 covers that"
+        },
+        "rules": [
+          {
+            "when": {
+              "tls": true
+            },
+            "result": "applicable",
+            "because": "this origin is served over TLS"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-08",
+      "title": "Cross-domain policy files",
+      "objective": "Confirm that no cross-domain policy file allows more origins than needed.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "contents of the policy files, or their absence"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-08"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "only old plug-in clients read these files; decide once it is known whether any exist"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-09",
+      "title": "File permissions",
+      "objective": "Confirm that configuration, key and program files can be read and changed only by the accounts that need to.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "permission listing of sensitive files"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-09"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs access to the server; decide once it is known whether that is part of the work"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-10",
+      "title": "Subdomain takeover",
+      "objective": "Confirm that no DNS name of the target points at a service that somebody else could claim.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "DNS records checked",
+        "state of each external service"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-10"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CONF-11",
+      "title": "Cloud storage",
+      "objective": "Confirm that storage used by the application cannot be listed, read or written by outsiders.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "storage locations found",
+        "result of each access check"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CONF-11"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no use of cloud storage has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-IDNT-01",
+      "title": "Role definitions",
+      "objective": "Confirm that the roles are defined, documented and separate the duties that they should.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "list of roles and what each may do"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-IDNT-01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-IDNT-02",
+      "title": "User registration",
+      "objective": "Confirm that registration checks identity as the business requires and cannot be abused in bulk.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "registration requests and their checks"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-IDNT-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-IDNT-03",
+      "title": "Account provisioning",
+      "objective": "Confirm that only entitled people can create, change or remove accounts and grant roles.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "who can provision what, as observed"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-IDNT-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-IDNT-04",
+      "title": "Guessing which accounts exist",
+      "objective": "Confirm that answers, timing and errors do not tell an outsider whether an account exists.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "responses for existing and missing accounts side by side"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-IDNT-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-204"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-IDNT-05",
+      "title": "User name rules",
+      "objective": "Confirm that the pattern of user names does not make valid accounts easy to list.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "observed pattern of user names"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-IDNT-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-01",
+      "title": "Credentials in transit",
+      "objective": "Confirm that credentials and tokens are only sent over an encrypted connection.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "sign-in traffic"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-319"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-02",
+      "title": "Default credentials",
+      "objective": "Confirm that no default, shared or easily guessed account gives access.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "products and accounts checked, within the agreed limits"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-02"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1392"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-03",
+      "title": "Lock-out",
+      "objective": "Confirm that repeated wrong passwords are slowed or stopped, without letting an attacker lock others out.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "number of attempts and the reaction",
+        "how the lock ends"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-03"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-307"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-04",
+      "title": "Bypassing the sign-in",
+      "objective": "Confirm that protected pages and functions cannot be reached without signing in.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "protected requests repeated without a session"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-05",
+      "title": "Remembered passwords",
+      "objective": "Confirm that \"remember me\" keeps no password and that its token is limited and can be revoked.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the stored token and its lifetime"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-06",
+      "title": "Browser cache",
+      "objective": "Confirm that sensitive pages are not kept in the browser cache or history after signing out.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "cache headers of sensitive pages",
+        "result of going back after sign-out"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-06"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-525"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-07",
+      "title": "Password rules",
+      "objective": "Confirm that weak and known leaked passwords are refused.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "passwords tried and the answers"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-07"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-521"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-08",
+      "title": "Security questions",
+      "objective": "Confirm that security questions cannot be guessed or looked up, or are not used.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the questions and how answers are limited"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-08"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no security questions have been seen; decide once it is known whether they exist"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-09",
+      "title": "Changing and resetting passwords",
+      "objective": "Confirm that only the owner can change or reset a password, and that reset tokens are random, short-lived and used once.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the reset flow step by step",
+        "behavior of a used or old token"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-09"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-640"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHN-10",
+      "title": "Weaker sign-in elsewhere",
+      "objective": "Confirm that other ways in, such as mobile, API or support, are as strong as the main sign-in.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "list of channels and their checks"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHN-10"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHZ-01",
+      "title": "Path traversal and file inclusion",
+      "objective": "Confirm that input that selects a file cannot leave its folder or load foreign files.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that name files and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHZ-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-22"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHZ-02",
+      "title": "Bypassing authorization",
+      "objective": "Confirm that functions and data of one role or user cannot be used by another or by nobody.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the same requests under two roles and without a session"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHZ-02"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-862"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHZ-03",
+      "title": "Gaining higher rights",
+      "objective": "Confirm that no user can raise their own rights or act with those of a higher role.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests that set or assume a role, and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHZ-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ATHZ-04",
+      "title": "Direct object references",
+      "objective": "Confirm that changing an identifier does not give access to objects of somebody else.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests for own and foreign identifiers side by side"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ATHZ-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-639"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-01",
+      "title": "How sessions are built",
+      "objective": "Confirm that session tokens are random, hold no readable data and are made by a proven method.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "sample of tokens and the analysis"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-02",
+      "title": "Cookie attributes",
+      "objective": "Confirm that sensitive cookies are limited to HTTPS, hidden from scripts and bound to the right site and path.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the cookies with their attributes"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-02"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-614"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-03",
+      "title": "Session fixation",
+      "objective": "Confirm that the session token changes at sign-in and that a token chosen by somebody else is refused.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "tokens before and after sign-in"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-03"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-384"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-04",
+      "title": "Exposed session tokens",
+      "objective": "Confirm that tokens do not appear in addresses, logs, referrers or caches.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "places where the token was seen"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-04"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-05",
+      "title": "Cross-site request forgery",
+      "objective": "Confirm that another site cannot make a signed-in browser change something.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "a state-changing request from a foreign origin and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-05"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-352"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-06",
+      "title": "Signing out",
+      "objective": "Confirm that signing out ends the session on the server, everywhere it should.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "an old token used after sign-out"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-06"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-613"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-07",
+      "title": "Session timeout",
+      "objective": "Confirm that idle and old sessions end on the server after a fitting time.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "the time after which an old token is refused"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-07"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-613"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-08",
+      "title": "Session puzzling",
+      "objective": "Confirm that values set in one workflow cannot be misused to skip checks in another.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "workflows that share session values and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-08"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-SESS-09",
+      "title": "Session hijacking",
+      "objective": "Confirm that stolen cookies are hard to get and of limited use.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "protection of each session cookie",
+        "result of reuse from another client"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-SESS-09"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-01",
+      "title": "Reflected cross-site scripting",
+      "objective": "Confirm that input that comes back in the response is encoded for the place where it appears.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that are reflected and how they are encoded"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-79"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-02",
+      "title": "Stored cross-site scripting",
+      "objective": "Confirm that stored input is encoded wherever it is shown, also to other users.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "where stored input is shown and how it is encoded"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-02"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-79"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-03",
+      "title": "Tampering with HTTP methods",
+      "objective": "Confirm that changing the HTTP method does not avoid a check.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "protected requests with other methods and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-04",
+      "title": "Repeated parameters",
+      "objective": "Confirm that sending a parameter more than once does not avoid a check or change its meaning.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests with repeated parameters and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-235"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-05",
+      "title": "SQL injection",
+      "objective": "Confirm that input cannot change a database query.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach a query and how they were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-05"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-89"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-06",
+      "title": "LDAP injection",
+      "objective": "Confirm that input cannot change a directory query.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach a directory and how they were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-06"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-90"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no use of a directory has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-07",
+      "title": "XML injection",
+      "objective": "Confirm that XML input cannot change the document structure or load external entities.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "XML inputs and the parser behavior"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-07"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-91"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no XML input has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-08",
+      "title": "Server-side includes",
+      "objective": "Confirm that input cannot place include directives in pages.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that end up in pages and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-08"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-97"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no use of server-side includes has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-09",
+      "title": "XPath injection",
+      "objective": "Confirm that input cannot change an XPath query.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach an XPath query and how they were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-09"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-643"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no use of XPath has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-10",
+      "title": "Mail server injection",
+      "objective": "Confirm that input cannot add commands or headers to mail protocols.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "mail functions and the messages they produced"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-10"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-93"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no mail function has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-11",
+      "title": "Code injection",
+      "objective": "Confirm that input is never run as program code.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach an interpreter and how they were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-11"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-95"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-12",
+      "title": "Command injection",
+      "objective": "Confirm that input cannot add commands to the operating system.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "functions that start programs and how they were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-12"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-78"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-13",
+      "title": "Format strings",
+      "objective": "Confirm that input is never used as a format string.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach native code and the behavior"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-13"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-134"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this concerns native code; decide once the technology is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-14",
+      "title": "Attacks that wait",
+      "objective": "Confirm that stored input cannot do harm later, in another page, job or system.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "where stored input is used later"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-14"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-15",
+      "title": "Response splitting and request smuggling",
+      "objective": "Confirm that input cannot split a response and that front and back end agree where a request ends.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "servers in the chain",
+        "how they treat ambiguous requests"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-15"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-444"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-16",
+      "title": "Unexpected incoming requests",
+      "objective": "Confirm that the requests the application receives and sends are the expected ones.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "monitored period and the unexpected requests"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-16"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs monitoring inside the application; decide once it is known whether that is part of the work"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-17",
+      "title": "Host header",
+      "objective": "Confirm that a forged host header changes no links, routing or cached pages.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests with other host values and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-17"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-644"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-18",
+      "title": "Template injection",
+      "objective": "Confirm that input is never interpreted by a server-side template engine.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach a template and the output"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-18"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1336"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-INPV-19",
+      "title": "Server-side request forgery",
+      "objective": "Confirm that input cannot make the server contact addresses that the attacker chooses.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that hold an address and what the server did"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-INPV-19"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-918"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ERRH-01",
+      "title": "Error handling",
+      "objective": "Confirm that errors are handled the same way everywhere and give away no internals.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "errors that were caused and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ERRH-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-209"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-ERRH-02",
+      "title": "Stack traces",
+      "objective": "Confirm that no stack trace or debug page reaches the user.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "errors that were caused and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-ERRH-02"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-209"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CRYP-01",
+      "title": "Transport encryption",
+      "objective": "Confirm that the protocol versions, ciphers and certificate meet current recommendations.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "protocols, ciphers and certificate as observed"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CRYP-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-326"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "not_applicable",
+          "because": "this origin is served without TLS; WSTG-CRYP-03 covers that"
+        },
+        "rules": [
+          {
+            "when": {
+              "tls": true
+            },
+            "result": "applicable",
+            "because": "this origin is served over TLS"
+          }
+        ]
+      }
+    },
+    {
+      "control_id": "WSTG-CRYP-02",
+      "title": "Padding oracle",
+      "objective": "Confirm that the application does not reveal whether the padding of an encrypted value is right.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "encrypted values that the client can change and the responses"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CRYP-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no encrypted value in client hands has been established; decide once it is known"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CRYP-03",
+      "title": "Sensitive data without encryption",
+      "objective": "Confirm that credentials, tokens and personal data never travel without encryption.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests and redirects over plain HTTP"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CRYP-03"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-319"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CRYP-04",
+      "title": "Weak encryption",
+      "objective": "Confirm that algorithms, keys and modes meet current recommendations.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "algorithms and key handling as found"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CRYP-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-327"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs the source or the design; decide once it is known whether they are available"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-01",
+      "title": "Business data checks",
+      "objective": "Confirm that the server refuses values that are well-formed but make no sense for the business.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "values tried and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-01"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-02",
+      "title": "Forged requests",
+      "objective": "Confirm that hidden or guessed parameters cannot start functions or set values that the page does not offer.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "hidden parameters found and the result of changing them"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-03",
+      "title": "Integrity checks",
+      "objective": "Confirm that values which the user must not change are protected or recomputed on the server.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "protected values, changed and sent again"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-03"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-04",
+      "title": "Timing of processes",
+      "objective": "Confirm that processing time reveals nothing and that waiting or racing gives no advantage.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "timings or parallel requests and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-362"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-05",
+      "title": "Limits on use",
+      "objective": "Confirm that functions which may be used a limited number of times enforce it.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "repeated use and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-06",
+      "title": "Skipping steps",
+      "objective": "Confirm that the steps of a workflow cannot be skipped, repeated or done in another order.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "workflows tried out of order and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-06"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-07",
+      "title": "Defense against misuse",
+      "objective": "Confirm that the application notices and answers clear misuse.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "misuse that was simulated and the reaction"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-07"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-08",
+      "title": "Unexpected file types",
+      "objective": "Confirm that uploads accept only the intended file types, checked by content.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "files tried and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-08"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-434"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no upload has been seen; decide once it is known whether one exists"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-BUSL-09",
+      "title": "Malicious files",
+      "objective": "Confirm that harmful uploads are refused or made harmless before anybody opens them.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "harmless test files and what became of them"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-BUSL-09"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-434"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no upload has been seen; decide once it is known whether one exists"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-01",
+      "title": "DOM-based cross-site scripting",
+      "objective": "Confirm that scripts in the page do not write untrusted values into it as code.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "sources and sinks reviewed"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-79"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-02",
+      "title": "Script execution",
+      "objective": "Confirm that untrusted values are never run as script in the browser.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "places that run strings as code"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-02"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-03",
+      "title": "HTML injection",
+      "objective": "Confirm that input cannot add markup that changes what the page shows.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs shown in pages and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-03"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-80"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-04",
+      "title": "Open redirects",
+      "objective": "Confirm that input cannot send the browser to a foreign site.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "redirects that take a target and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-04"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-601"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-05",
+      "title": "CSS injection",
+      "objective": "Confirm that input cannot add styles that leak data or change the page.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "inputs that reach styles and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-05"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-06",
+      "title": "Resource manipulation",
+      "objective": "Confirm that input cannot choose the scripts, frames or data that the page loads.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "resources whose address comes from input"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-06"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this depends on what the application does with input; decide after mapping it"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-07",
+      "title": "Cross-origin resource sharing",
+      "objective": "Confirm that only trusted origins may read responses, above all those with credentials.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "requests with foreign origins and the response headers"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-07"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-942"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-08",
+      "title": "Flash content",
+      "objective": "Confirm that no old Flash files remain that could be misused.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "search for such files and the result"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-08"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "current browsers no longer run Flash; decide once it is known whether such files exist"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-09",
+      "title": "Clickjacking",
+      "objective": "Confirm that foreign sites cannot show sensitive pages in a frame.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "framing headers of sensitive pages"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-09"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1021"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-10",
+      "title": "WebSockets",
+      "objective": "Confirm that WebSocket connections check origin, sign-in and input like other requests.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "handshake and messages that were tested"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-10"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-1385"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no WebSocket has been seen; decide once it is known whether one exists"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-11",
+      "title": "Messages between windows",
+      "objective": "Confirm that scripts check the origin and the content of messages from other windows.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "message handlers and their checks"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-11"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-346"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no use of web messaging has been seen; decide after reviewing the scripts"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-12",
+      "title": "Browser storage",
+      "objective": "Confirm that browser storage holds no secrets and that its contents are not trusted blindly.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "what each storage area holds"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-12"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-922"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "applicable",
+          "because": "every web origin is tested for this"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-CLNT-13",
+      "title": "Cross-site script inclusion",
+      "objective": "Confirm that scripts with data of the user cannot be loaded by a foreign site.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "scripts whose content depends on the session"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-CLNT-13"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "this needs a sign-in; decide once it is known how users sign in"
+        },
+        "rules": []
+      }
+    },
+    {
+      "control_id": "WSTG-APIT-01",
+      "title": "GraphQL",
+      "objective": "Confirm that GraphQL limits introspection, depth and cost, and checks access for every field.",
+      "subject": "interface",
+      "interface_kinds": [
+        "web_origin"
+      ],
+      "expected_evidence": [
+        "queries tried and the results"
+      ],
+      "references": [
+        {
+          "framework": "OWASP WSTG",
+          "version": "4.2",
+          "id": "WSTG-APIT-01"
+        },
+        {
+          "framework": "CWE",
+          "version": "5.1",
+          "id": "CWE-770"
+        }
+      ],
+      "applicability": {
+        "default": {
+          "result": "unknown",
+          "because": "no GraphQL endpoint is known for this origin from its address alone; decide after looking at its operations"
+        },
+        "rules": []
+      }
+    }
+  ]
+}
